@@ -12,6 +12,7 @@ using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Cli.Platform;
 using DlssSwapper.Linux.Gui.ViewModels;
 using DlssSwapper.Shared;
+using ResponsiveGridLayout = DlssSwapper.Linux.Cli.Core.ResponsiveGridLayout;
 
 namespace DlssSwapper.Linux.Gui;
 

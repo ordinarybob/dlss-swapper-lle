@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Shared;
+using ResponsiveGridLayout = DlssSwapper.Linux.Cli.Core.ResponsiveGridLayout;
 
 namespace DlssSwapper.Linux.Gui;
 
