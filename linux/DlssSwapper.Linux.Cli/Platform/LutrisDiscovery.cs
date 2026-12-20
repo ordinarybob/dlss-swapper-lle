@@ -300,9 +300,7 @@ public static class LutrisDiscovery
                         continue;
                     }
 
-                    var title = BottlesDiscovery.GetString(map, "name")
-                        ?? slug
-                        ?? Path.GetFileName(normalizedRoot);
+                    var title = BottlesDiscovery.GetString(map, "name") ?? slug;
                     var iconPath = ResolveCoverArt(profile.CoverArtDirectories, slug);
 
                     games.Add(new(
