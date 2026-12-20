@@ -109,11 +109,11 @@ public static class UbisoftPrefixDiscovery
                         {
                             token.ThrowIfCancellationRequested();
                             if (!installs.TryGetValue(record.InstallId, out var root) || added.Contains(record.InstallId)) continue;
+                            configInstallIds.Add(record.InstallId);
                             try
                             {
                                 var item = yaml.Deserialize<UbisoftConnectConfigurationItem>(
                                     new UTF8Encoding(false, true).GetString(data, record.Offset, record.Length));
-                                if (item is not null) configInstallIds.Add(record.InstallId);
                                 // Match Windows discovery: exclude entitlement-only, DLC and pre-order records.
                                 if (item?.Root?.Installer is null || item.Root.StartGame is null) continue;
                                 var name = item.Root.Installer.GameIdentifier;

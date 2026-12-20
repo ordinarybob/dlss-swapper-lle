@@ -180,6 +180,7 @@ internal class UbisoftConnectLibrary : IGameLibrary
                 {
                     if (installedTitles.TryGetValue(configurationRecord.InstallId, out var installedTitle))
                     {
+                        loadedInstallIds.Add(configurationRecord.InstallId);
                         // Read the YAML record directly from the source buffer without copying it.
                         using (var memoryStream = new MemoryStream(
                             configurationFileData,
@@ -226,8 +227,6 @@ internal class UbisoftConnectLibrary : IGameLibrary
                                         activeGame.RemoteHeaderImage = remoteImage;
                                         return Task.CompletedTask;
                                     }).ConfigureAwait(false);
-
-                                    loadedInstallIds.Add(configurationRecord.InstallId);
 
                                     if (activeGame.IsInIgnoredPath())
                                     {

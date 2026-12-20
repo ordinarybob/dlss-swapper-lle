@@ -43,7 +43,8 @@ public sealed class ManifestSignatureRefreshTests
             DllCatalogRefresh.FetchAsync(tamperedHttp, destination, CancellationToken.None));
         Assert.Equal(validBytes, await File.ReadAllBytesAsync(destination));
 
-        var unsignedPath = TestSupport.WriteManifest(temporary.Path, "unsigned-fixture"u8.ToArray());
+        var unsignedDir = Directory.CreateDirectory(Path.Combine(temporary.Path, "unsigned")).FullName;
+        var unsignedPath = TestSupport.WriteManifest(unsignedDir, "unsigned-fixture"u8.ToArray());
         var unsignedBytes = await File.ReadAllBytesAsync(unsignedPath);
         using var unsignedHttp = new HttpClient(new StubHttpMessageHandler(_ =>
             new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(unsignedBytes) }));

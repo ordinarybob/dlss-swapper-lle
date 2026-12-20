@@ -166,7 +166,8 @@ public sealed class CatalogTests
             () => throw new InvalidOperationException("Scan must not construct a cache"), () => new LibraryStateStore(state));
         Assert.Equal(1, await Run(["scan", "--path", game]));
         Assert.Equal(0, await Run(["scan", "--path", game, "--manifest", valid]));
-        File.Copy(valid, saved, overwrite: true);
+        var signedStatic = Path.Combine(AppContext.BaseDirectory, "Assets", "static_manifest.json");
+        File.Copy(signedStatic, saved, overwrite: true);
         Assert.Equal(0, await Run(["scan", "--path", game]));
         Assert.False(File.Exists(new LibraryStateStore(state).StatePath));
     }
