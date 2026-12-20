@@ -72,13 +72,14 @@ public static class UbisoftPrefixDiscovery
                 if (installs.Count == 0) continue;
 
                 var localAppDataPaths = EpicDiscovery.ResolveLocalAppDataPaths(prefix, token, warnings, out var userRegHadIssues);
+                var localCachePaths = new List<string>();
                 foreach (var localAppData in localAppDataPaths)
                 {
-                    cachePaths.Add(Path.Combine(localAppData, "Ubisoft Game Launcher", "cache", "configuration", "configurations"));
+                    localCachePaths.Add(Path.Combine(localAppData, "Ubisoft Game Launcher", "cache", "configuration", "configurations"));
                 }
                 if (userRegHadIssues) sourceState = DiscoverySourceState.Partial;
 
-                var cache = cachePaths
+                var cache = localCachePaths.Concat(cachePaths)
                     .Distinct(PathComparers.FileSystemPath)
                     .Where(File.Exists)
                     .OrderByDescending(File.GetLastWriteTimeUtc)

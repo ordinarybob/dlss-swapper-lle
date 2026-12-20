@@ -451,7 +451,8 @@ public sealed class ProviderDiscoveryTests
             """);
         File.WriteAllBytes(Path.Combine(local, "configurations"), Record(42,
             "root:\n  installer:\n    game_identifier: 'Preferred local cache'\n  start_game: {}\n"));
-        Assert.Equal("Preferred local cache", Assert.Single(UbisoftPrefixDiscovery.Discover([temporary.Path], default).Games).Name);
+        var preferredGames = UbisoftPrefixDiscovery.Discover([temporary.Path], default).Games;
+        Assert.Equal("Preferred local cache", Assert.Single(preferredGames, game => game.Identity == new ProviderGameIdentity(GameProvider.Ubisoft, "42")).Name);
         File.WriteAllText(registry, File.ReadAllText(registry).Replace(@"Games\\Fixture", @"Games\\Unavailable", StringComparison.Ordinal));
         before = File.ReadAllBytes(registry);
         var unavailable = UbisoftPrefixDiscovery.Discover([temporary.Path], default);
