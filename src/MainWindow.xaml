@@ -47,9 +47,31 @@
             Grid.Row="1"
             Loaded="MainContentHost_Loaded"
             Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-            <Frame x:Name="ContentFrame" />
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <muxc:InfoBar
+                x:Name="UpdateInfoBar"
+                Grid.Row="0"
+                Severity="Informational"
+                IsClosable="True"
+                IsOpen="{x:Bind ViewModel.IsUpdateBannerOpen, Mode=TwoWay}"
+                Title="{x:Bind ViewModel.UpdateBannerTitle, Mode=OneWay}"
+                Message="{x:Bind ViewModel.UpdateBannerMessage, Mode=OneWay}"
+                CloseButtonClick="UpdateInfoBar_CloseButtonClick">
+                <muxc:InfoBar.ActionButton>
+                    <Button
+                        Content="{x:Bind ViewModel.TranslationProperties.ViewReleaseText, Mode=OneWay}"
+                        Click="UpdateInfoBar_ActionButtonClick" />
+                </muxc:InfoBar.ActionButton>
+            </muxc:InfoBar>
+
+            <Frame x:Name="ContentFrame" Grid.Row="1" />
 
             <Border
+                Grid.Row="1"
                 Width="44"
                 Height="86"
                 Margin="4,4,0,0"

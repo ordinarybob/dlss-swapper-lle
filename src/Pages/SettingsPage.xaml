@@ -518,6 +518,23 @@
                     </Paragraph>
                 </RichTextBlock>
 
+                <StackPanel Margin="0,16,0,0" Spacing="8">
+                    <ToggleSwitch
+                        Header="{x:Bind ViewModel.TranslationProperties.CheckForUpdatesText, Mode=OneWay}"
+                        IsOn="{x:Bind ViewModel.CheckForUpdates, Mode=TwoWay}"
+                        OffContent="{x:Bind ViewModel.TranslationProperties.NoText, Mode=OneWay}"
+                        OnContent="{x:Bind ViewModel.TranslationProperties.YesText, Mode=OneWay}" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button
+                            Content="{x:Bind ViewModel.TranslationProperties.CheckForUpdatesButtonText, Mode=OneWay}"
+                            Command="{x:Bind ViewModel.CheckForUpdatesCommand}" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{x:Bind ViewModel.UpdateCheckStatus, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+
                 <TextBlock
                     Style="{StaticResource SubtitleTextBlockStyle}"
                     Margin="0,40,0,0"

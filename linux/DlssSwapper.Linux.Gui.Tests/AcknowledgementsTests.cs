@@ -15,7 +15,7 @@ public sealed class AcknowledgementsTests(AvaloniaHeadlessFixture fixture)
     public void PackagedAcknowledgements_DisplayExactLicensesAndFooter() => fixture.RunWithOwner((owner, _) =>
     {
         var notices = AcknowledgementsWindow.LoadNotices();
-        var expected = new[] { "You", "DLSS", "Streamline", "FidelityFX-SDK", "XeSS", "YamlDotNet", "Avalonia", "FuzzySharp", "Google.Protobuf", "DLSS Swapper LLE", "SkiaSharp", "HarfBuzzSharp", ".NET Runtime", "MicroCom.Runtime", "Tmds.DBus.Protocol", "osslsigncode", "libssl3t64", "libzstd1", "zlib1g" };
+        var expected = new[] { "You", "DLSS", "Streamline", "FidelityFX-SDK", "XeSS", "YamlDotNet", "SQLite-net", "SQLitePCLRaw", "Avalonia", "FuzzySharp", "Google.Protobuf", "DLSS Swapper LLE", "SkiaSharp", "HarfBuzzSharp", ".NET Runtime", "MicroCom.Runtime", "Tmds.DBus.Protocol", "osslsigncode", "libssl3t64", "libzstd1", "zlib1g" };
         foreach (var dependency in new[] { "SkiaSharp", "HarfBuzzSharp", ".NET Runtime" })
             if (new FileInfo(Path.Combine(AppContext.BaseDirectory, "Acknowledgements", dependency, "third-party-notices.txt")).Length == 0)
                 throw new Exception("Transitive license notices were not packaged for " + dependency);

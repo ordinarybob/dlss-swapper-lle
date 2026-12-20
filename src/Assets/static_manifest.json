@@ -1920,6 +1920,23 @@
       "file_size": 59383920,
       "zip_file_size": 31269561,
       "dll_source": "DLSS-310.9.1.zip"
+    },
+    {
+      "version": "310.9.16.0",
+      "version_number": 87257281436057600,
+      "internal_name": "CL 38955375",
+      "internal_name_extra": "",
+      "additional_label": "",
+      "md5_hash": "C77DDAE731F54720DDEEEE06AC356C5A",
+      "zip_md5_hash": "CBBBCDC70DB1A635C04C038F7C69D676",
+      "download_url": "https://dlss-swapper-downloads.beeradmoore.com/dlss/dlss_v310.9.16.0_C77DDAE731F54720DDEEEE06AC356C5A.zip",
+      "file_description": "NVIDIA DLSS - DVS PRODUCTION",
+      "signed_datetime": "2026-09-15T09:02:54Z",
+      "is_signature_valid": true,
+      "is_dev_file": false,
+      "file_size": 74187376,
+      "zip_file_size": 45333524,
+      "dll_source": ""
     }
   ],
   "dlss_d": [
@@ -2364,6 +2381,23 @@
       "file_size": 93504624,
       "zip_file_size": 59709176,
       "dll_source": "DLSS-310.9.1.zip"
+    },
+    {
+      "version": "310.9.16.0",
+      "version_number": 87257281436057600,
+      "internal_name": "CL 39061540",
+      "internal_name_extra": "",
+      "additional_label": "",
+      "md5_hash": "DF0F34E37778B6A4652F6A5B5567B485",
+      "zip_md5_hash": "4C403ABA80EB12ABE0A70088182343B8",
+      "download_url": "https://dlss-swapper-downloads.beeradmoore.com/dlss_d/dlss_d_v310.9.16.0_DF0F34E37778B6A4652F6A5B5567B485.zip",
+      "file_description": "NVIDIA DLSS - DVS PRODUCTION",
+      "signed_datetime": "2026-10-02T02:19:51Z",
+      "is_signature_valid": true,
+      "is_dev_file": false,
+      "file_size": 79669360,
+      "zip_file_size": 38231551,
+      "dll_source": ""
     }
   ],
   "dlss_g": [
@@ -3046,6 +3080,23 @@
       "file_size": 7997552,
       "zip_file_size": 3944408,
       "dll_source": "DLSS-310.9.1.zip"
+    },
+    {
+      "version": "310.9.16.0",
+      "version_number": 87257281436057600,
+      "internal_name": "CL 39026150",
+      "internal_name_extra": "",
+      "additional_label": "",
+      "md5_hash": "F80D3622BE5AF2DEA01EA7FC4A741520",
+      "zip_md5_hash": "A897D52D7487EBFED39C6510CCEEF9A7",
+      "download_url": "https://dlss-swapper-downloads.beeradmoore.com/dlss_g/dlss_g_v310.9.16.0_F80D3622BE5AF2DEA01EA7FC4A741520.zip",
+      "file_description": "NVIDIA DLSS-G MFGLW - DVS PRODUCTION",
+      "signed_datetime": "2026-09-25T15:55:38Z",
+      "is_signature_valid": true,
+      "is_dev_file": false,
+      "file_size": 7506544,
+      "zip_file_size": 3740212,
+      "dll_source": ""
     }
   ],
   "fsr_31_dx12": [
@@ -3924,6 +3975,118 @@
         }
       },
       {
+        "hash": "DC1A83569DCBE51823C1B108A9EDE468",
+        "version": "310.9.16.0",
+        "sources": {
+          "EpicGamesStore": [
+            "6ZyN5qC85rKD6Iyo5LmL6YGX",
+            "SG9nd2FydHMgTGVnYWN5",
+            "TWV0cm8gTGFzdCBMaWdodCBSZWR1eA==",
+            "0KXQvtCz0LLQsNGA0YLRgS4g0J3QsNGB0LvQtdC00LjQtQ=="
+          ],
+          "XboxApp": [
+            "QW5paW1vIExlZ2VuZA==",
+            "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgMjAyNA=="
+          ],
+          "ManuallyAdded": [
+            "anVlZ29z",
+            "SG9nd2FydHNMZWdhY3k=",
+            "R29XLlJhZ25hcm9rLkRpZ2l0YWwuRGVsdXhl",
+            "U3RyYW5nZXIub2YuUGFyYWRpc2UuRmluYWwuRmFudGFzeS5PcmlnaW4udjEuMzAuSW5jbC5BTEwuRExD",
+            "VGhlIExlZ2VuZCBvZiBaZWxkYSBPY2FyaW5hIG9mIFRpbWU=",
+            "54eV5LqR5Y2B5YWt5aOwIFdoZXJlIFdpbmRzIE1lZXQ="
+          ],
+          "Steam": [
+            "SG9nd2FydHMgTGVnYWN5",
+            "V2FyIFRodW5kZXI=",
+            "VGhlIFdpdGNoZXIgMzogV2lsZCBIdW50IOKAlCBSZW1hc3RlcmVk",
+            "V29ybGQgb2YgV2Fyc2hpcHM=",
+            "VGFua2kgT25saW5l",
+            "VHVyYm8gR29sZiBSYWNpbmc=",
+            "Q1BNIDI=",
+            "V29ybGQgb2YgV2FycGxhbmVz",
+            "V29ybGQgb2YgVGFua3MgQmxpdHo=",
+            "V29ybGQgb2YgVGFua3M=",
+            "UXVhcmFudGluZSBab25lOiBUaGUgTGFzdCBDaGVjaw==",
+            "TWV0cm8gMjAzMyBSZWR1eA==",
+            "Tm8gTWFuJ3MgU2t5",
+            "QXNzZXR0byBDb3JzYSBSYWxseQ==",
+            "Q2l0aWVzOiBTa3lsaW5lcyBJSQ==",
+            "TWV0cm86IExhc3QgTGlnaHQgUmVkdXg=",
+            "Qm9keWNhbQ==",
+            "V2hlcmUgV2luZHMgTWVldA==",
+            "QXRsYXMgRmFsbGVu",
+            "RXVybyBUcnVjayBTaW11bGF0b3IgMg==",
+            "QW1lcmljYW4gVHJ1Y2sgU2ltdWxhdG9y",
+            "QWN0aXZlIE1hdHRlcg==",
+            "M0RNYXJr",
+            "QnVsbHk6IFNjaG9sYXJzaGlwIEVkaXRpb24=",
+            "R3JhbmQgVGhlZnQgQXV0byBWIExlZ2FjeQ==",
+            "RWxpdGUgRGFuZ2Vyb3Vz",
+            "U3VibGltaW5hbA==",
+            "U2FpbnQgU2VpeWE6IFNvbGRpZXJzJyBTb3Vs",
+            "RklGQSAyMg==",
+            "R3JhbmQgVGhlZnQgQXV0byBWIEVuaGFuY2Vk",
+            "RGl2aW5pdHk6IE9yaWdpbmFsIFNpbiBFbmhhbmNlZCBFZGl0aW9u",
+            "UmVhZHkgb3IgTm90",
+            "VGFpbnRlZCBHcmFpbDogVGhlIEZhbGwgb2YgQXZhbG9u",
+            "UGFsd29ybGQ=",
+            "R3JhbmQgVGhlZnQgQXV0byBJSUkgLSBUaGUgRGVmaW5pdGl2ZSBFZGl0aW9u",
+            "R3JhbmQgVGhlZnQgQXV0bzogVmljZSBDaXR5IC0gVGhlIERlZmluaXRpdmUgRWRpdGlvbg==",
+            "Q3liZXJwdW5rIDIwNzc=",
+            "RkFURTogUmVhd2FrZW5lZA==",
+            "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
+            "QXNzYXNzaW4ncyBDcmVlZCBTaGFkb3dz",
+            "Q3JpbXNvbiBEZXNlcnQgRW5oYW5jZWQ=",
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "GOG": [
+            "VGhlIEVsZGVyIFNjcm9sbHMgVjogU2t5cmltIFNwZWNpYWwgRWRpdGlvbg=="
+          ],
+          "EAApp": [
+            "RjHCriAyMg=="
+          ]
+        }
+      },
+      {
+        "hash": "D5D51DA7314310A4F92DA94060E018B1",
+        "version": "310.9.16.0",
+        "sources": {
+          "Steam": [
+            "V2FyIFRodW5kZXI="
+          ]
+        }
+      },
+      {
+        "hash": "162AD92352B178675BC099448F9134BE",
+        "version": "310.9.1.0",
+        "sources": {
+          "Steam": [
+            "SGFsZi1MaWZlIDIgUlRY",
+            "QmVhbU5HLmRyaXZl",
+            "UG9ydGFsIHdpdGggUlRY"
+          ]
+        }
+      },
+      {
+        "hash": "F4B263410EDA89A07C0CE3FAC8E45DB3",
+        "version": "310.7.130.0",
+        "sources": {
+          "Steam": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "ManuallyAdded": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "EpicGamesStore": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "XboxApp": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ]
+        }
+      },
+      {
         "hash": "926BC5BE025A8698F4B27DB1CF437529",
         "version": "310.7.128.0",
         "sources": {
@@ -3963,7 +4126,79 @@
             "Q3J5c2lzIFJlbWFzdGVyZWQ=",
             "U2tlciBSaXR1YWw=",
             "Q3J5c2lzIDIgUmVtYXN0ZXJlZA==",
-            "TU9OU1RFUiBIVU5URVIgUklTRQ=="
+            "TU9OU1RFUiBIVU5URVIgUklTRQ==",
+            "VGhlIEFsdGVycw==",
+            "UmF0Y2hldCAmIENsYW5rOiBSaWZ0IEFwYXJ0",
+            "UG9ydGFsIDI=",
+            "UXVha2UgSUlJIEFyZW5h",
+            "U3VwcmFsYW5k",
+            "Q3liZXJwdW5rIDIwNzc=",
+            "SSBBbSBKZXN1cyBDaHJpc3Q=",
+            "QmVhY29uIFBpbmVz",
+            "U2Fja2JveeKEojogQSBCaWcgQWR2ZW50dXJl",
+            "RGVsaXZlciBVcyBIb21l",
+            "Sm90dW5uc2xheWVyOiBIb3JkZXMgb2YgSGVs",
+            "VGhlIEFzY2VudA==",
+            "SU5EVVNUUklB",
+            "VGFpbnRlZCBHcmFpbDogVGhlIEZhbGwgb2YgQXZhbG9u",
+            "U3RpbGwgV2FrZXMgdGhlIERlZXA=",
+            "RGVhdGggUmVsaXZlcw==",
+            "SW1tb3J0YWxzIG9mIEF2ZXVt4oSi",
+            "UG9ydGFsIHdpdGggUlRY",
+            "VGhlIE9jY3VsdGlzdA==",
+            "RmF0ZWtlZXBlcg==",
+            "RE9PTTogVGhlIERhcmsgQWdlcw==",
+            "TWluZHNFeWU=",
+            "UXVhcmFudGluZSBab25lOiBUaGUgTGFzdCBDaGVjaw==",
+            "VGhlIFdpdGNoZXIgMzogV2lsZCBIdW50",
+            "VGhlIEludmluY2libGU=",
+            "SW5zdHJ1bWVudHMgb2YgRGVzdHJ1Y3Rpb24=",
+            "QmFuaXNoZXJzOiBHaG9zdHMgb2YgTmV3IEVkZW4=",
+            "VGhlIFRoYXVtYXR1cmdl",
+            "Um9ndWUgV2F0ZXJz",
+            "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
+            "TWFmaWE6IFRoZSBPbGQgQ291bnRyeQ==",
+            "REVTT1JEUkU=",
+            "WWV0IEFub3RoZXIgWm9tYmllIFN1cnZpdm9ycw==",
+            "TU9VU0U6IFAuSS4gRm9yIEhpcmU=",
+            "WW9va2EtUmVwbGF5bGVl",
+            "TGltaW5hbENvcmU=",
+            "U2Ftc29u",
+            "SU5EVVNUUklBIDIgUGxheXRlc3Q=",
+            "TW9ydGFsIFNoZWxsIElJ"
+          ],
+          "EpicGamesStore": [
+            "QWxhbiBXYWtlIFJlbWFzdGVyZWQ=",
+            "QWxhbiBXYWtlIDI="
+          ],
+          "XboxApp": [
+            "U291dGggT2YgTWlkbmlnaHQ=",
+            "VG9ueSBIYXdrJ3PihKIgUHJvIFNrYXRlcuKEoiAzICsgNA==",
+            "R2VhcnMgb2YgV2FyOiBSZWxvYWRlZA==",
+            "S2VlcGVy",
+            "QXBoZWxpb24=",
+            "SGlnaCBPbiBMaWZlIDI=",
+            "THVuYSBBYnlzcw==",
+            "VGhlIE91dGVyIFdvcmxkcyAy",
+            "Vm9pZHRyYWlu"
+          ]
+        }
+      },
+      {
+        "hash": "C2384719DC6DB9C42CFA4D8663DD3A47",
+        "version": "310.7.0.0",
+        "sources": {
+          "Steam": [
+            "cyZib3g="
+          ]
+        }
+      },
+      {
+        "hash": "87674B60FDB540C6FD333FF2323B440B",
+        "version": "310.7.0.0",
+        "sources": {
+          "Steam": [
+            "cyZib3g="
           ]
         }
       },
@@ -4011,12 +4246,111 @@
             "TG9yZHMgYW5kIExlZ2lvbnM=",
             "VmFtcGlyZXM6IEJsb29kbG9yZCBSaXNpbmc=",
             "V2F0Y2hfRG9ncyAy",
-            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw=="
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw==",
+            "QVJDIFJhaWRlcnM=",
+            "SnVtcCBTcGFjZQ==",
+            "R3VucyBhbmQgRHJhZ29ucyBQbGF5dGVzdA==",
+            "Ry1SZWJlbHMgRGVtbw==",
+            "Qm9keWNhbQ==",
+            "T3JlIEZhY3RvcnkgU3F1YWQg4puP77iP",
+            "UXVhcmFudGluZSBab21iaWVzIC0gUHJvbG9ndWU=",
+            "VkVJTg==",
+            "SGVsbCBMZXQgTG9vc2U6IFZpZXRuYW0=",
+            "V0FSRE9HUyBQbGF5dGVzdA==",
+            "RmFyIEZhciBXZXN0",
+            "U3VibGltaW5hbCBEZW1v",
+            "T3ZlciBUaGUgVG9wOiBXV0k=",
+            "SGFsbG93ZWVuOiBUaGUgR2FtZQ==",
+            "RFJFQURaT05F",
+            "VHJvcGljYWwgTHVzdCBEZW1v",
+            "VGhlIFNpbmtpbmcgQ2l0eSAy",
+            "VGhlIExhc3QgQ2FyZXRha2Vy",
+            "Ry1SZWJlbHM=",
+            "R2FycnkncyBNb2Q=",
+            "Tm8gTW9yZSBSb29tIGluIEhlbGwgMg==",
+            "QmVsbHdyaWdodA==",
+            "QnJlYXRoZWRnZSAy",
+            "S0VFUCBHQU1CTElORw==",
+            "QXNzZXR0byBDb3JzYQ==",
+            "U3VibGltaW5hbA==",
+            "V2FyIG9mIFJpZ2h0cw==",
+            "S1lPVE8gWEFOQURVIC10aGUgQmxvb21pbmcgUGhhbnRvbS0=",
+            "WW9va2EtUmVwbGF5bGVl",
+            "R2VhcnMgb2YgV2FyOiBFLURheSBNdWx0aXBsYXllciBCZXRh",
+            "TWFzdGVyIG9mIFJlYWxtcw==",
+            "UmFuY2ggU2ltdWxhdG9y",
+            "T1VUQlJL",
+            "QXNzZXR0byBDb3JzYSBSYWxseQ==",
+            "UmV0dXJuIHRvIGNhbXB1cw==",
+            "Q2FybmFsIEluc3RpbmN0",
+            "V0FSRE9HUw==",
+            "VmF1bHRicmVha2VycyBEZW1v",
+            "U1RBUiBXQVJTOiBHYWxhY3RpYyBSYWNlcuKEog==",
+            "U3Vydml2ZSB0aGUgTmlnaHRz",
+            "SG91c2UgRmxpcHBlciBSZW1hc3RlcmVkIENvbGxlY3Rpb24=",
+            "SnVzdCBDYXVzZSAz",
+            "RklOQUwgRkFOVEFTWSBWSUkgUkVNQUtFIElOVEVSR1JBREU=",
+            "QUlPTiAy",
+            "RVZFUlNQQUNF4oSiIDI=",
+            "VHJhaW4gU2ltIFdvcmxkwq4gNw==",
+            "VHJhaWxzIGluIHRoZSBTa3kgMm5kIENoYXB0ZXI=",
+            "RFlOQVNUWSBXQVJSSU9SUyAzOiBDb21wbGV0ZSBFZGl0aW9uIFJlbWFzdGVyZWQ=",
+            "Uml2YWdl",
+            "VGhlIE1vdW5kOiBPbWVuIG9mIEN0aHVsaHU=",
+            "VGhlIEhvdXNlIG9mIEhpa21haA==",
+            "TmV3IEN5Y2xl",
+            "YXBwaWRfMzkzMzgw",
+            "R3JhbmJsdWUgRmFudGFzeTogUmVsaW5r",
+            "5peg5Yeh5LuZ5Z\u002BfIERlbW8=",
+            "Jzgz",
+            "VHJvcGljYWwgTHVzdA==",
+            "RXhvIFJhbGx5IENoYW1waW9uc2hpcA==",
+            "VGVkZHkncyBIYXZlbg==",
+            "Rm9yZXN0IERvZXNu4oCZdCBDYXJl",
+            "QUxJR05NRU5UIERlbW8=",
+            "RkVBUiBPRiBGQUlUSA==",
+            "RElHIFJhaWRlcnM6IEFub21hbHkgRXh0cmFjdGlvbg==",
+            "R09BTFM=",
+            "QXJjaGVBZ2UgQ2hyb25pY2xlcw==",
+            "RVZFUlNQQUNF4oSiIDIgLSBEZW1v",
+            "UmFuZ2Vy4oCZcyBQYXRoOiBOYXRpb25hbCBQYXJrIFNpbXVsYXRvcg==",
+            "RnJhZ1B1bms=",
+            "UGhhbnRvbSBMaW5lOiBQcm9sb2d1ZQ==",
+            "VlIgSE9U",
+            "VHJpYWxzIFN1cnZpdm9ycw==",
+            "VGhlIFRhbG9zIFByaW5jaXBsZSAy",
+            "R29kIFNhdmUgQmlybWluZ2hhbSBQbGF5dGVzdA==",
+            "R1JBVkhPVU5EUw==",
+            "U2lyZW5zIERlbW8=",
+            "QXNjZW50OiBSaXZhbHMgUGxheXRlc3Q=",
+            "RGlub0JvbmVzOiBUaWR5IFVwIHRoZSBNdXNldW0=",
+            "V3lsZGhlYXJ0IERlbW8=",
+            "VmF1bHRicmVha2VycyBQbGF5dGVzdA==",
+            "TWFuZGF0ZSBPcmRlcg==",
+            "5a6X6Zeo6LW35rqQ",
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcyBFYXJseSBBZG9wdGVyIFNvdW5kdHJhY2s=",
+            "Tk8gQkFDS1VQ",
+            "RGVhZHpvbmUgUm9ndWUgMiBEZW1v"
           ],
           "ManuallyAdded": [
             "R290aGljIDEgUmVtYWtl",
             "VGhlIFNpbmtpbmcgQ2l0eSAy",
-            "R290aGljLjEuUmVtYWtlLVN0ZWFtUklQLmNvbQ=="
+            "R290aGljLjEuUmVtYWtlLVN0ZWFtUklQLmNvbQ==",
+            "U3RhclJ1cHR1cmU=",
+            "R2FtZXM=",
+            "TW9ydGFsIFNoZWxsIElJ",
+            "TW9ydGFsIFNoZWxsIDI=",
+            "VHJhaW4gU2ltIFdvcmxkIDc=",
+            "UmVoYXVudGVk",
+            "VHJhaWxzIGluIHRoZSBTa3kgMXN0IENoYXB0ZXI=",
+            "VHJhaWxzIGluIHRoZSBTa3kgMm5kIENoYXB0ZXI=",
+            "R01aWkxhdW5jaGVy",
+            "U1RBUiBXQVJTIC0gR2FsYWN0aWMgUmFjZXI=",
+            "U3RlYW1MaWJyYXJ5",
+            "U2lsdmVyIFBhbGFjZQ==",
+            "RE5BIEdhbWU=",
+            "QXNzZXR0by5Db3JzYS5SYWxseQ==",
+            "Qm9keWNhbQ=="
           ],
           "GOG": [
             "R290aGljIDEgUmVtYWtl"
@@ -4024,7 +4358,26 @@
           "XboxApp": [
             "U3VibmF1dGljYSAy",
             "R2VhcnMgb2YgV2FyOiBFLURheSBNdWx0aXBsYXllciBCZXRh",
-            "R3JvdW5kZWQgMg=="
+            "R3JvdW5kZWQgMg==",
+            "VEhFIEZJTkFMUw==",
+            "QmVhc3Qgb2YgUmVpbmNhcm5hdGlvbg==",
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw==",
+            "TWlzdGZhbGwgSHVudGVy",
+            "VHJhaW4gU2ltIFdvcmxkwq4gNw==",
+            "R1JBVkhPVU5EUw=="
+          ],
+          "EpicGamesStore": [
+            "Tm8gTW9yZSBSb29tIGluIEhlbGwgMg==",
+            "TWFydmVsIFJpdmFscw=="
+          ]
+        }
+      },
+      {
+        "hash": "CA79C2DA2C701361CAB9C2376ABE4869",
+        "version": "310.6.0.0",
+        "sources": {
+          "Steam": [
+            "RU1QVUxTRQ=="
           ]
         }
       },
@@ -4105,7 +4458,22 @@
             "TU9OU1RFUiBIVU5URVIgUklTRQ==",
             "RGlhYmxvwq4gSVY=",
             "WmVubGVzcyBab25lIFplcm8=",
-            "RU5ETEVTUyBMZWdlbmTihKIgMg=="
+            "RU5ETEVTUyBMZWdlbmTihKIgMg==",
+            "c2thdGUu",
+            "U3BhY2VDcmFmdCBCZXRh",
+            "QXJraGVyb24gUGxheXRlc3Q=",
+            "UmVzb25hbmNlOiBBIFBsYWd1ZSBUYWxlIExlZ2FjeQ==",
+            "Q3JpbXNvbiBEZXNlcnQgRW5oYW5jZWQ=",
+            "VGVzdCBEcml2ZSBVbmxpbWl0ZWQgU29sYXIgQ3Jvd24=",
+            "U3BhY2VDcmFmdA==",
+            "TU9VU0U6IFAuSS4gRm9yIEhpcmU=",
+            "VEhFIEpPWSBPRiBDUkVBVElPTiBEZW1v",
+            "UkVBTklNQUw=",
+            "TGV0aGFsIENvbXBhbnk=",
+            "S29yZWEuIElMLTIgU2VyaWVz",
+            "QW5paW1v",
+            "QW5ubyAxMTc6IFBheCBSb21hbmE=",
+            "U2Fuc2Fy"
           ],
           "XboxApp": [
             "Rm9yemEgSG9yaXpvbiA2",
@@ -4114,7 +4482,8 @@
             "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgMjAyNA==",
             "Tm8gTWFuJ3MgU2t5",
             "RE9PTTogVGhlIERhcmsgQWdlcw==",
-            "MDA3IEZpcnN0IExpZ2h0"
+            "MDA3IEZpcnN0IExpZ2h0",
+            "UmVzb25hbmNlOiBBIFBsYWd1ZSBUYWxlIExlZ2FjeQ=="
           ],
           "ManuallyAdded": [
             "Rm9yemFIb3Jpem9uNg==",
@@ -4146,18 +4515,48 @@
             "RE9PTS5UaGUuRGFyay5BZ2VzLlByZW1pdW0uRWRpdGlvbi1JbnNhbmVSYW1aZXM=",
             "SUwyU2VyaWVz",
             "REVBVEggU1RSQU5ESU5HIDIgLSBPTiBUSEUgQkVBQ0g=",
-            "R290aGljIDEgUmVtYWtl"
+            "R290aGljIDEgUmVtYWtl",
+            "QXNzYXNzaW5zLkNyZWVkLkJsYWNrLkZsYWcuUmVzeW5jZWQuRGVsdXhlLkVkaXRpb24tSW5zYW5lUmFtWmVz",
+            "V2luNjRy",
+            "eXlzbHNfbWVkaXVt",
+            "Q3JpbXNvbi5EZXNlcnQuRGVsdXhlLkVkaXRpb24tSW5zYW5lUmFtWmVz",
+            "UmVzb25hbmNlLkEuUGxhZ3VlLlRhbGUuTGVnYWN5LUluc2FuZVJhbVplcw==",
+            "6YCG5rC05a\u002BS5omL5ri4",
+            "54eV5LqR5Y2B5YWt5aOw",
+            "UmVzb25hbmNlIEEgUGxhZ3VlIFRhbGUgTGVnYWN5",
+            "SG9Zb1BsYXk=",
+            "ZHB4",
+            "bWlIb1lvIExhdW5jaGVy",
+            "57ud5Yy66Zu2",
+            "QW5ubyAxMTc=",
+            "UmVzb25hbmNlIC0gQSBQbGFndWUgVGFsZSBMZWdhY3k=",
+            "MDA3LkZpcnN0LkxpZ2h0LUluc2FuZVJhbVplcw==",
+            "V2hlcmUgV2luZHMgTWVldA==",
+            "TVNGUyAyMDI0",
+            "RFMy",
+            "TVNGUzIwMjQ=",
+            "WWltbw==",
+            "54eV5LqR"
           ],
           "UbisoftConnect": [
             "QXNzYXNzaW4ncyBDcmVlZCBTaGFkb3dz",
-            "QXNzYXNzaW4ncyBDcmVlZCBCbGFjayBGbGFnIFJlc3luY2Vk"
+            "QXNzYXNzaW4ncyBDcmVlZCBCbGFjayBGbGFnIFJlc3luY2Vk",
+            "QW5ubyAxMTcgLSBQYXggUm9tYW5h"
           ],
           "BattleNet": [
             "RGlhYmxvIElW",
             "RGlhYmxvIElWIFB1YmxpYyBUZXN0"
           ],
           "EAApp": [
-            "QmF0dGxlZmllbGTihKIgNg=="
+            "QmF0dGxlZmllbGTihKIgNg==",
+            "c2thdGUu",
+            "44CK5oiY5Zyw6aOO5LqR4oSiIDbjgIs="
+          ],
+          "EpicGamesStore": [
+            "V2hlcmUgV2luZHMgTWVldA=="
+          ],
+          "GOG": [
+            "Tm8gTWFuJ3MgU2t5"
           ]
         }
       },
@@ -4166,10 +4565,18 @@
         "version": "310.6.0.0",
         "sources": {
           "Steam": [
-            "R290aGljIDEgUmVtYWtl"
+            "R290aGljIDEgUmVtYWtl",
+            "U3VibmF1dGljYSAy",
+            "UXVhcmFudGluZSBab21iaWVzIC0gUHJvbG9ndWU=",
+            "VkVJTg==",
+            "RmFyIEZhciBXZXN0",
+            "UGhhbnRvbSBMaW5lOiBQcm9sb2d1ZQ==",
+            "QXNjZW50OiBSaXZhbHMgUGxheXRlc3Q="
           ],
           "ManuallyAdded": [
-            "R290aGljIDEgUmVtYWtl"
+            "R290aGljIDEgUmVtYWtl",
+            "U3RlYW1MaWJyYXJ5",
+            "R2FtZXM="
           ],
           "GOG": [
             "R290aGljIDEgUmVtYWtl"
@@ -4197,11 +4604,20 @@
             "VGhlIEVsZGVyIFNjcm9sbHMgVjogU2t5cmltIFNwZWNpYWwgRWRpdGlvbg==",
             "QmF0dGxlZmllbGQgTGFicw==",
             "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgQmVuY2htYXJr",
-            "Um9hZENyYWZ0"
+            "Um9hZENyYWZ0",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQ=",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgREVNTw==",
+            "Sm9obiBDYXJwZW50ZXIncyBUb3hpYyBDb21tYW5kbw==",
+            "Um9hZENyYWZ0IC0gUHVibGljIFRlc3QgU2VydmVy",
+            "QXR0YWNrIG9uIFRpdGFuIDMgLyBBLk8uVC4gMyBERU1P",
+            "VG90YWwgV2FyOiBTSE9HVU4gMiAtIENvbXBsZXRlIEVkaXRpb24=",
+            "REVBRCBPUiBBTElWRSA2IExhc3QgUm91bmQ=",
+            "QXJrbmlnaHRzOiBFbmRmaWVsZA=="
           ],
           "XboxApp": [
             "Tm8gTWFuJ3MgU2t5",
-            "Q3JpbXNvbiBEZXNlcnQ="
+            "Q3JpbXNvbiBEZXNlcnQ=",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQ="
           ],
           "BattleNet": [
             "RGlhYmxvIElW"
@@ -4224,7 +4640,15 @@
             "RFMyLXYxLjAuNDkuMA==",
             "RW5kZmllbGQgR2FtZQ==",
             "QXJrbmlnaHRzIEVuZGZpZWxk",
-            "57uI5pyr5Zyw"
+            "57uI5pyr5Zyw",
+            "QXJrbmlnaHRzIEVuZGZpZWxkIEdhbWU=",
+            "QXJrbmlnaHRzOiBFbmRmaWVsZA==",
+            "T25pbXVzaGEgV2F5IG9mIHRoZSBTd29yZA==",
+            "QW5ubyAxMTc=",
+            "SHlwZXJncnlwaCBMYXVuY2hlcg==",
+            "QXJrbmlnaHRzIEVuZGZpZWxkIGJpbGliaWxp",
+            "Z2FtZXM=",
+            "Z2FtZXI="
           ],
           "EAApp": [
             "QmF0dGxlZmllbGTihKIgNg==",
@@ -4232,6 +4656,9 @@
           ],
           "UbisoftConnect": [
             "QW5ubyAxMTcgLSBQYXggUm9tYW5h"
+          ],
+          "EpicGamesStore": [
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgREVNTw=="
           ]
         }
       },
@@ -4243,7 +4670,8 @@
             "RHJhZ29ua2luOiBUaGUgQmFuaXNoZWQ=",
             "RHJhaW5TaW0gRGVtbw==",
             "RHJhaW5TaW0=",
-            "Q291Y2ggUGxhbmVzIFBsYXl0ZXN0"
+            "Q291Y2ggUGxhbmVzIFBsYXl0ZXN0",
+            "QXBoZWxpb24="
           ],
           "XboxApp": [
             "QXBoZWxpb24="
@@ -4255,7 +4683,8 @@
         "version": "310.3.0.0",
         "sources": {
           "ManuallyAdded": [
-            "V3V0aGVyaW5nIFdhdmVz"
+            "V3V0aGVyaW5nIFdhdmVz",
+            "TkZTVV9SVFhfdjAuNS1mdWxsZ2FtZQ=="
           ],
           "Steam": [
             "TWV0cm8gRXhvZHVzIEVuaGFuY2VkIEVkaXRpb24=",
@@ -4264,6 +4693,15 @@
           ],
           "XboxApp": [
             "Rm9yemEgTW90b3JzcG9ydA=="
+          ]
+        }
+      },
+      {
+        "hash": "4952B55FE59A0CCC3B0AD6C16D2A2420",
+        "version": "310.3.0.0",
+        "sources": {
+          "Steam": [
+            "Q3Jvbm9zOiBUaGUgTmV3IERhd24="
           ]
         }
       },
@@ -4317,7 +4755,19 @@
             "Q291Y2ggUGxhbmVzIFBsYXl0ZXN0",
             "SXQgUmVhY2hlcyBEZW1v",
             "Q2l0eSBUcmFuc3BvcnQgU2ltdWxhdG9yIDIwMjY=",
-            "QnVzIEJvdW5k"
+            "QnVzIEJvdW5k",
+            "T2ZmIFRoZSBHcmlk",
+            "VU1JR0FSSSB8IOOCpuODn\u002BOCrOODqiBEZW1v",
+            "RE9OJ1QgU0NSRUFN",
+            "R2FsbGlwb2xp",
+            "S0VFUCBHQU1CTElORw==",
+            "Qm9iYSBDYWZlIFNpbXVsYXRvcg==",
+            "VGhlIENhbGxpc3RvIFByb3RvY29s",
+            "QmFja3Jvb21zIExvc3QgUnVubmVycyBEZW1v",
+            "SGlnaCBPbiBMaWZlIDI=",
+            "QmFja3Jvb21zIExvc3QgUnVubmVycw==",
+            "QXBoZWxpb24=",
+            "VGhlIE5pZ2h0IFNoaWZ0"
           ],
           "ManuallyAdded": [
             "Q3Jvbm9zIFRoZSBOZXcgRGF3bg==",
@@ -4338,7 +4788,9 @@
             "UXVhcmFudGluZSBab25lIC0gVGhlIExhc3QgQ2hlY2s=",
             "SGlnaCBPbiBMaWZlIDI=",
             "VG9ybWVudGVkIFNvdWxzIDI=",
-            "RGVhZHpvbmUgUm9ndWU="
+            "RGVhZHpvbmUgUm9ndWU=",
+            "UGV0aXQgUGxhbmV0IEdhbWU=",
+            "U3RlYW1MaWJyYXJ5"
           ],
           "EpicGamesStore": [
             "UkVOTlNQT1JU",
@@ -4357,7 +4809,8 @@
           ],
           "GOG": [
             "SkRNOiBKYXBhbmVzZSBEcmlmdCBNYXN0ZXI=",
-            "U3BvbmdlQm9iIFNxdWFyZXBhbnRzOiBUaXRhbnMgb2YgdGhlIFRpZGU="
+            "U3BvbmdlQm9iIFNxdWFyZXBhbnRzOiBUaXRhbnMgb2YgdGhlIFRpZGU=",
+            "Q3Jvbm9zOiBUaGUgTmV3IERhd24="
           ]
         }
       },
@@ -4539,7 +4992,23 @@
             "VGVycmFUZWNoIExlZ2lvbiBEZW1v",
             "VW5kZXIgRGVzdHJ1Y3Rpb24=",
             "QXNjZW5kIHRvIFpFUk8gRGVtbw==",
-            "UHJvbG9ndWU6IEdvIFdheWJhY2sh"
+            "UHJvbG9ndWU6IEdvIFdheWJhY2sh",
+            "VmVyc2UgUHJvamVjdCBQbGF5dGVzdA==",
+            "UGhvZW5peCdzIEZheWUgRGVtbyAo6aOe5YS/KQ==",
+            "UGl6emEgQmFuZGl0IERlbW8=",
+            "VGVycmFUZWNoIFdvcmxkcw==",
+            "VGhlIEJsb29kIG9mIERhd253YWxrZXI=",
+            "VGhlIE1vc3F1aXRvIEdhbmc=",
+            "TS5JLk4uUy5LLiBQbGF5dGVzdA==",
+            "VHlyIFBsYXl0ZXN0",
+            "QUNFIENPTUJBVCA4OiBXSU5HUyBPRiBUSEVWRQ==",
+            "Q2l0eSBDYXIgRHJpdmluZyAyLjA=",
+            "VHly",
+            "Qm9yZGVybGFuZHMgNA==",
+            "U3R1cGlkIE5ldmVyIERpZXM=",
+            "UmlkZXNoYXJlIFw=",
+            "U3R1cGlkIE5ldmVyIERpZXM6IEZpcnN0IEJpdGUgRGVtbw==",
+            "UmVjaGFyZ2U="
           ],
           "XboxApp": [
             "RE9PTTogVGhlIERhcmsgQWdlcw==",
@@ -4567,7 +5036,10 @@
             "VEhFIEZJTkFMUw==",
             "V2FyaGFtbWVyIDQwLDAwMDogU3BhY2UgTWFyaW5lIDI=",
             "Rm9ydG5pdGU=",
-            "SGFsbzogQ2FtcGFpZ24gRXZvbHZlZA=="
+            "SGFsbzogQ2FtcGFpZ24gRXZvbHZlZA==",
+            "Q2FsbCBvZiBEdXR5wq4gQmxhY2sgT3BzIDY=",
+            "RHVuZTogQXdha2VuaW5n",
+            "VGhlIEJsb29kIG9mIERhd253YWxrZXI="
           ],
           "ManuallyAdded": [
             "TWluZHNFeWU=",
@@ -4668,7 +5140,21 @@
             "RE9PTSBUaGUgRGFyayBBZ2VzIFByZW1pdW0gRWRpdGlvbg==",
             "SGFsbyAtIENhbXBhaWduIEV2b2x2ZWQ=",
             "RmFybWluZyBTaW11bGF0b3IgMjUgdjEuMTQuMC4x",
-            "QXJjUmFpZGVycygyMDAyMjcxKQ=="
+            "QXJjUmFpZGVycygyMDAyMjcxKQ==",
+            "VGhlLkJsb29kLm9mLkRhd253YWxrZXItSW5zYW5lUmFtWmVz",
+            "VGhlIEJsb29kIG9mIERhd253YWxrZXI=",
+            "RWFnbGUgRHluYW1pY3M=",
+            "SGFsbyBDYW1wYWlnbiBFdm9sdmVk",
+            "RHVuZSAtIEF3YWtlbmluZw==",
+            "RW5naW5l",
+            "RGVib3JhaCdzIFJvb20=",
+            "VGhlLkJsb29kLm9mLkRhd253YWxrZXIudjEuMC41",
+            "SGFsby0gQ2FtcGFpZ24gRXZvbHZlZA==",
+            "TWFmaWEgLSBUaGUgT2xkIENvdW50cnk=",
+            "QUNFIENPTUJBVCA4IC0gV0lOR1MgT0YgVEhFVkU=",
+            "Z2FtZXI=",
+            "Rm9ydG5pdGU=",
+            "SW5maW5pdHlOaWtraUdsb2JhbCBMYXVuY2hlcg=="
           ],
           "BattleNet": [
             "RGlhYmxvIElW",
@@ -4687,7 +5173,8 @@
             "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
             "WDQ6IEZvdW5kYXRpb25z",
             "SW5kaWFuYSBKb25lcyBhbmQgdGhlIEdyZWF0IENpcmNsZQ==",
-            "RmlybWFtZW50"
+            "RmlybWFtZW50",
+            "VGhlIEJsb29kIG9mIERhd253YWxrZXI="
           ],
           "EpicGamesStore": [
             "R3JhbmQgVGhlZnQgQXV0byBWIEVuaGFuY2Vk",
@@ -4706,7 +5193,11 @@
             "QVJDIFJhaWRlcnM=",
             "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
             "U2F0aXNmYWN0b3J5",
-            "THV0bw=="
+            "THV0bw==",
+            "Um9ja2V0IFJhY2luZw==",
+            "U1BMSVRHQVRFOiBBcmVuYSBSZWxvYWRlZA==",
+            "U2F0aXNmYWN0b3J5IEV4cGVyaW1lbnRhbA==",
+            "Qm9yZGVybGFuZHPCrjQ="
           ],
           "UbisoftConnect": [
             "Rm9ySG9ub3I="
@@ -4788,7 +5279,8 @@
             "R2FtZXM="
           ],
           "EAApp": [
-            "5p6B6YCf5ruR5p2/"
+            "5p6B6YCf5ruR5p2/",
+            "c2thdGUu"
           ]
         }
       },
@@ -4799,10 +5291,12 @@
           "Steam": [
             "Q29zbWljIE1pbmVycyBEZW1v",
             "Qm9yZGVybGFuZHPCriA0",
-            "U29sYXN0YSBJSQ=="
+            "U29sYXN0YSBJSQ==",
+            "Qm9yZGVybGFuZHMgNA=="
           ],
           "EpicGamesStore": [
-            "RGVhZCBJc2xhbmQgMg=="
+            "RGVhZCBJc2xhbmQgMg==",
+            "Qm9yZGVybGFuZHPCrjQ="
           ],
           "ManuallyAdded": [
             "Qm9yZGVybGFuZHMgNA==",
@@ -4842,7 +5336,9 @@
             "QXNzYXNzaW4ncyBDcmVlZCBTaGFkb3dz",
             "QXNzYXNzaW5zLkNyZWVkLlNoYWRvd3M=",
             "QXNzYXNzaW5zIENyZWVkIFNoYWRvd3M=",
-            "U3Rhci5XYXJzLk91dGxhd3M="
+            "U3Rhci5XYXJzLk91dGxhd3M=",
+            "QXNzYXNzaW5zLkNyZWVkLlNoYWRvd3MtSW5zYW5lUmFtWmVz",
+            "eWluZw=="
           ],
           "GOG": [
             "Q3liZXJwdW5rIDIwNzc="
@@ -4878,7 +5374,9 @@
             "VmFtcGlyZTogVGhlIE1hc3F1ZXJhZGUgLSBCbG9vZGxpbmVz",
             "U1RBUiBXQVJT4oSiIFJlcHVibGljIENvbW1hbmRv",
             "UG9ydGFsIDI=",
-            "Q291bnRlci1TdHJpa2U6IFNvdXJjZQ=="
+            "Q291bnRlci1TdHJpa2U6IFNvdXJjZQ==",
+            "TWFuaHVudA==",
+            "UGFpbmtpbGxlcjogQmxhY2sgRWRpdGlvbg=="
           ],
           "GOG": [
             "VGhlIFNhYm90ZXVy",
@@ -5024,7 +5522,14 @@
             "RVZFIE9ubGluZQ==",
             "5aWH5oCq55qE5qKmIERlbW8=",
             "R2FuZyBvZiBGcm9ncyBQbGF5dGVzdA==",
-            "U3BpZGVyLU1hbiAy"
+            "U3BpZGVyLU1hbiAy",
+            "5LiK5a2m5aiB6b6ZIERlbW8=",
+            "V2FyYm9ybmUgQWJvdmUgQXNoZXM=",
+            "Q29vcFJvb21zIERlbW8=",
+            "Q2l0eTIwIERlbW8=",
+            "R2FtZSBvZiBUaHJvbmVzIEtpbmdzcm9hZA==",
+            "R29vZnkgR29yaWxsYXM=",
+            "QXNzZXR0byBDb3JzYQ=="
           ],
           "XboxApp": [
             "Tm8gTWFuJ3MgU2t5",
@@ -5163,14 +5668,21 @@
             "emhjbl9oZA==",
             "U0JF",
             "Q2FsYWJpeWF1KDIwMDE3NTUp",
-            "UmVkIERlYWQgUmVkZW1wdGlvbiAy"
+            "UmVkIERlYWQgUmVkZW1wdGlvbiAy",
+            "TW9ydGFsIEtvbWJhdCAx",
+            "5rC45Yqr5peg6Ze05p6B6YCf54mI",
+            "TWFydmVscy5TcGlkZXIuTWFuLjI=",
+            "anVlZ29z"
           ],
           "GOG": [
             "Tm8gTWFuJ3MgU2t5",
             "U29tYmVyIEVjaG9lcw==",
             "T2Rkc3Bhcmtz",
             "VmFtcGlyZTogVGhlIE1hc3F1ZXJhZGXCriAtIEJsb29kbGluZXPihKIgMg==",
-            "S2luZ2RvbSBDb21lOiBEZWxpdmVyYW5jZSBJSQ=="
+            "S2luZ2RvbSBDb21lOiBEZWxpdmVyYW5jZSBJSQ==",
+            "VGhlIExlZ2VuZCBvZiBIZXJvZXM6IFRyYWlscyB0aHJvdWdoIERheWJyZWFr",
+            "VGhlIExlZ2VuZCBvZiBIZXJvZXM6IFRyYWlscyB0aHJvdWdoIERheWJyZWFrIElJ",
+            "U2lnaWxmYXJlcjogQSBEaWNlLVJvbGxpbmcgUm9ndWVsaXRl"
           ],
           "EpicGamesStore": [
             "T2ZmIFRoZSBHcmlkIC0gRWFybHkgQWNjZXNz",
@@ -5187,7 +5699,8 @@
             "VmFtcGlyZTogVGhlIE1hc3F1ZXJhZGXCriAtIEJsb29kbGluZXPihKIgMg==",
             "U3RlbGxhciBCbGFkZeKEog==",
             "U01JVEUgMg==",
-            "SGVsbCBpcyBVcw=="
+            "SGVsbCBpcyBVcw==",
+            "T2Rkc3BhcmtzOiBBbiBBdXRvbWF0aW9uIEFkdmVudHVyZQ=="
           ],
           "BattleNet": [
             "Q2FsbCBvZiBEdXR5"
@@ -5377,10 +5890,12 @@
             "V29ya2VycyAmIFJlc291cmNlczogU292aWV0IFJlcHVibGlj",
             "QmxhZGVzIG9mIEZpcmUgRGVtbw==",
             "QmxhZGVzIG9mIEZpcmU=",
-            "R3JlZWRGYWxsOiBUaGUgRHlpbmcgV29ybGQ="
+            "R3JlZWRGYWxsOiBUaGUgRHlpbmcgV29ybGQ=",
+            "T3ZlcndhdGNowq4="
           ],
           "UbisoftConnect": [
-            "U3RhciBXYXJzIE91dGxhd3M="
+            "U3RhciBXYXJzIE91dGxhd3M=",
+            "QXNzYXNzaW4ncyBDcmVlZCBWYWxoYWxsYQ=="
           ],
           "EpicGamesStore": [
             "R29kIG9mIFdhciBSYWduYXLDtms="
@@ -5445,7 +5960,8 @@
             "Q2FsbCBvZiBEdXR5wq4=",
             "Tm8gTWFuJ3MgU2t5",
             "SW5kaWFuYSBKb25lcyBhbmQgdGhlIEdyZWF0IENpcmNsZQ==",
-            "R3JhbmQgVGhlZnQgQXV0byBWIEVuaGFuY2Vk"
+            "R3JhbmQgVGhlZnQgQXV0byBWIEVuaGFuY2Vk",
+            "Q2FsbCBvZiBEdXR5wq4gQmxhY2sgT3BzIDY="
           ],
           "ManuallyAdded": [
             "RGlhYmxvIElW",
@@ -5497,7 +6013,9 @@
             "RmluYWwuRmFudGFzeS5YVkkuQ29tcGxldGUuRWRpdGlvbi1JbnNhbmVSYW1aZXM=",
             "R29kIG9mIFdhciAtIFJhZ25hcm9r",
             "bGl1ZmFuZ3poaWx1Mg==",
-            "R29XLlJhZ25hcm9rLkRpZ2l0YWwuRGVsdXhl"
+            "R29XLlJhZ25hcm9rLkRpZ2l0YWwuRGVsdXhl",
+            "U3RlYW1MaWJyYXJ5",
+            "R3JpbmRpbmcgR2VhciBHYW1lcw=="
           ],
           "EpicGamesStore": [
             "T25jZSBIdW1hbg==",
@@ -5541,7 +6059,9 @@
             "TWFydmVscyBTcGlkZXItTWFuIE1pbGVzIE1vcmFsZXM=",
             "TWFydmVscyBTcGlkZXItTWFuIFJlbWFzdGVyZWQgdi4zLjYxOC4wLjAgKDIwMjAtMjAyMik=",
             "TWFydmVs4oCZcyBTcGlkZXItTWFuIC0gTWlsZXMgTW9yYWxlcw==",
-            "TWFydmVsJ3MgU3BpZGVyLU1hbiBNaWxlcyBNb3JhbGVz"
+            "TWFydmVsJ3MgU3BpZGVyLU1hbiBNaWxlcyBNb3JhbGVz",
+            "TWFydmVsJ3MgU3BpZGVyLU1hbiBSZW1hc3RlcmVkLUluc2FuZVJhbVplcw==",
+            "TVNNUg=="
           ],
           "EpicGamesStore": [
             "TWFydmVs4oCZcyBTcGlkZXItTWFuOiBNaWxlcyBNb3JhbGVz"
@@ -5582,7 +6102,11 @@
             "VGhlIExhc3Qgb2YgVXMgUGFydCAyIFJlbWFzdGVyZWQ=",
             "R2hvc3Qgb2YgVHN1c2hpbWEgLSBEaXJlY3RvcnMgQ3V0",
             "R09UREN2MTA1My43LjA4MDYuMDg1Mw==",
-            "R09UREM="
+            "R09UREM=",
+            "R2hvc3Qgb2YgVHMtdjEwNTMuOS4wNjIzLjE4MDc=",
+            "VGhlLkxhc3Qub2YuVXMuUGFydC5JSS5SZW1hc3RlcmVkLUluc2FuZVJhbVplcw==",
+            "UmVkRGVhZFJlZGVtcHRpb24=",
+            "anVlZ29z"
           ],
           "Steam": [
             "Tm8gUmVzdCBmb3IgdGhlIFdpY2tlZA==",
@@ -5617,7 +6141,8 @@
             "Q3J5c2lzIDMgUmVtYXN0ZXJlZA==",
             "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgKDIwMjAp",
             "U3RhcmZpZWxk",
-            "RGVhZCBJc2xhbmQgMg=="
+            "RGVhZCBJc2xhbmQgMg==",
+            "SGktRmkgUlVTSA=="
           ],
           "EpicGamesStore": [
             "R2hvc3Qgb2YgVHN1c2hpbWEgRElSRUNUT1InUyBDVVQ=",
@@ -5699,7 +6224,8 @@
             "V2FyaGFtbWVyIDQwLDAwMDogRGFya3RpZGU=",
             "S3VuaXRzdS1HYW1pOiBQYXRoIG9mIHRoZSBHb2RkZXNz",
             "TGlrZSBhIERyYWdvbjogSW5maW5pdGUgV2VhbHRo",
-            "TGlrZSBhIERyYWdvbiBHYWlkZW46IFRoZSBNYW4gV2hvIEVyYXNlZCBIaXMgTmFtZQ=="
+            "TGlrZSBhIERyYWdvbiBHYWlkZW46IFRoZSBNYW4gV2hvIEVyYXNlZCBIaXMgTmFtZQ==",
+            "TGlrZSBhIERyYWdvbjogUGlyYXRlIFlha3V6YSBpbiBIYXdhaWk="
           ],
           "Steam": [
             "TGlrZSBhIERyYWdvbjogSW5maW5pdGUgV2VhbHRo",
@@ -5735,7 +6261,8 @@
             "UmVzaWRlbnQgRXZpbCA0",
             "V2FyIFRodW5kZXI=",
             "VmlydHVhIEZpZ2h0ZXIgNSBSLkUuVi5PLiBXb3JsZCBTdGFnZQ==",
-            "U0NVTSBTZXJ2ZXI="
+            "U0NVTSBTZXJ2ZXI=",
+            "SG9sZGZhc3Q6IE5hdGlvbnMgQXQgV2FyIC0gVGVzdGluZyBCcmFuY2g="
           ],
           "GOG": [
             "VGhlIFRoYXVtYXR1cmdl",
@@ -5777,7 +6304,8 @@
             "RC5ELjI=",
             "SG9yaXpvbiBGb3JiaWRkZW4gV2VzdCBDb21wbGV0ZSBFZGl0aW9uLUluc2FuZVJhbVplcw==",
             "SlVNUC5GT1JDRS52My4wMi5JbmNsLkFMTC5ETEM=",
-            "RklOQUwuRkFOVEFTWS5WSUkuUkVNQUtFLklOVEVSR1JBREUudjEuMDAy"
+            "RklOQUwuRkFOVEFTWS5WSUkuUkVNQUtFLklOVEVSR1JBREUudjEuMDAy",
+            "anVlZ29z"
           ],
           "UbisoftConnect": [
             "QXNzYXNzaW4ncyBDcmVlZCBNaXJhZ2U="
@@ -5821,7 +6349,8 @@
             "SElUTUFOIDEgR09UWSBVcGdyYWRl",
             "SElUTUFOIDIgR29sZA==",
             "SElUTUFOIDM6IFNldmVuIERlYWRseSBTaW5zIEFjdCA0OiBMdXN0",
-            "SElUTUFOIDM6IFNldmVuIERlYWRseSBTaW5zIEFjdCAxOiBHcmVlZA=="
+            "SElUTUFOIDM6IFNldmVuIERlYWRseSBTaW5zIEFjdCAxOiBHcmVlZA==",
+            "SElUTUFOIFdPQSBEZWx1eGUgUGFjaw=="
           ],
           "UbisoftConnect": [
             "QUZPUA=="
@@ -5919,6 +6448,24 @@
         "sources": {
           "Steam": [
             "UGFydHkgQW5pbWFscw=="
+          ]
+        }
+      },
+      {
+        "hash": "13AF6106F092D117A18DCC56BACD66F1",
+        "version": "3.1.13.0",
+        "sources": {
+          "EpicGamesStore": [
+            "TkFSQUtBOiBCTEFERVBPSU5U"
+          ]
+        }
+      },
+      {
+        "hash": "E73CD43B10F9AB462F483BA4C3B0D630",
+        "version": "3.1.11.0",
+        "sources": {
+          "Steam": [
+            "U2FuZCBQbGF5dGVzdA=="
           ]
         }
       },
@@ -6232,7 +6779,9 @@
             "RDpcR0FNRVNcVW5jaGFydGVkIC0gVGhlIExvc3QgTGVnYWN5",
             "dW5jaGFydGVkLXRyaWxvZ3k=",
             "VW5jaGFydGVkIC0gVGhlIExvc3QgTGVnYWN5",
-            "R2FtZXM="
+            "R2FtZXM=",
+            "VW5jaGFydGVkIExlZ2FjeSBvZiBUaGlldmVzIENvbGxlY3Rpb24tSW5zYW5lUmFtWmVz",
+            "U3RlYW1MaWJyYXJ5"
           ],
           "GOG": [
             "VU5DSEFSVEVE4oSiIExlZ2FjeSBvZiBUaGlldmVzIENvbGxlY3Rpb24=",
@@ -6354,7 +6903,8 @@
             "RGVhdGggU3RyYW5kaW5n",
             "RGVhdGhTdHJhbmRpbmdEQw==",
             "UzE1NyB2MS4wMDQ=",
-            "RGVhdGggU3RyYW5kaW5nIERpcmVjdG9ycyBDdXQ="
+            "RGVhdGggU3RyYW5kaW5nIERpcmVjdG9ycyBDdXQ=",
+            "R2FtZXM="
           ]
         }
       },
@@ -6421,7 +6971,8 @@
             "R29kT2ZXYXI=",
             "R09XLVN0ZWFtR0cuTkVU",
             "WjEyM0IgdjEuMC4xMw==",
-            "R29kT2ZXYXI0"
+            "R29kT2ZXYXI0",
+            "R2FtZXM="
           ],
           "GOG": [
             "R29kIG9mIFdhcg=="
@@ -6472,7 +7023,8 @@
             "R1RBIFNhbiBBbmRyZWFzIERF",
             "R1RBIFZpY2UgQ2l0eSBERQ==",
             "R1RBIElJSSBERQ==",
-            "R1RBIFNhbiBBbmRyZWFzIERlZmluaXRpdmUgRWRpdGlvbg=="
+            "R1RBIFNhbiBBbmRyZWFzIERlZmluaXRpdmUgRWRpdGlvbg==",
+            "R1RBIFNhbiBBbmRyZWFzIC0gVGhlIERlZmluaXRpdmUgRWRpdGlvbg=="
           ],
           "EpicGamesStore": [
             "R3JhbmQgVGhlZnQgQXV0byBJSUkg4oCTIFRoZSBEZWZpbml0aXZlIEVkaXRpb24=",
@@ -6567,6 +7119,9 @@
           ],
           "EpicGamesStore": [
             "Q3J5c2lzIDMgUmVtYXN0ZXJlZA=="
+          ],
+          "ManuallyAdded": [
+            "Q3J5c2lzM1JlbWFzdGVyZWQ="
           ]
         }
       },
@@ -6603,6 +7158,9 @@
           ],
           "EAApp": [
             "Q3J5c2lzIDIgUmVtYXN0ZXJlZA=="
+          ],
+          "ManuallyAdded": [
+            "Q3J5c2lzMlJlbWFzdGVyZWQ="
           ]
         }
       },
@@ -6618,6 +7176,11 @@
           ],
           "XboxApp": [
             "TWFydmVsJ3MgR3VhcmRpYW5zIG9mIHRoZSBHYWxheHk="
+          ],
+          "ManuallyAdded": [
+            "R2FtZXM=",
+            "U3RlYW1MaWJyYXJ5",
+            "TWFydmVscyBHdWFyZGlhbnMgb2YgdGhlIEdhbGF4eQ=="
           ]
         }
       },
@@ -6644,7 +7207,8 @@
           ],
           "ManuallyAdded": [
             "RE9PTSBFdGVybmFs",
-            "RE9PTS5FdGVybmFsLkRlbHV4ZS5FZGl0aW9uLUluc2FuZVJhbVplcw=="
+            "RE9PTS5FdGVybmFsLkRlbHV4ZS5FZGl0aW9uLUluc2FuZVJhbVplcw==",
+            "R2FtZXM="
           ]
         }
       },
@@ -6688,6 +7252,33 @@
       },
       {
         "hash": "6DCD72BB8BD0C255925C4DF76EC6A085",
+        "version": "2.3.0.0",
+        "sources": {
+          "Steam": [
+            "RE9PTSBFdGVybmFs"
+          ]
+        }
+      },
+      {
+        "hash": "645BCABF4E5DAFB5AA386025DE78A119",
+        "version": "2.3.0.0",
+        "sources": {
+          "XboxApp": [
+            "RG9vbSBFdGVybmFsIC0gUEM="
+          ]
+        }
+      },
+      {
+        "hash": "639E4DC0788FF9124F4D4409293A0F49",
+        "version": "2.3.0.0",
+        "sources": {
+          "Steam": [
+            "RE9PTSBFdGVybmFs"
+          ]
+        }
+      },
+      {
+        "hash": "57978F37E58A4AD8D83DEDAFF4C1D408",
         "version": "2.3.0.0",
         "sources": {
           "Steam": [
@@ -6803,7 +7394,8 @@
             "QWxhbiBXYWtlIFJlbWFzdGVyZWQ="
           ],
           "ManuallyAdded": [
-            "QWxhbiBXYWtlIFJlbWFzdGVyZWQ="
+            "QWxhbiBXYWtlIFJlbWFzdGVyZWQ=",
+            "R2FtZXM="
           ]
         }
       },
@@ -6819,7 +7411,8 @@
           ],
           "ManuallyAdded": [
             "VGhlIEVsZGVyIFNjcm9sbHMgT25saW5l",
-            "RWxkZXIgU2Nyb2xscyBPbmxpbmU="
+            "RWxkZXIgU2Nyb2xscyBPbmxpbmU=",
+            "WmVuaW1heCBPbmxpbmU="
           ]
         }
       },
@@ -6828,6 +7421,9 @@
         "version": "2.2.15.0",
         "sources": {
           "Steam": [
+            "QXNzZXR0byBDb3JzYSBDb21wZXRpemlvbmU="
+          ],
+          "ManuallyAdded": [
             "QXNzZXR0byBDb3JzYSBDb21wZXRpemlvbmU="
           ]
         }
@@ -6936,7 +7532,9 @@
             "UHJvamVjdCBTYWt1cmEgRGVtbw==",
             "U2FuY3R1YXJ5OiBTaGF0dGVyZWQgU3VuIERlbW8=",
             "SXNsYW5kIE5vdGVz",
-            "6ZWH6YKq4oWh"
+            "6ZWH6YKq4oWh",
+            "5LiL5LiA56uZ5rGf5rmW4oWhIERlbW8=",
+            "UHJvamVjdCBMYXphcnVz"
           ],
           "GOG": [
             "SVhJT04=",
@@ -6946,7 +7544,8 @@
             "RWxlY3RyaWNpYW4gU2ltdWxhdG9y",
             "UEMgQnVpbGRpbmcgU2ltdWxhdG9yIDI=",
             "UEMgQnVpbGRpbmcgU2ltdWxhdG9yIDIgQmV0YQ==",
-            "SVhJT04="
+            "SVhJT04=",
+            "TGF3biBNb3dpbmcgU2ltdWxhdG9y"
           ],
           "XboxApp": [
             "VGhlIExhbXBsaWdodGVycyBMZWFndWUgLSBQQyBFZGl0aW9u",
@@ -7004,7 +7603,8 @@
             "T2JzZXJ2ZXI6IFN5c3RlbSBSZWR1eA==",
             "U2hvd2d1bm5lcnM=",
             "QVdBWTogVGhlIFN1cnZpdmFsIFNlcmllcw==",
-            "QXJzIE5vdG9yaWEgRGVtbw=="
+            "QXJzIE5vdG9yaWEgRGVtbw==",
+            "U2hvd2d1bm5lcnMgRGVtbw=="
           ],
           "XboxApp": [
             "U2hhZG93IFdhcnJpb3IgMyBbV2luMTBd"
@@ -7068,7 +7668,9 @@
             "UmVkRGVhZFJlZGVtcHRpb24y",
             "UmVkIERlYWQgUmVkZW1wdGlvbiAyICgyMDE4LTIwMTkp",
             "U3RlYW1MaWJyYXJ5",
-            "UmVkIERlYWQgUmVkZW1wdGlvbiAyIHYxMDgyODM5Nw=="
+            "UmVkIERlYWQgUmVkZW1wdGlvbiAyIHYxMDgyODM5Nw==",
+            "UmVkLURlYWQtUmVkZW1wdGlvbi0yLUFua2VyR2FtZXM=",
+            "6I2S6YeO5aSn6ZWW5a6iMg=="
           ]
         }
       },
@@ -7181,10 +7783,14 @@
           ],
           "ManuallyAdded": [
             "Q2FsbCBvZiBEdXR5IEJsYWNrIE9wcyBDb2xkIFdhcg==",
-            "Q2FsbCBvZiBEdXR5IC0gQmxhY2sgT3BzIC0gQ29sZCBXYXI="
+            "Q2FsbCBvZiBEdXR5IC0gQmxhY2sgT3BzIC0gQ29sZCBXYXI=",
+            "UEMxNy0x"
           ],
           "BattleNet": [
             "Q2FsbCBvZiBEdXR5OiBCbGFjayBPcHMgQ29sZCBXYXI="
+          ],
+          "XboxApp": [
+            "Q2FsbCBvZiBEdXR5wq46IEJsYWNrIE9wcyBDb2xkIFdhcg=="
           ]
         }
       },
@@ -7230,6 +7836,16 @@
         }
       },
       {
+        "hash": "B1CEA300A46A0D1B301BE94D76BA2F1F",
+        "version": "2.1.39.0",
+        "sources": {
+          "Steam": [
+            "TW91bnQgJiBCbGFkZSBJSTogQmFubmVybG9yZA==",
+            "TW91bnQgJiBCbGFkZSBJSTogQmFubmVybG9yZCAtIE1vZGRpbmcgS2l0"
+          ]
+        }
+      },
+      {
         "hash": "A3AE15A3FDF148F531D314D3790E2198",
         "version": "2.1.39.0",
         "sources": {
@@ -7258,7 +7874,8 @@
             "TW91bnQgJiBCbGFkZSBJSTogQmFubmVybG9yZA=="
           ],
           "ManuallyAdded": [
-            "TW91bnQgJiBCbGFkZSBJSQ=="
+            "TW91bnQgJiBCbGFkZSBJSQ==",
+            "TW91bnQgYW5kIEJsYWRlIElJIEJhbm5lcmxvcmQ="
           ],
           "EpicGamesStore": [
             "TW91bnQgJiBCbGFkZSBJSTogQmFubmVybG9yZA=="
@@ -7301,6 +7918,16 @@
       },
       {
         "hash": "797725326E6E8B044F0D2C4BB14C9BF1",
+        "version": "2.1.39.0",
+        "sources": {
+          "Steam": [
+            "TW91bnQgJiBCbGFkZSBJSTogQmFubmVybG9yZA==",
+            "TW91bnQgJiBCbGFkZSBJSTogQmFubmVybG9yZCAtIE1vZGRpbmcgS2l0"
+          ]
+        }
+      },
+      {
+        "hash": "7243C65DA4D177D63851E92E5EAF386E",
         "version": "2.1.39.0",
         "sources": {
           "Steam": [
@@ -7357,11 +7984,29 @@
         }
       },
       {
+        "hash": "1595D6A0F9E96FCA0EC648E52B637349",
+        "version": "2.1.39.0",
+        "sources": {
+          "Steam": [
+            "TW91bnQgJiBCbGFkZSBJSTogQmFubmVybG9yZA=="
+          ]
+        }
+      },
+      {
         "hash": "9129589D2345984A69C7C1F4049A1561",
         "version": "2.1.30.0",
         "sources": {
           "Steam": [
             "U3dvcmQgYW5kIEZhaXJ5IDcgRGVtbw=="
+          ]
+        }
+      },
+      {
+        "hash": "57671973133C3539F31D5937D0E38438",
+        "version": "2.1.30.0",
+        "sources": {
+          "Steam": [
+            "R2hvc3RydW5uZXIgRGVtbw=="
           ]
         }
       },
@@ -7500,24 +8145,139 @@
             "VGhlIEVsZGVyIFNjcm9sbHMgT25saW5l"
           ]
         }
-      },
-      {
-        "hash": "A0DAC8AB01C00F56A1DE1BC383F4147C",
-        "version": "310.9.1.0",
-        "sources": {
-          "Steam": [
-            "R3JhbmQgVGhlZnQgQXV0byBWIExlZ2FjeQ==",
-            "QW1lcmljYW4gVHJ1Y2sgU2ltdWxhdG9y",
-            "TUVUQUwgR0VBUiBTT0xJRCBWOiBUSEUgUEhBTlRPTSBQQUlO",
-            "TWFydmVsJ3MgU3BpZGVyLU1hbiAy"
-          ],
-          "XboxApp": [
-            "QmVhc3Qgb2YgUmVpbmNhcm5hdGlvbg=="
-          ]
-        }
       }
     ],
     "dlss_d": [
+      {
+        "hash": "E544765751623B6D250B1E8D9C16C1C3",
+        "version": "310.9.16.0",
+        "sources": {
+          "Steam": [
+            "V2FyIFRodW5kZXI=",
+            "VGhlIFdpdGNoZXIgMzogV2lsZCBIdW50IOKAlCBSZW1hc3RlcmVk",
+            "UXVhcmFudGluZSBab25lOiBUaGUgTGFzdCBDaGVjaw==",
+            "R2VGb3JjZSA4ODAwIEdUWCAtIDIwIFllYXJzIG9mIGEgTGVnZW5k",
+            "Qm9keWNhbQ==",
+            "V2hlcmUgV2luZHMgTWVldA==",
+            "QWN0aXZlIE1hdHRlcg==",
+            "TkFSQUtBOiBCTEFERVBPSU5U",
+            "U3VibGltaW5hbA==",
+            "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
+            "Q3JpbXNvbiBEZXNlcnQgRW5oYW5jZWQ=",
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "XboxApp": [
+            "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgMjAyNA==",
+            "RklOQUwgRkFOVEFTWSBWSUkgUkVCSVJUSA=="
+          ],
+          "ManuallyAdded": [
+            "54eV5LqR5Y2B5YWt5aOwIFdoZXJlIFdpbmRzIE1lZXQ="
+          ]
+        }
+      },
+      {
+        "hash": "E33AE044059535F9CB904BC31750BAF5",
+        "version": "310.9.16.0",
+        "sources": {
+          "Steam": [
+            "V2FyIFRodW5kZXI="
+          ]
+        }
+      },
+      {
+        "hash": "C90BF2AC287E13A9BBEF00A4D0CF1CED",
+        "version": "310.9.16.0",
+        "sources": {
+          "EpicGamesStore": [
+            "6ZyN5qC85rKD6Iyo5LmL6YGX",
+            "SG9nd2FydHMgTGVnYWN5",
+            "0KXQvtCz0LLQsNGA0YLRgS4g0J3QsNGB0LvQtdC00LjQtQ=="
+          ],
+          "Steam": [
+            "SG9nd2FydHMgTGVnYWN5",
+            "QXNzZXR0byBDb3JzYSBSYWxseQ=="
+          ],
+          "ManuallyAdded": [
+            "SG9nd2FydHNMZWdhY3k="
+          ]
+        }
+      },
+      {
+        "hash": "F65FCAEE4B81BDC97A0082E4EE58F42A",
+        "version": "310.9.1.0",
+        "sources": {
+          "Steam": [
+            "RmF0ZWtlZXBlcg==",
+            "UGhhbnRvbSBCbGFkZSBaZXJv",
+            "R2VGb3JjZSA4ODAwIEdUWCAtIDIwIFllYXJzIG9mIGEgTGVnZW5k",
+            "RHVuZTogQXdha2VuaW5n",
+            "R2VhcnMgb2YgV2FyOiBFLURheQ==",
+            "SWZTdW5TZXRz",
+            "Q29uYW4gRXhpbGVzIEVuaGFuY2Vk",
+            "RmVybmJ1cyBTaW11bGF0b3I=",
+            "U1RBUiBXQVJTIFplcm8gQ29tcGFueeKEog==",
+            "VGhlIEhvdXNlIEFsd2F5cyBXaW5z",
+            "U0lMRU5UIEhJTEw6IFRvd25mYWxs",
+            "VHJlbmNoIFRhbGVz",
+            "V2hpc2tlcndvb2Q=",
+            "UG9saWNlIENoaWVmIFNpbXVsYXRvcg==",
+            "UlVOTklORyBUUkFJTg==",
+            "V2F5IG9mIHRoZSBIdW50ZXIgMg=="
+          ],
+          "EAApp": [
+            "U1RBUiBXQVJTIFplcm8gQ29tcGFueeKEog=="
+          ],
+          "XboxApp": [
+            "RHVuZTogQXdha2VuaW5n",
+            "R2VhcnMgb2YgV2FyOiBFLURheQ==",
+            "VmFsb3IgTW9ydGlz"
+          ],
+          "ManuallyAdded": [
+            "U3RlYW1MaWJyYXJ5",
+            "R2VhcnMub2YuV2FyLkUtRGF5LUluc2FuZVJhbVplcw==",
+            "R2FtZQ==",
+            "UGhhbnRvbSBCbGFkZSBaZXJv",
+            "UEJa"
+          ]
+        }
+      },
+      {
+        "hash": "A7A3E095808784FDD940CCBCDCE8D988",
+        "version": "310.9.1.0",
+        "sources": {
+          "Steam": [
+            "R2VGb3JjZSA4ODAwIEdUWCAtIDIwIFllYXJzIG9mIGEgTGVnZW5k"
+          ]
+        }
+      },
+      {
+        "hash": "A42B75BACA079407059BAFE778EC1AF0",
+        "version": "310.9.1.0",
+        "sources": {
+          "Steam": [
+            "SGFsZi1MaWZlIDIgUlRY",
+            "UG9ydGFsIHdpdGggUlRY"
+          ]
+        }
+      },
+      {
+        "hash": "9B4CFEFEBD75517E37C09E2A1C79432C",
+        "version": "310.7.130.0",
+        "sources": {
+          "Steam": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "ManuallyAdded": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "EpicGamesStore": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "XboxApp": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ]
+        }
+      },
       {
         "hash": "75FC2C743D225C35208695B9A2935AF3",
         "version": "310.7.128.0",
@@ -7548,10 +8308,63 @@
             "Q3J5c2lzIFJlbWFzdGVyZWQ=",
             "U2tlciBSaXR1YWw=",
             "Q3J5c2lzIDIgUmVtYXN0ZXJlZA==",
-            "TU9OU1RFUiBIVU5URVIgUklTRQ=="
+            "TU9OU1RFUiBIVU5URVIgUklTRQ==",
+            "VGhlIEFsdGVycw==",
+            "UG9ydGFsIDI=",
+            "UXVha2UgSUlJIEFyZW5h",
+            "Q3liZXJwdW5rIDIwNzc=",
+            "SSBBbSBKZXN1cyBDaHJpc3Q=",
+            "U3RpbGwgV2FrZXMgdGhlIERlZXA=",
+            "RGVhdGggUmVsaXZlcw==",
+            "UG9ydGFsIHdpdGggUlRY",
+            "VGhlIE9jY3VsdGlzdA==",
+            "RmF0ZWtlZXBlcg==",
+            "RE9PTTogVGhlIERhcmsgQWdlcw==",
+            "TWluZHNFeWU=",
+            "UXVhcmFudGluZSBab25lOiBUaGUgTGFzdCBDaGVjaw==",
+            "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
+            "TWFmaWE6IFRoZSBPbGQgQ291bnRyeQ==",
+            "TGltaW5hbENvcmU=",
+            "U2Ftc29u",
+            "SU5EVVNUUklBIDIgUGxheXRlc3Q=",
+            "TWFydmVsJ3MgU3BpZGVyLU1hbiAy"
           ],
           "ManuallyAdded": [
             "TWFncGllLXYwLjEyLjEteDY0"
+          ],
+          "EpicGamesStore": [
+            "QWxhbiBXYWtlIDI="
+          ],
+          "XboxApp": [
+            "S2VlcGVy",
+            "QXBoZWxpb24=",
+            "SGlnaCBPbiBMaWZlIDI=",
+            "VGhlIE91dGVyIFdvcmxkcyAy",
+            "SGFsbzogQ2FtcGFpZ24gRXZvbHZlZA=="
+          ]
+        }
+      },
+      {
+        "hash": "65309C28067246A4A36E7F3B72E6D7C3",
+        "version": "310.7.128.0",
+        "sources": {
+          "GOG": [
+            "UGFpbmtpbGxlciBSVFg="
+          ],
+          "Steam": [
+            "MDA3IEZpcnN0IExpZ2h0",
+            "Q09OVFJPTCBSZXNvbmFudA==",
+            "MDA3IEZpcnN0IExpZ2h0IEZyZWUgU3RhcnRlciBQYWNr"
+          ],
+          "ManuallyAdded": [
+            "Q09OVFJPTCBSZXNvbmFudA==",
+            "UmV0YWls",
+            "U3RlYW1MaWJyYXJ5",
+            "MDA3IEZpcnN0IExpZ2h0",
+            "Z2FtZXI="
+          ],
+          "XboxApp": [
+            "MDA3IEZpcnN0IExpZ2h0"
           ]
         }
       },
@@ -7602,7 +8415,12 @@
             "Q3J5c2lzIDIgUmVtYXN0ZXJlZA==",
             "TU9OU1RFUiBIVU5URVIgUklTRQ==",
             "WmVubGVzcyBab25lIFplcm8=",
-            "RU5ETEVTUyBMZWdlbmTihKIgMg=="
+            "RU5ETEVTUyBMZWdlbmTihKIgMg==",
+            "c2thdGUu",
+            "U3BhY2VDcmFmdCBCZXRh",
+            "Q3JpbXNvbiBEZXNlcnQgRW5oYW5jZWQ=",
+            "U3BhY2VDcmFmdA==",
+            "QW5ubyAxMTc6IFBheCBSb21hbmE="
           ],
           "XboxApp": [
             "Rm9yemEgSG9yaXpvbiA2",
@@ -7635,10 +8453,31 @@
             "U3VibmF1dGljYTI=",
             "V2luNjRyaA==",
             "RE9PTS5UaGUuRGFyay5BZ2VzLlByZW1pdW0uRWRpdGlvbi1JbnNhbmVSYW1aZXM=",
-            "R290aGljIDEgUmVtYWtl"
+            "R290aGljIDEgUmVtYWtl",
+            "V2luNjRy",
+            "eXlzbHNfbWVkaXVt",
+            "Q3JpbXNvbi5EZXNlcnQuRGVsdXhlLkVkaXRpb24tSW5zYW5lUmFtWmVz",
+            "6YCG5rC05a\u002BS5omL5ri4",
+            "54eV5LqR5Y2B5YWt5aOw",
+            "SG9Zb1BsYXk=",
+            "ZHB4",
+            "bWlIb1lvIExhdW5jaGVy",
+            "57ud5Yy66Zu2",
+            "QW5ubyAxMTc=",
+            "MDA3LkZpcnN0LkxpZ2h0LUluc2FuZVJhbVplcw==",
+            "V2hlcmUgV2luZHMgTWVldA==",
+            "54eV5LqR"
           ],
           "EAApp": [
-            "QmF0dGxlZmllbGTihKIgNg=="
+            "QmF0dGxlZmllbGTihKIgNg==",
+            "c2thdGUu",
+            "44CK5oiY5Zyw6aOO5LqR4oSiIDbjgIs="
+          ],
+          "EpicGamesStore": [
+            "V2hlcmUgV2luZHMgTWVldA=="
+          ],
+          "UbisoftConnect": [
+            "QW5ubyAxMTcgLSBQYXggUm9tYW5h"
           ]
         }
       },
@@ -7656,13 +8495,30 @@
         "version": "310.6.0.0",
         "sources": {
           "Steam": [
-            "R290aGljIDEgUmVtYWtl"
+            "R290aGljIDEgUmVtYWtl",
+            "U3VibmF1dGljYSAy",
+            "UXVhcmFudGluZSBab21iaWVzIC0gUHJvbG9ndWU=",
+            "VkVJTg==",
+            "RmFyIEZhciBXZXN0",
+            "UGhhbnRvbSBMaW5lOiBQcm9sb2d1ZQ==",
+            "QXNjZW50OiBSaXZhbHMgUGxheXRlc3Q="
           ],
           "ManuallyAdded": [
-            "R290aGljIDEgUmVtYWtl"
+            "R290aGljIDEgUmVtYWtl",
+            "U3RlYW1MaWJyYXJ5",
+            "R2FtZXM="
           ],
           "GOG": [
             "R290aGljIDEgUmVtYWtl"
+          ]
+        }
+      },
+      {
+        "hash": "5D61784879C7D6F72B95E125DA07936A",
+        "version": "310.6.0.0",
+        "sources": {
+          "Steam": [
+            "RU1QVUxTRQ=="
           ]
         }
       },
@@ -7672,6 +8528,16 @@
         "sources": {
           "Steam": [
             "UmVzaWRlbnQgRXZpbCBSZXF1aWVt"
+          ]
+        }
+      },
+      {
+        "hash": "287DF3AB4C806D0487AF8715BBCB80D7",
+        "version": "310.6.0.0",
+        "sources": {
+          "Steam": [
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw==",
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcyBFYXJseSBBZG9wdGVyIFNvdW5kdHJhY2s="
           ]
         }
       },
@@ -7700,12 +8566,86 @@
             "VGhlIEZpcnN0IERlc2NlbmRhbnQ=",
             "U2Ftc29u",
             "VmFtcGlyZXM6IEJsb29kbG9yZCBSaXNpbmc=",
-            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw=="
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw==",
+            "QVJDIFJhaWRlcnM=",
+            "R3VucyBhbmQgRHJhZ29ucyBQbGF5dGVzdA==",
+            "Ry1SZWJlbHMgRGVtbw==",
+            "Qm9keWNhbQ==",
+            "UXVhcmFudGluZSBab21iaWVzIC0gUHJvbG9ndWU=",
+            "VkVJTg==",
+            "SGVsbCBMZXQgTG9vc2U6IFZpZXRuYW0=",
+            "V0FSRE9HUyBQbGF5dGVzdA==",
+            "RmFyIEZhciBXZXN0",
+            "U3VibGltaW5hbCBEZW1v",
+            "SGFsbG93ZWVuOiBUaGUgR2FtZQ==",
+            "RFJFQURaT05F",
+            "VHJvcGljYWwgTHVzdCBEZW1v",
+            "VGhlIFNpbmtpbmcgQ2l0eSAy",
+            "VGhlIExhc3QgQ2FyZXRha2Vy",
+            "Ry1SZWJlbHM=",
+            "R2FycnkncyBNb2Q=",
+            "Tm8gTW9yZSBSb29tIGluIEhlbGwgMg==",
+            "QmVsbHdyaWdodA==",
+            "QnJlYXRoZWRnZSAy",
+            "S0VFUCBHQU1CTElORw==",
+            "U3VibGltaW5hbA==",
+            "R2VhcnMgb2YgV2FyOiBFLURheSBNdWx0aXBsYXllciBCZXRh",
+            "TWFzdGVyIG9mIFJlYWxtcw==",
+            "UmFuY2ggU2ltdWxhdG9y",
+            "QXNzZXR0byBDb3JzYSBSYWxseQ==",
+            "UmV0dXJuIHRvIGNhbXB1cw==",
+            "Q2FybmFsIEluc3RpbmN0",
+            "V0FSRE9HUw==",
+            "U1RBUiBXQVJTOiBHYWxhY3RpYyBSYWNlcuKEog==",
+            "QUlPTiAy",
+            "RVZFUlNQQUNF4oSiIDI=",
+            "RFlOQVNUWSBXQVJSSU9SUyAzOiBDb21wbGV0ZSBFZGl0aW9uIFJlbWFzdGVyZWQ=",
+            "Uml2YWdl",
+            "VGhlIE1vdW5kOiBPbWVuIG9mIEN0aHVsaHU=",
+            "VGhlIEhvdXNlIG9mIEhpa21haA==",
+            "YXBwaWRfMzkzMzgw",
+            "5peg5Yeh5LuZ5Z\u002BfIERlbW8=",
+            "Jzgz",
+            "VHJvcGljYWwgTHVzdA==",
+            "VGVkZHkncyBIYXZlbg==",
+            "Rm9yZXN0IERvZXNu4oCZdCBDYXJl",
+            "QUxJR05NRU5UIERlbW8=",
+            "RW5kbGVzcyBBbGljZQ==",
+            "RkVBUiBPRiBGQUlUSA==",
+            "RElHIFJhaWRlcnM6IEFub21hbHkgRXh0cmFjdGlvbg==",
+            "R09BTFM=",
+            "QXJjaGVBZ2UgQ2hyb25pY2xlcw==",
+            "RVZFUlNQQUNF4oSiIDIgLSBEZW1v",
+            "UmFuZ2Vy4oCZcyBQYXRoOiBOYXRpb25hbCBQYXJrIFNpbXVsYXRvcg==",
+            "RnJhZ1B1bms=",
+            "UGhhbnRvbSBMaW5lOiBQcm9sb2d1ZQ==",
+            "VGhlIFRhbG9zIFByaW5jaXBsZSAy",
+            "R29kIFNhdmUgQmlybWluZ2hhbSBQbGF5dGVzdA==",
+            "R1JBVkhPVU5EUw==",
+            "U2lyZW5zIERlbW8=",
+            "QXNjZW50OiBSaXZhbHMgUGxheXRlc3Q=",
+            "V3lsZGhlYXJ0IERlbW8=",
+            "TWFuZGF0ZSBPcmRlcg==",
+            "5a6X6Zeo6LW35rqQ",
+            "Tk8gQkFDS1VQ",
+            "RGVhZHpvbmUgUm9ndWUgMiBEZW1v"
           ],
           "ManuallyAdded": [
             "R290aGljIDEgUmVtYWtl",
             "VGhlIFNpbmtpbmcgQ2l0eSAy",
-            "R290aGljLjEuUmVtYWtlLVN0ZWFtUklQLmNvbQ=="
+            "R290aGljLjEuUmVtYWtlLVN0ZWFtUklQLmNvbQ==",
+            "U3RhclJ1cHR1cmU=",
+            "R2FtZXM=",
+            "TW9ydGFsIFNoZWxsIElJ",
+            "TW9ydGFsIFNoZWxsIDI=",
+            "UmVoYXVudGVk",
+            "R01aWkxhdW5jaGVy",
+            "U1RBUiBXQVJTIC0gR2FsYWN0aWMgUmFjZXI=",
+            "U3RlYW1MaWJyYXJ5",
+            "U2lsdmVyIFBhbGFjZQ==",
+            "RE5BIEdhbWU=",
+            "QXNzZXR0by5Db3JzYS5SYWxseQ==",
+            "Qm9keWNhbQ=="
           ],
           "GOG": [
             "R290aGljIDEgUmVtYWtl"
@@ -7713,7 +8653,16 @@
           "XboxApp": [
             "U3VibmF1dGljYSAy",
             "R2VhcnMgb2YgV2FyOiBFLURheSBNdWx0aXBsYXllciBCZXRh",
-            "R3JvdW5kZWQgMg=="
+            "R3JvdW5kZWQgMg==",
+            "VEhFIEZJTkFMUw==",
+            "QmVhc3Qgb2YgUmVpbmNhcm5hdGlvbg==",
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw==",
+            "TWlzdGZhbGwgSHVudGVy",
+            "R1JBVkhPVU5EUw=="
+          ],
+          "EpicGamesStore": [
+            "Tm8gTW9yZSBSb29tIGluIEhlbGwgMg==",
+            "TWFydmVsIFJpdmFscw=="
           ]
         }
       },
@@ -7740,7 +8689,10 @@
             "QmF0dGxlZmllbGQ=",
             "QW5ubyAxMTc6IFBheCBSb21hbmE=",
             "QmF0dGxlZmllbGQgTGFicw==",
-            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgQmVuY2htYXJr"
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgQmVuY2htYXJr",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQ=",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgREVNTw==",
+            "QXJrbmlnaHRzOiBFbmRmaWVsZA=="
           ],
           "EAApp": [
             "QmF0dGxlZmllbGTihKIgNg==",
@@ -7753,13 +8705,24 @@
             "R2hvc3Qgb2YgVHN1c2hpbWEgREM=",
             "RW5kZmllbGQgR2FtZQ==",
             "QXJrbmlnaHRzIEVuZGZpZWxk",
-            "57uI5pyr5Zyw"
+            "57uI5pyr5Zyw",
+            "QXJrbmlnaHRzIEVuZGZpZWxkIEdhbWU=",
+            "QXJrbmlnaHRzOiBFbmRmaWVsZA==",
+            "T25pbXVzaGEgV2F5IG9mIHRoZSBTd29yZA==",
+            "QW5ubyAxMTc=",
+            "SHlwZXJncnlwaCBMYXVuY2hlcg==",
+            "QXJrbmlnaHRzIEVuZGZpZWxkIGJpbGliaWxp",
+            "Z2FtZXM="
           ],
           "XboxApp": [
-            "Q3JpbXNvbiBEZXNlcnQ="
+            "Q3JpbXNvbiBEZXNlcnQ=",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQ="
           ],
           "UbisoftConnect": [
             "QW5ubyAxMTcgLSBQYXggUm9tYW5h"
+          ],
+          "EpicGamesStore": [
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgREVNTw=="
           ]
         }
       },
@@ -7771,7 +8734,11 @@
             "UnVuZVNjYXBlOiBEcmFnb253aWxkcw==",
             "UnVuZVNjYXBlOiBEcmFnb253aWxkcyBFYXJseSBBZG9wdGVyIFNvdW5kdHJhY2s=",
             "RW5naW5lZmFsbCBQbGF5dGVzdA==",
-            "VkVJTg=="
+            "VkVJTg==",
+            "VG9nZXRoZXI6IE1vb24gRXNjYXBlIERlbW8=",
+            "VG9nZXRoZXI6IE1vb24gRXNjYXBl",
+            "TG9mdGlhIFBsYXl0ZXN0",
+            "R29sZCBNaW5pbmcgU2ltdWxhdG9yIDIgRGVtbw=="
           ]
         }
       },
@@ -7836,7 +8803,41 @@
             "UkVNQVRDSA==",
             "RGVlcCBSb2NrIEdhbGFjdGljOiBSb2d1ZSBDb3Jl",
             "RnVubmVsIFJ1bm5lcnM=",
-            "TGF5IG9mIHRoZSBMYW5k"
+            "TGF5IG9mIHRoZSBMYW5k",
+            "U3RhcmZvcmdlZCBMZWdhY3kgRGVtbw==",
+            "UHJvamVjdCBaRVRBIFBsYXl0ZXN0",
+            "VG9nZXRoZXI6IE1vb24gRXNjYXBlIERlbW8=",
+            "U1RBUiBXQVJTIFplcm8gQ29tcGFueeKEog==",
+            "VGhlIExlZ2VuZCBvZiBLaGlpbW9yaQ==",
+            "VG9nZXRoZXI6IE1vb24gRXNjYXBl",
+            "QUVUSFVT",
+            "V2lja2VkIElzbGFuZA==",
+            "TGlseeKAmXMgTGFieXJpbnRoIG9mIEx1c3Q=",
+            "RW50aXR5IFJlc2VhcmNoIEdyb3VwIERlbW8=",
+            "RmFsbCBvZiBhbiBFbXBpcmU=",
+            "RXBpdG9tZSBEZW1v",
+            "Q2VsZXN0aWFsIEVtcGlyZTogUHJvbG9ndWU=",
+            "SGVsbCBMZXQgTG9vc2U6IFZpZXRuYW0=",
+            "UEFZREFZIDM=",
+            "T3BlcmF0aW9uIExvdmVjcmFmdDogRmFsbGVuIERvbGwgQ2xvc2VkIEJldGE=",
+            "TG9mdGlhIFBsYXl0ZXN0",
+            "RmVybmJ1cyBTaW11bGF0b3I=",
+            "Vk9JTg==",
+            "RGVzdHJveSBBbGwgSHVtYW5zISAyIC0gUmVwcm9iZWQ=",
+            "Q2VsZXN0aWFsIEVtcGlyZQ==",
+            "U2hpcCBHcmF2ZXlhcmQgU2ltdWxhdG9yIDMgLSBTaW5nbGUgUGxheWVyIERlbW8=",
+            "R29sZCBNaW5pbmcgU2ltdWxhdG9yIDIgRGVtbw==",
+            "V2l0Y2ggSXQ=",
+            "QVRNT1NGQVI=",
+            "VGV4IE11cnBoeTogS2lsbGluZyBNb29uIFJpc2luZyAtIEFjdCAxIFBsYXl0ZXN0",
+            "SW5jdXJzaW9uIFJlZCBSaXZlcg==",
+            "TmV2ZXIgQmUgQWxvbmUgRGVtbw==",
+            "U2VhZmFyZXI6IFRoZSBTaGlwIFNpbXVsYXRvcg==",
+            "TW90b2Nyb3NzIFRoZSBHYW1l",
+            "U2VhZmFyZXI6IFRoZSBTaGlwIFNpbQ==",
+            "S2lsbg==",
+            "S2VlbGJsYWRlIFBsYXl0ZXN0IChmb3JtZXJseSBUcmlhcmNoeSk=",
+            "UGVybWFmcm9zdA=="
           ],
           "ManuallyAdded": [
             "Um91dGluZQ==",
@@ -7854,18 +8855,37 @@
             "V3V0aGVyaW5nIFdhdmVzKDIwMDIxMzcp",
             "Z2FtZQ==",
             "TEVHTy5CYXRtYW4uTGVnYWN5Lm9mLnRoZS5EYXJrLktuaWdodC5EZWx1eGUuRWRpdGlvbi1JbnNhbmVSYW1aZXM=",
-            "TlRFOiBOZXZlcm5lc3MgdG8gRXZlcm5lc3M="
+            "TlRFOiBOZXZlcm5lc3MgdG8gRXZlcm5lc3M=",
+            "Q29yc2FpciBDb3Zl",
+            "RnJvc3RwdW5rIDI=",
+            "U1RBUiBXQVJTIFplcm8gQ29tcGFueQ==",
+            "VGhlIEJ1cw==",
+            "TGVnbyBCYXRtYW4=",
+            "6a2U5aWzMw==",
+            "V3V0aGVyaW5nIFdhdmVz6bij5r2u",
+            "TEVHTyBCYXRtYW4gLSBMZWdhY3kgb2YgdGhlIERhcmsgS25pZ2h0"
           ],
           "XboxApp": [
             "Vk9JRC9CUkVBS0VS",
-            "VGhlIE91dGVyIFdvcmxkcyAy"
+            "VGhlIE91dGVyIFdvcmxkcyAy",
+            "RnJvc3RwdW5rIDI6IFBDIEVkaXRpb24=",
+            "Q29yc2FpciBDb3Zl"
           ],
           "GOG": [
             "RGFya2VzdCBEdW5nZW9u",
-            "U2FwcGhpcmUgU2FmYXJp"
+            "U2FwcGhpcmUgU2FmYXJp",
+            "RnJvc3RwdW5rIDI="
           ],
           "EpicGamesStore": [
-            "V3V0aGVyaW5nIFdhdmVz"
+            "V3V0aGVyaW5nIFdhdmVz",
+            "R09BTFM=",
+            "TlRFOiBOZXZlcm5lc3MgdG8gRXZlcm5lc3M="
+          ],
+          "EAApp": [
+            "U1RBUiBXQVJTIFplcm8gQ29tcGFueeKEog=="
+          ],
+          "BattleNet": [
+            "VGhlIE91dGVyIFdvcmxkcyAy"
           ]
         }
       },
@@ -7889,7 +8909,8 @@
             "M0RNYXJr",
             "RW5naW5lZmFsbCBQbGF5dGVzdA==",
             "TUlHSFRSRVlBIERlbW8=",
-            "R2FuZyBvZiBGcm9ncyBQbGF5dGVzdA=="
+            "R2FuZyBvZiBGcm9ncyBQbGF5dGVzdA==",
+            "Jzgz"
           ],
           "EpicGamesStore": [
             "R2FtZSBvZiBUaHJvbmVzOiBLaW5nc3JvYWQ="
@@ -7906,11 +8927,21 @@
         }
       },
       {
+        "hash": "42A7D34E5BED9A3FE542D44F314F8A11",
+        "version": "310.3.0.0",
+        "sources": {
+          "Steam": [
+            "Q3Jvbm9zOiBUaGUgTmV3IERhd24="
+          ]
+        }
+      },
+      {
         "hash": "E61C307F9486D208AFB6BB1EFE949078",
         "version": "310.2.1.0",
         "sources": {
           "EpicGamesStore": [
-            "Rm9ydG5pdGU="
+            "Rm9ydG5pdGU=",
+            "Um9ja2V0IFJhY2luZw=="
           ]
         }
       },
@@ -7926,6 +8957,15 @@
           ],
           "Steam": [
             "U2VudWHigJlzIFNhZ2E6IEhlbGxibGFkZSBJSQ=="
+          ]
+        }
+      },
+      {
+        "hash": "E2760EF2055BD45192C28A66062D7E25",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
           ]
         }
       },
@@ -7948,7 +8988,25 @@
         }
       },
       {
+        "hash": "DD944305F3F17C35068870FE4C16A916",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "DA639B3B95C4300D6E1FA87270BDBDB4",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "D032CEFBC6B48C8A907E34FB740B0790",
         "version": "310.2.1.0",
         "sources": {
           "EpicGamesStore": [
@@ -7964,12 +9022,23 @@
             "R2FtZXM="
           ],
           "EAApp": [
-            "5p6B6YCf5ruR5p2/"
+            "5p6B6YCf5ruR5p2/",
+            "c2thdGUu"
           ]
         }
       },
       {
         "hash": "CC568DFE267DD9E716C2A0D13F06AFC5",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU=",
+            "44CKRm9ydG5pdGXjgIs="
+          ]
+        }
+      },
+      {
+        "hash": "CA3C383556AEDE3B60FEBC84CE8E5F12",
         "version": "310.2.1.0",
         "sources": {
           "EpicGamesStore": [
@@ -8023,6 +9092,15 @@
         }
       },
       {
+        "hash": "BB7B2755BA612EC90FDF3BC8013E4CF6",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "BAD13E0ADC06F5934EE762B17CBE5BC4",
         "version": "310.2.1.0",
         "sources": {
@@ -8059,7 +9137,34 @@
         }
       },
       {
+        "hash": "B211CDDA165A9B46F8EE5FEBD559D7EA",
+        "version": "310.2.1.0",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "AC262690893D5AD2346E14611018DA6A",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "A84B10A553DF1E99DDD008A6A7A94357",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "A12D54F8F99DCF45B1FFC9178301FC93",
         "version": "310.2.1.0",
         "sources": {
           "EpicGamesStore": [
@@ -8077,10 +9182,59 @@
         }
       },
       {
+        "hash": "820B82EFE66B621761BD13529E42E0F8",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ],
+          "ManuallyAdded": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "8178E9FD15204981A076A8259653EDB2",
+        "version": "310.2.1.0",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "80D37B013A5B8836A98C8E9C80697EBA",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU=",
+            "44CKRm9ydG5pdGXjgIs="
+          ]
+        }
+      },
+      {
         "hash": "76C8BF57353A1E223C27433EFA4E4757",
         "version": "310.2.1.0",
         "sources": {
           "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "7426204A9C6A55C24DA7512B62F59D7E",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "69CA1B2BA8E3B2E19158AEB4F411F12E",
+        "version": "310.2.1.0",
+        "sources": {
+          "XboxApp": [
             "Rm9ydG5pdGU="
           ]
         }
@@ -8108,7 +9262,8 @@
             "Q2FsbCBvZiBEdXR5IEhR"
           ],
           "XboxApp": [
-            "Q2FsbCBvZiBEdXR5wq4="
+            "Q2FsbCBvZiBEdXR5wq4=",
+            "Q2FsbCBvZiBEdXR5wq4gQmxhY2sgT3BzIDY="
           ],
           "BattleNet": [
             "Q2FsbCBvZiBEdXR5"
@@ -8132,7 +9287,34 @@
         }
       },
       {
+        "hash": "60C6FCCF786CD5D737FCC153687C2109",
+        "version": "310.2.1.0",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "601E72104E1F5EE17AC5798B0285B9C9",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "470CB397C8AC427355D74872965EE75E",
+        "version": "310.2.1.0",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "44AEE1012275CA9B8C03AF54C27B4B08",
         "version": "310.2.1.0",
         "sources": {
           "EpicGamesStore": [
@@ -8146,6 +9328,24 @@
         "sources": {
           "EAApp": [
             "QmF0dGxlZmllbGTihKIgNg=="
+          ]
+        }
+      },
+      {
+        "hash": "2651962EFB22BBE243800DDB525A0D9D",
+        "version": "310.2.1.0",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "21109A83BCBFF76EC7FCCE21578373C5",
+        "version": "310.2.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
           ]
         }
       },
@@ -8176,11 +9376,16 @@
           "Steam": [
             "Q29zbWljIE1pbmVycyBEZW1v",
             "Qm9yZGVybGFuZHPCriA0",
-            "U29sYXN0YSBJSQ=="
+            "U29sYXN0YSBJSQ==",
+            "Qm9yZGVybGFuZHMgNA=="
           ],
           "ManuallyAdded": [
             "Qm9yZGVybGFuZHMgNA==",
-            "U29sYXN0YSAy"
+            "U29sYXN0YSAy",
+            "U3RlYW1MaWJyYXJ5"
+          ],
+          "EpicGamesStore": [
+            "Qm9yZGVybGFuZHPCrjQ="
           ]
         }
       },
@@ -8313,7 +9518,22 @@
             "VGVycmFUZWNoIExlZ2lvbiBEZW1v",
             "VW5kZXIgRGVzdHJ1Y3Rpb24=",
             "QXNjZW5kIHRvIFpFUk8gRGVtbw==",
-            "UHJvbG9ndWU6IEdvIFdheWJhY2sh"
+            "UHJvbG9ndWU6IEdvIFdheWJhY2sh",
+            "VmVyc2UgUHJvamVjdCBQbGF5dGVzdA==",
+            "UGhvZW5peCdzIEZheWUgRGVtbyAo6aOe5YS/KQ==",
+            "UGl6emEgQmFuZGl0IERlbW8=",
+            "VGVycmFUZWNoIFdvcmxkcw==",
+            "VGhlIEJsb29kIG9mIERhd253YWxrZXI=",
+            "VGhlIE1vc3F1aXRvIEdhbmc=",
+            "TS5JLk4uUy5LLiBQbGF5dGVzdA==",
+            "VHlyIFBsYXl0ZXN0",
+            "QUNFIENPTUJBVCA4OiBXSU5HUyBPRiBUSEVWRQ==",
+            "Q2l0eSBDYXIgRHJpdmluZyAyLjA=",
+            "VHly",
+            "Qm9yZGVybGFuZHMgNA==",
+            "U3R1cGlkIE5ldmVyIERpZXM=",
+            "U3R1cGlkIE5ldmVyIERpZXM6IEZpcnN0IEJpdGUgRGVtbw==",
+            "UmVjaGFyZ2U="
           ],
           "ManuallyAdded": [
             "TWluZHNFeWU=",
@@ -8355,7 +9575,20 @@
             "THVzaGZvaWwgUGhvdG9ncmFwaHkgU2lt",
             "QXNzZXR0by5Db3JzYS5SYWxseS1JbnNhbmVSYW1aZXM=",
             "SGFsbyAtIENhbXBhaWduIEV2b2x2ZWQ=",
-            "QXJjUmFpZGVycygyMDAyMjcxKQ=="
+            "QXJjUmFpZGVycygyMDAyMjcxKQ==",
+            "VGhlIEJsb29kIG9mIERhd253YWxrZXI=",
+            "VGhlLkJsb29kLm9mLkRhd253YWxrZXItSW5zYW5lUmFtWmVz",
+            "SGFsbyBDYW1wYWlnbiBFdm9sdmVk",
+            "RHVuZSAtIEF3YWtlbmluZw==",
+            "RGVib3JhaCdzIFJvb20=",
+            "VGhlLkJsb29kLm9mLkRhd253YWxrZXIudjEuMC41",
+            "SGFsby0gQ2FtcGFpZ24gRXZvbHZlZA==",
+            "TWFmaWEgLSBUaGUgT2xkIENvdW50cnk=",
+            "QUNFIENPTUJBVCA4IC0gV0lOR1MgT0YgVEhFVkU=",
+            "U3RlYW1MaWJyYXJ5",
+            "QUlMQSAoMjAyNSk=",
+            "Z2FtZXI=",
+            "SW5maW5pdHlOaWtraUdsb2JhbCBMYXVuY2hlcg=="
           ],
           "XboxApp": [
             "RnJvc3RwdW5rIDI6IFBDIEVkaXRpb24=",
@@ -8371,7 +9604,9 @@
             "QXZvd2Vk",
             "TWFub3IgTG9yZHM=",
             "VEhFIEZJTkFMUw==",
-            "SGFsbzogQ2FtcGFpZ24gRXZvbHZlZA=="
+            "SGFsbzogQ2FtcGFpZ24gRXZvbHZlZA==",
+            "RHVuZTogQXdha2VuaW5n",
+            "VGhlIEJsb29kIG9mIERhd253YWxrZXI="
           ],
           "GOG": [
             "Um9ib0NvcDogUm9ndWUgQ2l0eSAtIFVuZmluaXNoZWQgQnVzaW5lc3M=",
@@ -8380,7 +9615,8 @@
             "RnJvc3RwdW5rIDI=",
             "RVZFUlNQQUNF4oSiIDI=",
             "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
-            "RmlybWFtZW50"
+            "RmlybWFtZW50",
+            "VGhlIEJsb29kIG9mIERhd253YWxrZXI="
           ],
           "EpicGamesStore": [
             "RXJ0dWdydWwgb2YgVWx1a2F5aW4=",
@@ -8390,7 +9626,10 @@
             "SW5maW5pdHkgTmlra2k=",
             "QVJDIFJhaWRlcnM=",
             "U2F0aXNmYWN0b3J5",
-            "THV0bw=="
+            "THV0bw==",
+            "U1BMSVRHQVRFOiBBcmVuYSBSZWxvYWRlZA==",
+            "U2F0aXNmYWN0b3J5IEV4cGVyaW1lbnRhbA==",
+            "Qm9yZGVybGFuZHPCrjQ="
           ]
         }
       },
@@ -8488,7 +9727,9 @@
             "Z2FtZQ==",
             "TW90b0dQIDI1",
             "emhjbl9oZA==",
-            "U0JF"
+            "U0JF",
+            "5rC45Yqr5peg6Ze05p6B6YCf54mI",
+            "TWFydmVscy5TcGlkZXIuTWFuLjI="
           ],
           "Steam": [
             "TWFydmVsJ3MgU3BpZGVyLU1hbiAy",
@@ -8587,7 +9828,12 @@
             "RVZFIE9ubGluZQ==",
             "5aWH5oCq55qE5qKmIERlbW8=",
             "R2FuZyBvZiBGcm9ncyBQbGF5dGVzdA==",
-            "U3BpZGVyLU1hbiAy"
+            "U3BpZGVyLU1hbiAy",
+            "5LiK5a2m5aiB6b6ZIERlbW8=",
+            "Q29vcFJvb21zIERlbW8=",
+            "Q2l0eTIwIERlbW8=",
+            "R2FtZSBvZiBUaHJvbmVzIEtpbmdzcm9hZA==",
+            "R29vZnkgR29yaWxsYXM="
           ],
           "XboxApp": [
             "QXZvd2Vk",
@@ -8608,7 +9854,8 @@
             "VmFtcGlyZTogVGhlIE1hc3F1ZXJhZGXCriAtIEJsb29kbGluZXPihKIgMg==",
             "U3RlbGxhciBCbGFkZeKEog==",
             "U01JVEUgMg==",
-            "SGVsbCBpcyBVcw=="
+            "SGVsbCBpcyBVcw==",
+            "T2Rkc3BhcmtzOiBBbiBBdXRvbWF0aW9uIEFkdmVudHVyZQ=="
           ],
           "BattleNet": [
             "Q2FsbCBvZiBEdXR5"
@@ -8616,7 +9863,8 @@
           "GOG": [
             "U29tYmVyIEVjaG9lcw==",
             "T2Rkc3Bhcmtz",
-            "VmFtcGlyZTogVGhlIE1hc3F1ZXJhZGXCriAtIEJsb29kbGluZXPihKIgMg=="
+            "VmFtcGlyZTogVGhlIE1hc3F1ZXJhZGXCriAtIEJsb29kbGluZXPihKIgMg==",
+            "U2lnaWxmYXJlcjogQSBEaWNlLVJvbGxpbmcgUm9ndWVsaXRl"
           ],
           "EAApp": [
             "QmF0dGxlZmllbGQgTGFicw=="
@@ -8701,7 +9949,8 @@
             "QmxhY2tNeXRoV3Vrb25nKDIwMDIxMjIp",
             "QmxhY2sgTXl0aCBXdWtvbmc=",
             "QmxhY2suTXl0aC5XdWtvbmcuRGlnaXRhbC5EZWx1eGUuRWRpdGlvbi1JbnNhbmVSYW1aZXM=",
-            "QmxhY2sgTXl0aCAtIFd1a29uZw=="
+            "QmxhY2sgTXl0aCAtIFd1a29uZw==",
+            "6buR56We6K\u002Bd5oKf56m6"
           ]
         }
       },
@@ -8753,18 +10002,109 @@
             "Q2FsbCBvZiBEdXR5OiBNb2Rlcm4gV2FyZmFyZSBJSUk="
           ]
         }
-      },
-      {
-        "hash": "9E90FD58637E58232529DE6A7D9E0BD3",
-        "version": "310.9.1.0",
-        "sources": {
-          "Steam": [
-            "TWFydmVsJ3MgU3BpZGVyLU1hbiAy"
-          ]
-        }
       }
     ],
     "dlss_g": [
+      {
+        "hash": "E2EEC733A5E5BC6202402D3ACC7EC722",
+        "version": "310.9.16.0",
+        "sources": {
+          "Steam": [
+            "UG9ydGFsIHdpdGggUlRY",
+            "SGFsZi1MaWZlIDIgUlRY"
+          ]
+        }
+      },
+      {
+        "hash": "8BB1B236B09BA6285D92E786D63AB86E",
+        "version": "310.9.16.0",
+        "sources": {
+          "Steam": [
+            "V2FyIFRodW5kZXI="
+          ]
+        }
+      },
+      {
+        "hash": "88F3EE2C44F0F8D67E0220020990CEF5",
+        "version": "310.9.16.0",
+        "sources": {
+          "EpicGamesStore": [
+            "6ZyN5qC85rKD6Iyo5LmL6YGX",
+            "SG9nd2FydHMgTGVnYWN5",
+            "0KXQvtCz0LLQsNGA0YLRgS4g0J3QsNGB0LvQtdC00LjQtQ=="
+          ],
+          "XboxApp": [
+            "QW5paW1vIExlZ2VuZA==",
+            "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgMjAyNA=="
+          ],
+          "ManuallyAdded": [
+            "anVlZ29z",
+            "SG9nd2FydHNMZWdhY3k=",
+            "R29XLlJhZ25hcm9rLkRpZ2l0YWwuRGVsdXhl",
+            "RFJBR09OIEJBTEwgU3BhcmtpbmchIFpFUk8=",
+            "VGhlIExlZ2VuZCBvZiBaZWxkYSBPY2FyaW5hIG9mIFRpbWU=",
+            "U29ucyBPZiBUaGUgRm9yZXN0",
+            "54eV5LqR5Y2B5YWt5aOwIFdoZXJlIFdpbmRzIE1lZXQ="
+          ],
+          "Steam": [
+            "SG9nd2FydHMgTGVnYWN5",
+            "UG9ydGFsIHdpdGggUlRY",
+            "SGFsZi1MaWZlIDIgUlRY",
+            "V2FyIFRodW5kZXI=",
+            "VGhlIFdpdGNoZXIgMzogV2lsZCBIdW50IOKAlCBSZW1hc3RlcmVk",
+            "UXVhcmFudGluZSBab25lOiBUaGUgTGFzdCBDaGVjaw==",
+            "Tm8gTWFuJ3MgU2t5",
+            "QXNzZXR0byBDb3JzYSBSYWxseQ==",
+            "R2VGb3JjZSA4ODAwIEdUWCAtIDIwIFllYXJzIG9mIGEgTGVnZW5k",
+            "Qm9keWNhbQ==",
+            "V2hlcmUgV2luZHMgTWVldA==",
+            "SG91c2UgRmxpcHBlciBSZW1hc3RlcmVkIENvbGxlY3Rpb24=",
+            "QXRsYXMgRmFsbGVu",
+            "RXVybyBUcnVjayBTaW11bGF0b3IgMg==",
+            "QW1lcmljYW4gVHJ1Y2sgU2ltdWxhdG9y",
+            "QWN0aXZlIE1hdHRlcg==",
+            "M0RNYXJr",
+            "Q2FsbCBvZiBEdXR5wq4=",
+            "TkFSQUtBOiBCTEFERVBPSU5U",
+            "U3VibGltaW5hbA==",
+            "RklGQSAyMg==",
+            "R3JhbmQgVGhlZnQgQXV0byBWIEVuaGFuY2Vk",
+            "RGl2aW5pdHk6IE9yaWdpbmFsIFNpbiBFbmhhbmNlZCBFZGl0aW9u",
+            "UmVhZHkgb3IgTm90",
+            "VGFpbnRlZCBHcmFpbDogVGhlIEZhbGwgb2YgQXZhbG9u",
+            "UGFsd29ybGQ=",
+            "R3JhbmQgVGhlZnQgQXV0byBJSUkgLSBUaGUgRGVmaW5pdGl2ZSBFZGl0aW9u",
+            "R3JhbmQgVGhlZnQgQXV0bzogVmljZSBDaXR5IC0gVGhlIERlZmluaXRpdmUgRWRpdGlvbg==",
+            "RkFURTogUmVhd2FrZW5lZA==",
+            "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
+            "QXNzYXNzaW4ncyBDcmVlZCBTaGFkb3dz",
+            "Q3JpbXNvbiBEZXNlcnQgRW5oYW5jZWQ=",
+            "Uy5ULkEuTC5LLkUuUi4gMjogSGVhcnQgb2YgQ2hvcm5vYnls",
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "EAApp": [
+            "RjHCriAyMg=="
+          ]
+        }
+      },
+      {
+        "hash": "F3D21B13ECD15EEDD299F5ABD4CDE091",
+        "version": "310.7.130.0",
+        "sources": {
+          "Steam": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "ManuallyAdded": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "EpicGamesStore": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ],
+          "XboxApp": [
+            "Q09OVFJPTCBSZXNvbmFudA=="
+          ]
+        }
+      },
       {
         "hash": "36D316F8D33D59910FF80917C4A773A5",
         "version": "310.7.128.0",
@@ -8801,7 +10141,42 @@
             "Q3J5c2lzIFJlbWFzdGVyZWQ=",
             "U2tlciBSaXR1YWw=",
             "Q3J5c2lzIDIgUmVtYXN0ZXJlZA==",
-            "TU9OU1RFUiBIVU5URVIgUklTRQ=="
+            "TU9OU1RFUiBIVU5URVIgUklTRQ==",
+            "VGhlIEFsdGVycw==",
+            "UmF0Y2hldCAmIENsYW5rOiBSaWZ0IEFwYXJ0",
+            "UG9ydGFsIDI=",
+            "UXVha2UgSUlJIEFyZW5h",
+            "Q3liZXJwdW5rIDIwNzc=",
+            "SSBBbSBKZXN1cyBDaHJpc3Q=",
+            "U2Fja2JveeKEojogQSBCaWcgQWR2ZW50dXJl",
+            "U3RpbGwgV2FrZXMgdGhlIERlZXA=",
+            "RGVhdGggUmVsaXZlcw==",
+            "SW1tb3J0YWxzIG9mIEF2ZXVt4oSi",
+            "UG9ydGFsIHdpdGggUlRY",
+            "VGhlIE9jY3VsdGlzdA==",
+            "RmF0ZWtlZXBlcg==",
+            "RE9PTTogVGhlIERhcmsgQWdlcw==",
+            "TWluZHNFeWU=",
+            "UXVhcmFudGluZSBab25lOiBUaGUgTGFzdCBDaGVjaw==",
+            "VGhlIFdpdGNoZXIgMzogV2lsZCBIdW50",
+            "QmFuaXNoZXJzOiBHaG9zdHMgb2YgTmV3IEVkZW4=",
+            "VGhlIFRoYXVtYXR1cmdl",
+            "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
+            "TWFmaWE6IFRoZSBPbGQgQ291bnRyeQ==",
+            "REVTT1JEUkU=",
+            "TGltaW5hbENvcmU=",
+            "U2Ftc29u",
+            "SU5EVVNUUklBIDIgUGxheXRlc3Q=",
+            "TW9ydGFsIFNoZWxsIElJ"
+          ],
+          "EpicGamesStore": [
+            "QWxhbiBXYWtlIDI="
+          ],
+          "XboxApp": [
+            "S2VlcGVy",
+            "QXBoZWxpb24=",
+            "SGlnaCBPbiBMaWZlIDI=",
+            "VGhlIE91dGVyIFdvcmxkcyAy"
           ]
         }
       },
@@ -8829,13 +10204,30 @@
         "sources": {
           "Steam": [
             "UmVzaWRlbnQgRXZpbCBSZXF1aWVt",
-            "R290aGljIDEgUmVtYWtl"
+            "R290aGljIDEgUmVtYWtl",
+            "U3VibmF1dGljYSAy",
+            "UXVhcmFudGluZSBab21iaWVzIC0gUHJvbG9ndWU=",
+            "RmFyIEZhciBXZXN0",
+            "RnJhZ1B1bms=",
+            "UGhhbnRvbSBMaW5lOiBQcm9sb2d1ZQ==",
+            "QXNjZW50OiBSaXZhbHMgUGxheXRlc3Q="
           ],
           "ManuallyAdded": [
-            "R290aGljIDEgUmVtYWtl"
+            "R290aGljIDEgUmVtYWtl",
+            "U3RlYW1MaWJyYXJ5",
+            "R2FtZXM="
           ],
           "GOG": [
             "R290aGljIDEgUmVtYWtl"
+          ]
+        }
+      },
+      {
+        "hash": "673A1000C3CB69C02430A17FAFD69AD6",
+        "version": "310.6.0.0",
+        "sources": {
+          "Steam": [
+            "RU1QVUxTRQ=="
           ]
         }
       },
@@ -8908,7 +10300,72 @@
             "VGhlIEZpcnN0IERlc2NlbmRhbnQ=",
             "U2Ftc29u",
             "VmFtcGlyZXM6IEJsb29kbG9yZCBSaXNpbmc=",
-            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw=="
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw==",
+            "c2thdGUu",
+            "QVJDIFJhaWRlcnM=",
+            "U3BhY2VDcmFmdCBCZXRh",
+            "R3VucyBhbmQgRHJhZ29ucyBQbGF5dGVzdA==",
+            "Qm9keWNhbQ==",
+            "UmVzb25hbmNlOiBBIFBsYWd1ZSBUYWxlIExlZ2FjeQ==",
+            "Q3JpbXNvbiBEZXNlcnQgRW5oYW5jZWQ=",
+            "VGVzdCBEcml2ZSBVbmxpbWl0ZWQgU29sYXIgQ3Jvd24=",
+            "UXVhcmFudGluZSBab21iaWVzIC0gUHJvbG9ndWU=",
+            "SGVsbCBMZXQgTG9vc2U6IFZpZXRuYW0=",
+            "V0FSRE9HUyBQbGF5dGVzdA==",
+            "RmFyIEZhciBXZXN0",
+            "U3VibGltaW5hbCBEZW1v",
+            "SGFsbG93ZWVuOiBUaGUgR2FtZQ==",
+            "RFJFQURaT05F",
+            "VHJvcGljYWwgTHVzdCBEZW1v",
+            "VGhlIFNpbmtpbmcgQ2l0eSAy",
+            "VGhlIExhc3QgQ2FyZXRha2Vy",
+            "R2FycnkncyBNb2Q=",
+            "Tm8gTW9yZSBSb29tIGluIEhlbGwgMg==",
+            "QmVsbHdyaWdodA==",
+            "QnJlYXRoZWRnZSAy",
+            "S0VFUCBHQU1CTElORw==",
+            "U3VibGltaW5hbA==",
+            "R2VhcnMgb2YgV2FyOiBFLURheSBNdWx0aXBsYXllciBCZXRh",
+            "U3BhY2VDcmFmdA==",
+            "TWFzdGVyIG9mIFJlYWxtcw==",
+            "UmFuY2ggU2ltdWxhdG9y",
+            "QXNzZXR0byBDb3JzYSBSYWxseQ==",
+            "UmV0dXJuIHRvIGNhbXB1cw==",
+            "Q2FybmFsIEluc3RpbmN0",
+            "V0FSRE9HUw==",
+            "U1RBUiBXQVJTOiBHYWxhY3RpYyBSYWNlcuKEog==",
+            "QW5paW1v",
+            "QUlPTiAy",
+            "RVZFUlNQQUNF4oSiIDI=",
+            "VGhlIE1vdW5kOiBPbWVuIG9mIEN0aHVsaHU=",
+            "VGhlIEhvdXNlIG9mIEhpa21haA==",
+            "YXBwaWRfMzkzMzgw",
+            "QW5ubyAxMTc6IFBheCBSb21hbmE=",
+            "5peg5Yeh5LuZ5Z\u002BfIERlbW8=",
+            "U2Fuc2Fy",
+            "Jzgz",
+            "VHJvcGljYWwgTHVzdA==",
+            "VGVkZHkncyBIYXZlbg==",
+            "Rm9yZXN0IERvZXNu4oCZdCBDYXJl",
+            "QUxJR05NRU5UIERlbW8=",
+            "RkVBUiBPRiBGQUlUSA==",
+            "RElHIFJhaWRlcnM6IEFub21hbHkgRXh0cmFjdGlvbg==",
+            "R09BTFM=",
+            "QXJjaGVBZ2UgQ2hyb25pY2xlcw==",
+            "RVZFUlNQQUNF4oSiIDIgLSBEZW1v",
+            "UmFuZ2Vy4oCZcyBQYXRoOiBOYXRpb25hbCBQYXJrIFNpbXVsYXRvcg==",
+            "RnJhZ1B1bms=",
+            "UGhhbnRvbSBMaW5lOiBQcm9sb2d1ZQ==",
+            "VGhlIFRhbG9zIFByaW5jaXBsZSAy",
+            "R29kIFNhdmUgQmlybWluZ2hhbSBQbGF5dGVzdA==",
+            "R1JBVkhPVU5EUw==",
+            "U2lyZW5zIERlbW8=",
+            "QXNjZW50OiBSaXZhbHMgUGxheXRlc3Q=",
+            "V3lsZGhlYXJ0IERlbW8=",
+            "TWFuZGF0ZSBPcmRlcg==",
+            "5a6X6Zeo6LW35rqQ",
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcyBFYXJseSBBZG9wdGVyIFNvdW5kdHJhY2s=",
+            "RGVhZHpvbmUgUm9ndWUgMiBEZW1v"
           ],
           "XboxApp": [
             "Rm9yemEgSG9yaXpvbiA2",
@@ -8919,7 +10376,13 @@
             "Tm8gTWFuJ3MgU2t5",
             "R3JvdW5kZWQgMg==",
             "RE9PTTogVGhlIERhcmsgQWdlcw==",
-            "MDA3IEZpcnN0IExpZ2h0"
+            "MDA3IEZpcnN0IExpZ2h0",
+            "VEhFIEZJTkFMUw==",
+            "QmVhc3Qgb2YgUmVpbmNhcm5hdGlvbg==",
+            "UmVzb25hbmNlOiBBIFBsYWd1ZSBUYWxlIExlZ2FjeQ==",
+            "UnVuZVNjYXBlOiBEcmFnb253aWxkcw==",
+            "TWlzdGZhbGwgSHVudGVy",
+            "R1JBVkhPVU5EUw=="
           ],
           "ManuallyAdded": [
             "Rm9yemFIb3Jpem9uNg==",
@@ -8952,21 +10415,64 @@
             "V2luNjRyaA==",
             "RE9PTS5UaGUuRGFyay5BZ2VzLlByZW1pdW0uRWRpdGlvbi1JbnNhbmVSYW1aZXM=",
             "REVBVEggU1RSQU5ESU5HIDIgLSBPTiBUSEUgQkVBQ0g=",
-            "R290aGljLjEuUmVtYWtlLVN0ZWFtUklQLmNvbQ=="
+            "R290aGljLjEuUmVtYWtlLVN0ZWFtUklQLmNvbQ==",
+            "U3RhclJ1cHR1cmU=",
+            "QXNzYXNzaW5zLkNyZWVkLkJsYWNrLkZsYWcuUmVzeW5jZWQuRGVsdXhlLkVkaXRpb24tSW5zYW5lUmFtWmVz",
+            "V2luNjRy",
+            "eXlzbHNfbWVkaXVt",
+            "TW9ydGFsIFNoZWxsIElJ",
+            "TW9ydGFsIFNoZWxsIDI=",
+            "Q3JpbXNvbi5EZXNlcnQuRGVsdXhlLkVkaXRpb24tSW5zYW5lUmFtWmVz",
+            "UmVzb25hbmNlLkEuUGxhZ3VlLlRhbGUuTGVnYWN5LUluc2FuZVJhbVplcw==",
+            "QXNzYXNzaW4gQ3JlZWQgQmxhY2sgRmxhZyBSZXN5bmNlZA==",
+            "6YCG5rC05a\u002BS5omL5ri4",
+            "54eV5LqR5Y2B5YWt5aOw",
+            "UmVzb25hbmNlIEEgUGxhZ3VlIFRhbGUgTGVnYWN5",
+            "SG9Zb1BsYXk=",
+            "ZHB4",
+            "bWlIb1lvIExhdW5jaGVy",
+            "UmVoYXVudGVk",
+            "57ud5Yy66Zu2",
+            "QW5ubyAxMTc=",
+            "R01aWkxhdW5jaGVy",
+            "UmVzb25hbmNlIC0gQSBQbGFndWUgVGFsZSBMZWdhY3k=",
+            "MDA3LkZpcnN0LkxpZ2h0LUluc2FuZVJhbVplcw==",
+            "V2hlcmUgV2luZHMgTWVldA==",
+            "U1RBUiBXQVJTIC0gR2FsYWN0aWMgUmFjZXI=",
+            "U3RlYW1MaWJyYXJ5",
+            "TVNGUyAyMDI0",
+            "RFMy",
+            "TVNGUzIwMjQ=",
+            "WWltbw==",
+            "54eV5LqR",
+            "U2lsdmVyIFBhbGFjZQ==",
+            "RE5BIEdhbWU=",
+            "QXNzZXR0by5Db3JzYS5SYWxseQ==",
+            "Qm9keWNhbQ=="
           ],
           "GOG": [
             "R290aGljIDEgUmVtYWtl",
-            "Q3liZXJwdW5rIDIwNzc="
+            "Q3liZXJwdW5rIDIwNzc=",
+            "UGFpbmtpbGxlciBSVFg=",
+            "Tm8gTWFuJ3MgU2t5"
           ],
           "BattleNet": [
             "RGlhYmxvIElW",
             "RGlhYmxvIElWIFB1YmxpYyBUZXN0"
           ],
           "UbisoftConnect": [
-            "QXNzYXNzaW4ncyBDcmVlZCBCbGFjayBGbGFnIFJlc3luY2Vk"
+            "QXNzYXNzaW4ncyBDcmVlZCBCbGFjayBGbGFnIFJlc3luY2Vk",
+            "QW5ubyAxMTcgLSBQYXggUm9tYW5h"
           ],
           "EAApp": [
-            "QmF0dGxlZmllbGTihKIgNg=="
+            "QmF0dGxlZmllbGTihKIgNg==",
+            "c2thdGUu",
+            "44CK5oiY5Zyw6aOO5LqR4oSiIDbjgIs="
+          ],
+          "EpicGamesStore": [
+            "Tm8gTW9yZSBSb29tIGluIEhlbGwgMg==",
+            "V2hlcmUgV2luZHMgTWVldA==",
+            "TWFydmVsIFJpdmFscw=="
           ]
         }
       },
@@ -9042,7 +10548,45 @@
             "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgQmVuY2htYXJr",
             "Um9hZENyYWZ0",
             "UmVzY3VlIE9wcyBQbGF5dGVzdA==",
-            "TGF5IG9mIHRoZSBMYW5k"
+            "TGF5IG9mIHRoZSBMYW5k",
+            "U3RhcmZvcmdlZCBMZWdhY3kgRGVtbw==",
+            "UHJvamVjdCBaRVRBIFBsYXl0ZXN0",
+            "VG9nZXRoZXI6IE1vb24gRXNjYXBlIERlbW8=",
+            "U1RBUiBXQVJTIFplcm8gQ29tcGFueeKEog==",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQ=",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgREVNTw==",
+            "VGhlIExlZ2VuZCBvZiBLaGlpbW9yaQ==",
+            "VG9nZXRoZXI6IE1vb24gRXNjYXBl",
+            "QUVUSFVT",
+            "V2lja2VkIElzbGFuZA==",
+            "TGlseeKAmXMgTGFieXJpbnRoIG9mIEx1c3Q=",
+            "RW50aXR5IFJlc2VhcmNoIEdyb3VwIERlbW8=",
+            "RXBpdG9tZSBEZW1v",
+            "Q2VsZXN0aWFsIEVtcGlyZTogUHJvbG9ndWU=",
+            "SGVsbCBMZXQgTG9vc2U6IFZpZXRuYW0=",
+            "UEFZREFZIDM=",
+            "T3BlcmF0aW9uIExvdmVjcmFmdDogRmFsbGVuIERvbGwgQ2xvc2VkIEJldGE=",
+            "TG9mdGlhIFBsYXl0ZXN0",
+            "Sm9obiBDYXJwZW50ZXIncyBUb3hpYyBDb21tYW5kbw==",
+            "RmVybmJ1cyBTaW11bGF0b3I=",
+            "RGVzdHJveSBBbGwgSHVtYW5zISAyIC0gUmVwcm9iZWQ=",
+            "Um9hZENyYWZ0IC0gUHVibGljIFRlc3QgU2VydmVy",
+            "Q2VsZXN0aWFsIEVtcGlyZQ==",
+            "U2hpcCBHcmF2ZXlhcmQgU2ltdWxhdG9yIDMgLSBTaW5nbGUgUGxheWVyIERlbW8=",
+            "R29sZCBNaW5pbmcgU2ltdWxhdG9yIDIgRGVtbw==",
+            "QXR0YWNrIG9uIFRpdGFuIDMgLyBBLk8uVC4gMyBERU1P",
+            "QVRNT1NGQVI=",
+            "VGV4IE11cnBoeTogS2lsbGluZyBNb29uIFJpc2luZyAtIEFjdCAxIFBsYXl0ZXN0",
+            "SW5jdXJzaW9uIFJlZCBSaXZlcg==",
+            "TmV2ZXIgQmUgQWxvbmUgRGVtbw==",
+            "U2VhZmFyZXI6IFRoZSBTaGlwIFNpbXVsYXRvcg==",
+            "TW90b2Nyb3NzIFRoZSBHYW1l",
+            "REVBRCBPUiBBTElWRSA2IExhc3QgUm91bmQ=",
+            "U2VhZmFyZXI6IFRoZSBTaGlwIFNpbQ==",
+            "S2lsbg==",
+            "S2VlbGJsYWRlIFBsYXl0ZXN0IChmb3JtZXJseSBUcmlhcmNoeSk=",
+            "UGVybWFmcm9zdA==",
+            "QXJrbmlnaHRzOiBFbmRmaWVsZA=="
           ],
           "XboxApp": [
             "Tm8gTWFuJ3MgU2t5",
@@ -9050,10 +10594,14 @@
             "Vk9JRC9CUkVBS0VS",
             "Q3JpbXNvbiBEZXNlcnQ=",
             "VGhlIE91dGVyIFdvcmxkcyAy",
-            "UmVtYXRjaA=="
+            "UmVtYXRjaA==",
+            "RnJvc3RwdW5rIDI6IFBDIEVkaXRpb24=",
+            "Q29yc2FpciBDb3Zl",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQ="
           ],
           "BattleNet": [
-            "RGlhYmxvIElW"
+            "RGlhYmxvIElW",
+            "VGhlIE91dGVyIFdvcmxkcyAy"
           ],
           "ManuallyAdded": [
             "Um91dGluZQ==",
@@ -9082,16 +10630,41 @@
             "57uI5pyr5Zyw",
             "Z2FtZQ==",
             "TEVHTy5CYXRtYW4uTGVnYWN5Lm9mLnRoZS5EYXJrLktuaWdodC5EZWx1eGUuRWRpdGlvbi1JbnNhbmVSYW1aZXM=",
-            "TlRFOiBOZXZlcm5lc3MgdG8gRXZlcm5lc3M="
+            "TlRFOiBOZXZlcm5lc3MgdG8gRXZlcm5lc3M=",
+            "Q29yc2FpciBDb3Zl",
+            "QXJrbmlnaHRzIEVuZGZpZWxkIEdhbWU=",
+            "RnJvc3RwdW5rIDI=",
+            "U1RBUiBXQVJTIFplcm8gQ29tcGFueQ==",
+            "VGhlIEJ1cw==",
+            "QXJrbmlnaHRzOiBFbmRmaWVsZA==",
+            "T25pbXVzaGEgV2F5IG9mIHRoZSBTd29yZA==",
+            "QW5ubyAxMTc=",
+            "TGVnbyBCYXRtYW4=",
+            "6a2U5aWzMw==",
+            "SHlwZXJncnlwaCBMYXVuY2hlcg==",
+            "QXJrbmlnaHRzIEVuZGZpZWxkIGJpbGliaWxp",
+            "Z2FtZXM=",
+            "Z2FtZXI=",
+            "TEVHTyBCYXRtYW4gLSBMZWdhY3kgb2YgdGhlIERhcmsgS25pZ2h0"
           ],
           "EAApp": [
             "QmF0dGxlZmllbGTihKIgNg==",
-            "c2thdGUu"
+            "c2thdGUu",
+            "U1RBUiBXQVJTIFplcm8gQ29tcGFueeKEog=="
           ],
           "GOG": [
             "RGFya2VzdCBEdW5nZW9u",
             "VGlkZXMgb2YgVG9tb3Jyb3c=",
-            "U2FwcGhpcmUgU2FmYXJp"
+            "U2FwcGhpcmUgU2FmYXJp",
+            "RnJvc3RwdW5rIDI="
+          ],
+          "EpicGamesStore": [
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQgREVNTw==",
+            "R09BTFM=",
+            "TlRFOiBOZXZlcm5lc3MgdG8gRXZlcm5lc3M="
+          ],
+          "UbisoftConnect": [
+            "QW5ubyAxMTcgLSBQYXggUm9tYW5h"
           ]
         }
       },
@@ -9103,7 +10676,11 @@
             "U3RlbGxhciBCbGFkZeKEoiBEZW1v",
             "UnVuZVNjYXBlOiBEcmFnb253aWxkcw==",
             "UnVuZVNjYXBlOiBEcmFnb253aWxkcyBFYXJseSBBZG9wdGVyIFNvdW5kdHJhY2s=",
-            "RW5naW5lZmFsbCBQbGF5dGVzdA=="
+            "RW5naW5lZmFsbCBQbGF5dGVzdA==",
+            "VG9nZXRoZXI6IE1vb24gRXNjYXBlIERlbW8=",
+            "VG9nZXRoZXI6IE1vb24gRXNjYXBl",
+            "TG9mdGlhIFBsYXl0ZXN0",
+            "R29sZCBNaW5pbmcgU2ltdWxhdG9yIDIgRGVtbw=="
           ],
           "GOG": [
             "VGlkZXMgb2YgVG9tb3Jyb3c="
@@ -9146,7 +10723,8 @@
             "M0RNYXJr",
             "RW5naW5lZmFsbCBQbGF5dGVzdA==",
             "TUlHSFRSRVlBIERlbW8=",
-            "R2FuZyBvZiBGcm9ncyBQbGF5dGVzdA=="
+            "R2FuZyBvZiBGcm9ncyBQbGF5dGVzdA==",
+            "Jzgz"
           ],
           "EpicGamesStore": [
             "R2FtZSBvZiBUaHJvbmVzOiBLaW5nc3JvYWQ="
@@ -9187,14 +10765,20 @@
         "sources": {
           "Steam": [
             "Qm9yZGVybGFuZHPCriA0",
-            "U29sYXN0YSBJSQ=="
+            "U29sYXN0YSBJSQ==",
+            "QXBvY3J5cGhhIFBsYXl0ZXN0",
+            "Qm9yZGVybGFuZHMgNA=="
           ],
           "ManuallyAdded": [
             "Qm9yZGVybGFuZHMgNA==",
-            "U29sYXN0YSAy"
+            "U29sYXN0YSAy",
+            "U3RlYW1MaWJyYXJ5"
           ],
           "EAApp": [
             "QmF0dGxlZmllbGTihKIgNg=="
+          ],
+          "EpicGamesStore": [
+            "Qm9yZGVybGFuZHPCrjQ="
           ]
         }
       },
@@ -9216,7 +10800,8 @@
             "R2FtZXM="
           ],
           "EAApp": [
-            "5p6B6YCf5ruR5p2/"
+            "5p6B6YCf5ruR5p2/",
+            "c2thdGUu"
           ]
         }
       },
@@ -9266,7 +10851,9 @@
             "VmFtcGlyZTogVGhlIE1hc3F1ZXJhZGUgLSBCbG9vZGxpbmVz",
             "U1RBUiBXQVJT4oSiIFJlcHVibGljIENvbW1hbmRv",
             "UG9ydGFsIDI=",
-            "Q291bnRlci1TdHJpa2U6IFNvdXJjZQ=="
+            "Q291bnRlci1TdHJpa2U6IFNvdXJjZQ==",
+            "TWFuaHVudA==",
+            "UGFpbmtpbGxlcjogQmxhY2sgRWRpdGlvbg=="
           ],
           "GOG": [
             "VGl0YW4gUXVlc3QgLSBBbm5pdmVyc2FyeSBFZGl0aW9u",
@@ -9360,6 +10947,15 @@
           ],
           "ManuallyAdded": [
             "UG9ydGFsUlRY"
+          ]
+        }
+      },
+      {
+        "hash": "8A04DDFD5190B814BFAE3919727C68E2",
+        "version": "310.1.0.0",
+        "sources": {
+          "Steam": [
+            "M0RNYXJr"
           ]
         }
       },
@@ -9474,7 +11070,11 @@
             "TWVueXIgUGxheXRlc3Q=",
             "RVZFIE9ubGluZQ==",
             "R2FuZyBvZiBGcm9ncyBQbGF5dGVzdA==",
-            "U3BpZGVyLU1hbiAy"
+            "U3BpZGVyLU1hbiAy",
+            "5LiK5a2m5aiB6b6ZIERlbW8=",
+            "Q29vcFJvb21zIERlbW8=",
+            "Q2l0eTIwIERlbW8=",
+            "R29vZnkgR29yaWxsYXM="
           ],
           "XboxApp": [
             "Tm8gTWFuJ3MgU2t5",
@@ -9509,7 +11109,8 @@
             "QmxhY2sgTXl0aDogV3Vrb25n",
             "U01JVEUgMg==",
             "6buR56We6K\u002Bd77ya5oKf56m6",
-            "SGVsbCBpcyBVcw=="
+            "SGVsbCBpcyBVcw==",
+            "T2Rkc3BhcmtzOiBBbiBBdXRvbWF0aW9uIEFkdmVudHVyZQ=="
           ],
           "ManuallyAdded": [
             "TWFydmVscyBTcGlkZXJNYW4gMg==",
@@ -9626,13 +11227,19 @@
             "U0JF",
             "Q2FsYWJpeWF1KDIwMDE3NTUp",
             "WGJveEdhbWVz",
-            "UmVkIERlYWQgUmVkZW1wdGlvbiAy"
+            "UmVkIERlYWQgUmVkZW1wdGlvbiAy",
+            "5rC45Yqr5peg6Ze05p6B6YCf54mI",
+            "TWFydmVscy5TcGlkZXIuTWFuLjI=",
+            "TmV2ZXJuZXNzIFRvIEV2ZXJuZXNz",
+            "TGVmdCA0IERlYWQgMg==",
+            "RHVuZ2VvbnMuYW5kLkRyYWdvbnMuRGFyay5BbGxpYW5jZS52MS4yMS4zODkxLkluY2wuQUxMLkRMQw=="
           ],
           "GOG": [
             "Tm8gTWFuJ3MgU2t5",
             "T2Rkc3Bhcmtz",
             "VmFtcGlyZTogVGhlIE1hc3F1ZXJhZGXCriAtIEJsb29kbGluZXPihKIgMg==",
-            "RVZFUlNQQUNF4oSiIDI="
+            "RVZFUlNQQUNF4oSiIDI=",
+            "U2lnaWxmYXJlcjogQSBEaWNlLVJvbGxpbmcgUm9ndWVsaXRl"
           ],
           "BattleNet": [
             "Q2FsbCBvZiBEdXR5",
@@ -9716,7 +11323,8 @@
             "UGhhbnRvbSBMaW5lIFBsYXl0ZXN0",
             "RHJhZ29ua2luOiBUaGUgQmFuaXNoZWQgRGVtbw==",
             "TGlseeKAmXMgTGFieXJpbnRoIG9mIEx1c3QgRGVtbw==",
-            "TGlmZSBCbG9vZCBEZW1v"
+            "TGlmZSBCbG9vZCBEZW1v",
+            "U2tvb2YgU2ltdWxhdG9y"
           ],
           "EpicGamesStore": [
             "TGFzdCBSZW1haW5z"
@@ -9893,7 +11501,8 @@
           ],
           "EAApp": [
             "U1RBUiBXQVJTIEplZGkgLSBTdXJ2aXZvcuKEog==",
-            "5pif55CD5aSn5oiYIOe7neWcsO\u002B8muW5uOWtmOiAheKEog=="
+            "5pif55CD5aSn5oiYIOe7neWcsO\u002B8muW5uOWtmOiAheKEog==",
+            "SmVkaSBTdXJ2aXZvcg=="
           ]
         }
       },
@@ -10025,15 +11634,6 @@
             "U1RBUiBXQVJTIEplZGkgU3Vydml2b3JzICgyMDIzKQ=="
           ]
         }
-      },
-      {
-        "hash": "73130E8C801C62DD3A3C1E77968E0157",
-        "version": "310.9.1.0",
-        "sources": {
-          "Steam": [
-            "TWFydmVsJ3MgU3BpZGVyLU1hbiAy"
-          ]
-        }
       }
     ],
     "fsr_31_dx12": [
@@ -10092,18 +11692,117 @@
         }
       },
       {
+        "hash": "08561837C75E2F9374E48B2320F473B2",
+        "version": "2.3.0.4555",
+        "sources": {
+          "EpicGamesStore": [
+            "RGFrYXIgRGVzZXJ0IFJhbGx5"
+          ],
+          "ManuallyAdded": [
+            "UmVkIERlYWQgUmVkZW1wdGlvbg=="
+          ],
+          "Steam": [
+            "QSBQbGFndWUgVGFsZTogUmVxdWllbQ==",
+            "U0NBUkxFVCBORVhVUw==",
+            "RHJhZ29uIEFnZeKEojogVGhlIFZlaWxndWFyZA==",
+            "RHJhZ29uJ3MgRG9nbWEgMg==",
+            "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
+            "RklOQUwgRkFOVEFTWSBYVkk=",
+            "QXZhdGFyOiBGcm9udGllcnMgb2YgUGFuZG9yYQ==",
+            "TW9uc3RlciBIdW50ZXIgV2lsZHM=",
+            "Q3liZXJwdW5rIDIwNzc="
+          ],
+          "UbisoftConnect": [
+            "RmFyIENyeSA2"
+          ]
+        }
+      },
+      {
         "hash": "DE911B016F4849D4DC7A358058C9E3CB",
         "version": "2.3.0.2740",
         "sources": {
           "Steam": [
             "V1VDSEFORzogRmFsbGVuIEZlYXRoZXJz",
             "Q3liZXJwdW5rIDIwNzc=",
-            "RGVhZCBJc2xhbmQgMg=="
+            "RGVhZCBJc2xhbmQgMg==",
+            "R09EIEVBVEVSIDM=",
+            "QXRsYXMgRmFsbGVu",
+            "Rm9yc3Bva2Vu",
+            "U0NBUkxFVCBORVhVUw==",
+            "TW9uc3RlciBIdW50ZXIgV2lsZHM=",
+            "TWFydmVsJ3MgU3BpZGVyLU1hbiAy",
+            "U2hhZG93IG9mIHRoZSBUb21iIFJhaWRlcg==",
+            "VGhlIFdpdGNoZXIgMzogV2lsZCBIdW50IC0gQ29tcGxldGUgRWRpdGlvbg==",
+            "U2FjcmVkIDIgUmVtYXN0ZXI=",
+            "TWFydmVs4oCZcyBTcGlkZXItTWFuIFJlbWFzdGVyZWQ=",
+            "UkFHRQ==",
+            "RHlzb24gU3BoZXJlIFByb2dyYW0=",
+            "UmVzaWRlbnQgRXZpbCBSZXF1aWVt",
+            "U3RlbGxhciBCbGFkZeKEog==",
+            "UGFsd29ybGQ=",
+            "RHJhZ29uU3dvcmQgOiBBd2FrZW5pbmc=",
+            "RGVlcCBSb2NrIEdhbGFjdGlj",
+            "Q2FwY29tIEFyY2FkZSAybmQgU3RhZGl1bQ==",
+            "T25pbXVzaGE6IFdheSBvZiB0aGUgU3dvcmQ=",
+            "QmF0dGxlZmllbGTihKIgMQ==",
+            "Tm8gTWFuJ3MgU2t5",
+            "QXBleCBMZWdlbmRz",
+            "RklOQUwgRkFOVEFTWSBWSUkgUkVNQUtFIElOVEVSR1JBREU=",
+            "UmVhZHkgb3IgTm90",
+            "R290aGljIDEgUmVtYWtl",
+            "QVJDIFJhaWRlcnM=",
+            "SGFsbzogVGhlIE1hc3RlciBDaGllZiBDb2xsZWN0aW9u",
+            "VGhlIFdpdGNoZXIgMzogV2lsZCBIdW50IOKAlCBSZW1hc3RlcmVk",
+            "VlIgSE9U",
+            "QmxhY2sgTXl0aDogV3Vrb25n",
+            "Q3JpbXNvbiBEZXNlcnQgRW5oYW5jZWQ=",
+            "SG93IHRvIEZpc2g=",
+            "UmlzayBvZiBSYWluIDI=",
+            "UmVzaWRlbnQgRXZpbCA2",
+            "UkVBTklNQUw=",
+            "R29kIG9mIFdhcg==",
+            "U3VibmF1dGljYSAy"
           ],
           "ManuallyAdded": [
             "TEVHTyBIb3Jpem9uIEFkdmVudHVyZXNfYjE3MTE4MzA2X0VsRW5lbWlnb3M=",
             "V2luNjQ=",
-            "U3RyaW5vdmE="
+            "U3RyaW5vdmE=",
+            "QmVhc3RPZlJlaW5jYXJuYXRpb24=",
+            "QmxhY2sgTXl0aCBXdWtvbmc=",
+            "QXNzYXNzaW5zIENyZWVkIEJsYWNrIEZsYWcgUmVzeW5jZWQ=",
+            "UFJBR01BVEE=",
+            "Y3liZXJwdW5r",
+            "UnVuZSBGYWN0b3J5IEd1YXJkaWFucyBvZiBBenVtYQ==",
+            "TmV2ZXJuZXNzIFRvIEV2ZXJuZXNz",
+            "TWFmaWEgVGhlIE9sZCBDb3VudHJ5",
+            "UmVzaWRlbnQgRXZpbCAyIFJlbWFrZQ==",
+            "SHlwZXJncnlwaCBMYXVuY2hlcg==",
+            "SW5maW5pdHlOaWtraUdsb2JhbA=="
+          ],
+          "UbisoftConnect": [
+            "VG9tIENsYW5jeSdzIEdob3N0IFJlY29uIFdpbGRsYW5kcw==",
+            "RmFyIENyeSA2"
+          ],
+          "EpicGamesStore": [
+            "QSBQbGFndWUgVGFsZTogSW5ub2NlbmNl",
+            "Q29udHJvbA==",
+            "VGVycmFTY2FwZQ==",
+            "QWxhbiBXYWtlIDI="
+          ],
+          "GOG": [
+            "V29ybGQgaW4gQ29uZmxpY3Q6IENvbXBsZXRlIEVkaXRpb24=",
+            "VGhlIEVsZGVyIFNjcm9sbHMgVjogU2t5cmltIFNwZWNpYWwgRWRpdGlvbg==",
+            "Q3liZXJwdW5rIDIwNzc=",
+            "Q3Jvbm9zOiBUaGUgTmV3IERhd24="
+          ],
+          "XboxApp": [
+            "QVJLOiBTdXJ2aXZhbCBBc2NlbmRlZA==",
+            "UGFsd29ybGQ=",
+            "SGFsbzogQ2FtcGFpZ24gRXZvbHZlZA==",
+            "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgMjAyNA=="
+          ],
+          "EAApp": [
+            "QmF0dGxlZmllbGTihKIgVg=="
           ]
         }
       },
@@ -10156,7 +11855,14 @@
             "Q3J5c2lzIDIgUmVtYXN0ZXJlZA==",
             "TU9OU1RFUiBIVU5URVIgUklTRQ==",
             "VGhlIENhbGxpc3RvIFByb3RvY29s",
-            "WWFrdXphOiBMaWtlIGEgRHJhZ29u"
+            "WWFrdXphOiBMaWtlIGEgRHJhZ29u",
+            "RHlzb24gU3BoZXJlIFByb2dyYW0=",
+            "Q3JpbXNvbiBEZXNlcnQgRW5oYW5jZWQ=",
+            "QXNzZXR0byBDb3JzYQ==",
+            "REVBVEggU1RSQU5ESU5HIDI6IE9OIFRIRSBCRUFDSA==",
+            "UGF0aCBvZiBFeGlsZSAy",
+            "S2luZ2RvbSBDb21lOiBEZWxpdmVyYW5jZSBJSQ==",
+            "RmF0ZWtlZXBlcg=="
           ],
           "ManuallyAdded": [
             "Qmlu",
@@ -10173,7 +11879,9 @@
             "TWFncGllLXYwLjEyLjEteDY0",
             "VGVra2VuIDg=",
             "UmV0dXJuYWw=",
-            "WmVubGVzc1pvbmVaZXJvIEdhbWU="
+            "WmVubGVzc1pvbmVaZXJvIEdhbWU=",
+            "QXJrbmlnaHRzOiBFbmRmaWVsZA==",
+            "TGVnbyBCYXRtYW4="
           ],
           "EpicGamesStore": [
             "U25vd1J1bm5lcg==",
@@ -10189,7 +11897,9 @@
             "Q3liZXJwdW5rIDIwNzc="
           ],
           "XboxApp": [
-            "QXBoZWxpb24="
+            "QXBoZWxpb24=",
+            "U3VibmF1dGljYSAy",
+            "Rm9yemEgSG9yaXpvbiA2"
           ],
           "EAApp": [
             "QmF0dGxlZmllbGTihKIgNg=="
@@ -10244,7 +11954,8 @@
             "QmxhY2sgTXl0aDogV3Vrb25n",
             "VGFpbnRlZCBHcmFpbDogVGhlIEZhbGwgb2YgQXZhbG9u",
             "Q3JpbXNvbiBEZXNlcnQ=",
-            "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgMjAyNA=="
+            "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgMjAyNA==",
+            "VGhlIEZvcmV2ZXIgV2ludGVy"
           ],
           "EpicGamesStore": [
             "RGVhZCBJc2xhbmQgMg==",
@@ -10307,7 +12018,8 @@
             "TWFydmVscyBTcGlkZXItTWFuIFJlbWFzdGVyZWQ=",
             "TWFydmVs4oCZcyBTcGlkZXItTWFuIC0gTWlsZXMgTW9yYWxlcw==",
             "U2Ftc29u",
-            "RXZlcndpbmQ="
+            "RXZlcndpbmQ=",
+            "VGl0YW4gUXVlc3QgSUk="
           ],
           "Steam": [
             "VGhlIE91dGxhc3QgVHJpYWxz",
@@ -10399,7 +12111,10 @@
             "VEhFIEZJTkFMUw==",
             "Rm9yemEgTW90b3JzcG9ydA==",
             "VGhlIFRoYXVtYXR1cmdl",
-            "TWlycm9yJ3MgRWRnZeKEoiBDYXRhbHlzdA=="
+            "TWlycm9yJ3MgRWRnZeKEoiBDYXRhbHlzdA==",
+            "VGhlIEZpcnN0IEJlcnNlcmtlcjogS2hhemFu",
+            "Tm8gUmVzdCBmb3IgdGhlIFdpY2tlZA==",
+            "VGhlIExvcmQgb2YgdGhlIFJpbmdzOiBHb2xsdW3ihKI="
           ],
           "EpicGamesStore": [
             "RjHCriBNYW5hZ2VywqAyMDI0",
@@ -10417,7 +12132,9 @@
             "Rm9yemEgSG9yaXpvbiA1",
             "R3JvdW5kZWQ=",
             "VGhlIEVsZGVyIFNjcm9sbHMgSVY6IE9ibGl2aW9uIFJlbWFzdGVyZWQ=",
-            "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgMjAyNA=="
+            "TWljcm9zb2Z0IEZsaWdodCBTaW11bGF0b3IgMjAyNA==",
+            "UGxhbmV0IENvYXN0ZXIgMg==",
+            "R3JvdW5kZWQgMg=="
           ],
           "EAApp": [
             "RjHCriAyNQ=="
@@ -10433,7 +12150,8 @@
         "version": "1.0.2.44888",
         "sources": {
           "Steam": [
-            "SG9nd2FydHMgTGVnYWN5"
+            "SG9nd2FydHMgTGVnYWN5",
+            "QmF0dGxlZmllbGTihKIgNg=="
           ],
           "ManuallyAdded": [
             "VGhlIExhc3Qgb2YgVXMgUGFydCBJ"
@@ -10497,7 +12215,9 @@
             "V3JlY2tmZXN0IDIgRGVkaWNhdGVkIFNlcnZlcg==",
             "U3RhcmZpZWxk",
             "44OX44Ot6YeO55CD44K544OU44Oq44OD44OEMjAyNC0yMDI1",
-            "ZUJhc2ViYWxs4oSiOiBQUk8gU1BJUklU"
+            "ZUJhc2ViYWxs4oSiOiBQUk8gU1BJUklU",
+            "S29yZWEuIElMLTIgU2VyaWVz",
+            "SGFsZi1MaWZlOiBBbHl4"
           ],
           "ManuallyAdded": [
             "VGhlIExhc3Qgb2YgVXMgUGFydCBJSSBSZW1hc3RlcmVk",
@@ -10580,6 +12300,15 @@
       },
       {
         "hash": "A3D93752D6A9C894ADE5047BFBE12B88",
+        "version": "1.0.1.38338",
+        "sources": {
+          "Steam": [
+            "U3BhY2UgRW5naW5lZXJzIDI="
+          ]
+        }
+      },
+      {
+        "hash": "7C9FB949726E540C80689A1BEEE04C65",
         "version": "1.0.1.38338",
         "sources": {
           "Steam": [
@@ -10673,6 +12402,18 @@
         }
       },
       {
+        "hash": "EBDB2E637C8C0E9F03D72F03538B7ABB",
+        "version": "1.0.1.0",
+        "sources": {
+          "ManuallyAdded": [
+            "RGVsdGEgRm9yY2U="
+          ],
+          "Steam": [
+            "RGVsdGEgRm9yY2U="
+          ]
+        }
+      },
+      {
         "hash": "EB5223BA00E1840A09CAD9CD307A5083",
         "version": "1.0.1.0",
         "sources": {
@@ -10751,11 +12492,29 @@
         }
       },
       {
+        "hash": "D552DC4713608F43880DE00E9FF7CBFA",
+        "version": "1.0.1.0",
+        "sources": {
+          "Steam": [
+            "UmlkZXNoYXJlIFw="
+          ]
+        }
+      },
+      {
         "hash": "D4D4F62D5E79B1D555DA743850C43DE5",
         "version": "1.0.1.0",
         "sources": {
           "Steam": [
             "U3BsaXRnYXRlIDI="
+          ]
+        }
+      },
+      {
+        "hash": "D1CA355DD17FF6477F9A7E800E091469",
+        "version": "1.0.1.0",
+        "sources": {
+          "Steam": [
+            "RGVsdGEgRm9yY2U="
           ]
         }
       },
@@ -10774,6 +12533,15 @@
         "sources": {
           "Steam": [
             "U1BMSVRHQVRFOiBBcmVuYSBSZWxvYWRlZA=="
+          ]
+        }
+      },
+      {
+        "hash": "C5CD663DB5C9D9B5588378684E3CE4C3",
+        "version": "1.0.1.0",
+        "sources": {
+          "ManuallyAdded": [
+            "RGVsdGEgRm9yY2U="
           ]
         }
       },
@@ -10801,6 +12569,15 @@
         "sources": {
           "Steam": [
             "RHVuZTogQXdha2VuaW5n"
+          ]
+        }
+      },
+      {
+        "hash": "BC7E9E3CDE0B0B4802825273A3672C31",
+        "version": "1.0.1.0",
+        "sources": {
+          "EpicGamesStore": [
+            "U1BMSVRHQVRFOiBBcmVuYSBSZWxvYWRlZA=="
           ]
         }
       },
@@ -10996,6 +12773,15 @@
         }
       },
       {
+        "hash": "9D164AD802301FF70140C4B9C2D6949C",
+        "version": "1.0.1.0",
+        "sources": {
+          "ManuallyAdded": [
+            "RGFudGUncyBJbmZlcm5v"
+          ]
+        }
+      },
+      {
         "hash": "9BCF0A6AB8BAE1985AEFD9BF50CB83D1",
         "version": "1.0.1.0",
         "sources": {
@@ -11168,6 +12954,9 @@
         "sources": {
           "Steam": [
             "QUlMQQ=="
+          ],
+          "ManuallyAdded": [
+            "QUlMQSAoMjAyNSk="
           ]
         }
       },
@@ -11215,12 +13004,16 @@
             "TWFzdGVyIG9mIFJlYWxtcw==",
             "RVZFIE9ubGluZQ==",
             "UmV2ZW5nZSBvZiB0aGUgU2F2YWdlIFBsYW5ldCBEZW1v",
-            "QmVhc3Qgb2YgUmVpbmNhcm5hdGlvbg=="
+            "QmVhc3Qgb2YgUmVpbmNhcm5hdGlvbg==",
+            "Q2l0eTIwIERlbW8=",
+            "UmVjaGFyZ2U="
           ],
           "GOG": [
             "S0FSTUE6IFRoZSBEYXJrIFdvcmxk",
             "U2lsZW50IEhpbGwgMg==",
-            "U29tYmVyIEVjaG9lcw=="
+            "U29tYmVyIEVjaG9lcw==",
+            "VGhlIE1pZG5pZ2h0IFdhbGs=",
+            "RWNob2VzIG9mIHRoZSBFbmQ6IEVuaGFuY2VkIEVkaXRpb24="
           ],
           "ManuallyAdded": [
             "S0FSTUEgVGhlIERhcmsgV29ybGQ=",
@@ -11235,7 +13028,8 @@
             "TW90b0dQIDI1",
             "QmVhc3RPZlJlaW5jYXJuYXRpb24=",
             "QmVhc3Qub2YuUmVpbmNhcm5hdGlvbg==",
-            "QmVhc3Qgb2YgUmVpbmNhcm5hdGlvbg=="
+            "QmVhc3Qgb2YgUmVpbmNhcm5hdGlvbg==",
+            "Z2FtZXI="
           ],
           "XboxApp": [
             "UmV2ZW5nZSBvZiB0aGUgU2F2YWdlIFBsYW5ldCBQQw=="
@@ -11257,6 +13051,15 @@
         "sources": {
           "Steam": [
             "RHVuZTogQXdha2VuaW5n"
+          ]
+        }
+      },
+      {
+        "hash": "5FE69F75787121E2922F0B89685451CD",
+        "version": "1.0.1.0",
+        "sources": {
+          "ManuallyAdded": [
+            "5rSb5YWL546L5Zu977ya5LiW55WMKDIwMDIzMDQp"
           ]
         }
       },
@@ -11320,6 +13123,30 @@
         "sources": {
           "Steam": [
             "RHVuZTogQXdha2VuaW5n"
+          ]
+        }
+      },
+      {
+        "hash": "45E212D7E133A32AD303AE389D3C0F0E",
+        "version": "1.0.1.0",
+        "sources": {
+          "ManuallyAdded": [
+            "RGVsdGEgRm9yY2U="
+          ],
+          "Steam": [
+            "RGVsdGEgRm9yY2U="
+          ]
+        }
+      },
+      {
+        "hash": "4587054EA8E2DFD1BA00CFB5AE0BDAD4",
+        "version": "1.0.1.0",
+        "sources": {
+          "Steam": [
+            "RGVsdGEgRm9yY2U="
+          ],
+          "ManuallyAdded": [
+            "RGVsdGEgRm9yY2U="
           ]
         }
       },
@@ -11484,6 +13311,9 @@
           ],
           "XboxApp": [
             "TW9ydGFsIEtvbWJhdOKEoiAx"
+          ],
+          "ManuallyAdded": [
+            "TW9ydGFsIEtvbWJhdCAx"
           ]
         }
       },
@@ -11579,6 +13409,17 @@
         "sources": {
           "Steam": [
             "RHVuZTogQXdha2VuaW5nIFB1YmxpYyBUZXN0IENsaWVudA=="
+          ]
+        }
+      },
+      {
+        "hash": "0AFCDF025D892D41005D669D1BF6F29F",
+        "version": "1.0.1.0",
+        "sources": {
+          "ManuallyAdded": [
+            "5LiJ6KeS5rSy",
+            "RGVsdGFGb3JjZQ==",
+            "RGVsdGFGb3JjZSgyMDAxOTE4KQ=="
           ]
         }
       },
@@ -11684,7 +13525,9 @@
             "SG9yaXpvbiAtIEZvcmJpZGRlbiBXZXN0IENF",
             "TWFydmVs4oCZcyBTcGlkZXItTWFuIC0gTWlsZXMgTW9yYWxlcw==",
             "R09UREM=",
-            "TWFydmVsJ3MgU3BpZGVyLU1hbiBNaWxlcyBNb3JhbGVz"
+            "TWFydmVsJ3MgU3BpZGVyLU1hbiBNaWxlcyBNb3JhbGVz",
+            "TVNNUg==",
+            "anVlZ29z"
           ],
           "EpicGamesStore": [
             "TWFydmVs4oCZcyBTcGlkZXItTWFuOiBNaWxlcyBNb3JhbGVz",
@@ -11868,6 +13711,41 @@
     ],
     "fsr_31_vk": [
       {
+        "hash": "42D85791C9DBBF49A0DE18B01A67CD40",
+        "version": "1.0.2.4555",
+        "sources": {
+          "EpicGamesStore": [
+            "RGFrYXIgRGVzZXJ0IFJhbGx5"
+          ],
+          "ManuallyAdded": [
+            "UmVkIERlYWQgUmVkZW1wdGlvbg=="
+          ],
+          "Steam": [
+            "QSBQbGFndWUgVGFsZTogUmVxdWllbQ==",
+            "U0NBUkxFVCBORVhVUw==",
+            "RHJhZ29uIEFnZeKEojogVGhlIFZlaWxndWFyZA==",
+            "RHJhZ29uJ3MgRG9nbWEgMg==",
+            "Q2xhaXIgT2JzY3VyOiBFeHBlZGl0aW9uIDMz",
+            "RklOQUwgRkFOVEFTWSBYVkk=",
+            "QXZhdGFyOiBGcm9udGllcnMgb2YgUGFuZG9yYQ==",
+            "TW9uc3RlciBIdW50ZXIgV2lsZHM=",
+            "Q3liZXJwdW5rIDIwNzc="
+          ],
+          "UbisoftConnect": [
+            "RmFyIENyeSA2"
+          ]
+        }
+      },
+      {
+        "hash": "FD1E824E5EE00B144A4838125F08B25B",
+        "version": "1.0.1.42386",
+        "sources": {
+          "XboxApp": [
+            "RE9PTTogVGhlIERhcmsgQWdlcw=="
+          ]
+        }
+      },
+      {
         "hash": "FA506E7F516029ECE509181CF72094A5",
         "version": "1.0.1.42386",
         "sources": {
@@ -11970,10 +13848,28 @@
         }
       },
       {
+        "hash": "7D3EEB37DAF79B75479C90BA832D8403",
+        "version": "1.0.1.42386",
+        "sources": {
+          "Steam": [
+            "RE9PTTogVGhlIERhcmsgQWdlcw=="
+          ]
+        }
+      },
+      {
         "hash": "6878C443804F7729C2E3A3AE69519828",
         "version": "1.0.1.42386",
         "sources": {
           "XboxApp": [
+            "RE9PTTogVGhlIERhcmsgQWdlcw=="
+          ]
+        }
+      },
+      {
+        "hash": "59CD993894BEB57B006831502C4D72EB",
+        "version": "1.0.1.42386",
+        "sources": {
+          "Steam": [
             "RE9PTTogVGhlIERhcmsgQWdlcw=="
           ]
         }
@@ -12031,6 +13927,9 @@
         "sources": {
           "Steam": [
             "RE9PTTogVGhlIERhcmsgQWdlcw=="
+          ],
+          "ManuallyAdded": [
+            "RE9PTSBUaGUgRGFyayBBZ2Vz"
           ]
         }
       },
@@ -12106,6 +14005,15 @@
         "version": "1.0.1.39321",
         "sources": {
           "XboxApp": [
+            "SW5kaWFuYSBKb25lcyBhbmQgdGhlIEdyZWF0IENpcmNsZQ=="
+          ]
+        }
+      },
+      {
+        "hash": "DD5E17929C1009F54ECCC3F7DB310B5B",
+        "version": "1.0.1.39321",
+        "sources": {
+          "GOG": [
             "SW5kaWFuYSBKb25lcyBhbmQgdGhlIEdyZWF0IENpcmNsZQ=="
           ]
         }
@@ -12473,6 +14381,15 @@
         }
       },
       {
+        "hash": "82DDF756EDBE9B7025B6DED0799DB3EB",
+        "version": "1.0.1.0",
+        "sources": {
+          "ManuallyAdded": [
+            "6YCG5rC05a\u002BS5omL5ri4"
+          ]
+        }
+      },
+      {
         "hash": "7DCCA99563C2014E9B128DA4B9C6AA5A",
         "version": "1.0.1.0",
         "sources": {
@@ -12564,11 +14481,23 @@
         }
       },
       {
+        "hash": "20D2B6CF687DF0337EDC46DBEE1DAF7C",
+        "version": "1.0.1.0",
+        "sources": {
+          "ManuallyAdded": [
+            "TmdoaWNoVGh1eUhhbg=="
+          ]
+        }
+      },
+      {
         "hash": "D2DB76578670D1CF3DAB127913B3B523",
         "version": "1.0.0.36604",
         "sources": {
           "ManuallyAdded": [
             "QWN0aXZlTWF0dGVy"
+          ],
+          "Steam": [
+            "QWN0aXZlIE1hdHRlcg=="
           ]
         }
       },
@@ -12606,7 +14535,9 @@
             "U0lMRU5UIEhJTEwgMg==",
             "SEVMTERJVkVSU\u002BKEoiAy",
             "QmxhY2sgTXl0aDogV3Vrb25n",
-            "RUxERU4gUklORw=="
+            "RUxERU4gUklORw==",
+            "VGFpbnRlZCBHcmFpbDogVGhlIEZhbGwgb2YgQXZhbG9u",
+            "TW9uc3RlciBIdW50ZXIgV2lsZHM="
           ],
           "GOG": [
             "Q3liZXJwdW5rIDIwNzc="
@@ -12626,11 +14557,23 @@
           ],
           "UbisoftConnect": [
             "U3RhciBXYXJzIE91dGxhd3M="
+          ],
+          "EpicGamesStore": [
+            "Q3liZXJwdW5rIDIwNzc="
           ]
         }
       }
     ],
     "xess": [
+      {
+        "hash": "FD7BF7BF7DF2D5997CF4B9FFBE4C3DC9",
+        "version": "2.0.2.68",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
       {
         "hash": "F473C344467EA337A21EB7DCB66620D8",
         "version": "2.0.2.68",
@@ -12650,10 +14593,37 @@
         }
       },
       {
+        "hash": "D89BC0A101AD48D7941AE71AA68DBDE3",
+        "version": "2.0.2.68",
+        "sources": {
+          "EAApp": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "CA9B092677367BB6FAA97134CECBFFE8",
+        "version": "2.0.2.68",
+        "sources": {
+          "EAApp": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
         "hash": "A2DA7EE1D309EA0DE5798C690DD4BE63",
         "version": "2.0.2.68",
         "sources": {
           "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "93B15223ED7E051B08EE0288E5CAFE86",
+        "version": "2.0.2.68",
+        "sources": {
+          "EAApp": [
             "c2thdGUu"
           ]
         }
@@ -12677,6 +14647,24 @@
         }
       },
       {
+        "hash": "81369374FDD00EF628CEAA7904DABEDA",
+        "version": "2.0.2.68",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "6BD36CCD1DAAFDBC13DF2BAF1D017F00",
+        "version": "2.0.2.68",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
         "hash": "4D7BA5833E198A67D6CEE2661F617C02",
         "version": "2.0.2.68",
         "sources": {
@@ -12687,6 +14675,35 @@
       },
       {
         "hash": "3E04F9DDA856C08D99DB9365ACB1268A",
+        "version": "2.0.2.68",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "32F8C94286421E79D4230795EDE7E86F",
+        "version": "2.0.2.68",
+        "sources": {
+          "Steam": [
+            "WmVubGVzcyBab25lIFplcm8="
+          ]
+        }
+      },
+      {
+        "hash": "0F8F46B6411B032FE57EC4C07B2E4F21",
+        "version": "2.0.2.68",
+        "sources": {
+          "ManuallyAdded": [
+            "WmVubGVzc1pvbmVaZXJvIEdhbWU=",
+            "WmVubGVzcyBab25lIFplcm8=",
+            "57ud5Yy66Zu2"
+          ]
+        }
+      },
+      {
+        "hash": "065B94667D7A2F50E1CBE442E5BD9F0F",
         "version": "2.0.2.68",
         "sources": {
           "Steam": [
@@ -12806,6 +14823,15 @@
         }
       },
       {
+        "hash": "CE69F5682757353B68F7BC70AB0AF4AF",
+        "version": "2.0.1.41",
+        "sources": {
+          "EAApp": [
+            "RUEgU1BPUlRTIENvbGxlZ2UgRm9vdGJhbGwgMjc="
+          ]
+        }
+      },
+      {
         "hash": "C5A79DC3D5ECA3F513DBD9E3099A343A",
         "version": "2.0.1.41",
         "sources": {
@@ -12813,7 +14839,8 @@
             "R2FtZXM="
           ],
           "EAApp": [
-            "5p6B6YCf5ruR5p2/"
+            "5p6B6YCf5ruR5p2/",
+            "c2thdGUu"
           ]
         }
       },
@@ -12876,11 +14903,29 @@
         }
       },
       {
+        "hash": "43D2E0F24B6FA46FDAD6F985BFB2AC39",
+        "version": "2.0.1.41",
+        "sources": {
+          "EAApp": [
+            "RUEgU1BPUlRTIENvbGxlZ2UgRm9vdGJhbGwgMjc="
+          ]
+        }
+      },
+      {
         "hash": "361E4F7C23D958A11BC3910A8E2154AC",
         "version": "2.0.1.41",
         "sources": {
           "EAApp": [
             "RUEgU1BPUlRTIENvbGxlZ2UgRm9vdGJhbGwgMjc="
+          ]
+        }
+      },
+      {
+        "hash": "1CED879463A7CF686649350B5FCD66BF",
+        "version": "2.0.1.41",
+        "sources": {
+          "Steam": [
+            "RUEgU1BPUlRT4oSiIENvbGxlZ2UgRm9vdGJhbGwgMjc="
           ]
         }
       },
@@ -12917,6 +14962,15 @@
         "sources": {
           "Steam": [
             "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "E024F2E03034E9453D3A1CC0749829BB",
+        "version": "2.0.1.32",
+        "sources": {
+          "Steam": [
+            "RE9PTTogVGhlIERhcmsgQWdlcw=="
           ]
         }
       },
@@ -13016,6 +15070,15 @@
         }
       },
       {
+        "hash": "9703542C07CBE1836720AE15D1D8FB0D",
+        "version": "2.0.1.32",
+        "sources": {
+          "Steam": [
+            "RE9PTTogVGhlIERhcmsgQWdlcw=="
+          ]
+        }
+      },
+      {
         "hash": "94E4D8BFB8934990FF4E59B156FB2473",
         "version": "2.0.1.32",
         "sources": {
@@ -13039,6 +15102,15 @@
             "RE9PTSBUaGUgRGFyayBBZ2Vz",
             "RE9PTSAtIFRoZSBEYXJrIEFnZXM=",
             "RE9PTSBUaGUgRGFyayBBZ2VzIFByZW1pdW0gRWRpdGlvbg=="
+          ]
+        }
+      },
+      {
+        "hash": "88FA4B4EAEEB0EADA49731018104C3C6",
+        "version": "2.0.1.32",
+        "sources": {
+          "Steam": [
+            "RE9PTTogVGhlIERhcmsgQWdlcw=="
           ]
         }
       },
@@ -13075,6 +15147,24 @@
         "version": "2.0.1.32",
         "sources": {
           "Steam": [
+            "RE9PTTogVGhlIERhcmsgQWdlcw=="
+          ]
+        }
+      },
+      {
+        "hash": "557DD21EB8054A9FE61C0C9AFEA5655D",
+        "version": "2.0.1.32",
+        "sources": {
+          "Steam": [
+            "RE9PTTogVGhlIERhcmsgQWdlcw=="
+          ]
+        }
+      },
+      {
+        "hash": "52BDAD367A0745E228D58B5A3C77F860",
+        "version": "2.0.1.32",
+        "sources": {
+          "XboxApp": [
             "RE9PTTogVGhlIERhcmsgQWdlcw=="
           ]
         }
@@ -13205,6 +15295,9 @@
         "sources": {
           "Steam": [
             "RE9PTTogVGhlIERhcmsgQWdlcw=="
+          ],
+          "ManuallyAdded": [
+            "RE9PTSBUaGUgRGFyayBBZ2Vz"
           ]
         }
       },
@@ -13458,6 +15551,15 @@
         }
       },
       {
+        "hash": "3034B1957EA52D98E68FB884892C59F0",
+        "version": "2.0.0.18",
+        "sources": {
+          "GOG": [
+            "SW5kaWFuYSBKb25lcyBhbmQgdGhlIEdyZWF0IENpcmNsZQ=="
+          ]
+        }
+      },
+      {
         "hash": "2C363E19532F524499F4781EBBA4143F",
         "version": "2.0.0.18",
         "sources": {
@@ -13514,6 +15616,9 @@
           ],
           "BattleNet": [
             "RGlhYmxvIElW"
+          ],
+          "XboxApp": [
+            "T25jZSBIdW1hbg=="
           ]
         }
       },
@@ -13599,6 +15704,15 @@
         }
       },
       {
+        "hash": "E928411A97F5B7E8990B7A99B9B784BC",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "E6D94816C5DC3E62194D1BB8A20A12BC",
         "version": "1.3.0.28",
         "sources": {
@@ -13649,6 +15763,15 @@
         }
       },
       {
+        "hash": "D4FDC155F4901021DFA33B189AD5E4CF",
+        "version": "1.3.0.28",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "D4D7D679C7FD733CCBE0D0CC26F933C5",
         "version": "1.3.0.28",
         "sources": {
@@ -13668,6 +15791,15 @@
       },
       {
         "hash": "D070BF61DE844BAAFD6CC24237C4BDD9",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "CC05590C725EE5963201F78487F1BD80",
         "version": "1.3.0.28",
         "sources": {
           "EpicGamesStore": [
@@ -13744,7 +15876,8 @@
         "version": "1.3.0.28",
         "sources": {
           "EpicGamesStore": [
-            "Rm9ydG5pdGU="
+            "Rm9ydG5pdGU=",
+            "Um9ja2V0IFJhY2luZw=="
           ]
         }
       },
@@ -13895,6 +16028,15 @@
         }
       },
       {
+        "hash": "8A95F7D7389394F44008D7892FF63E00",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "8A816679879BD1F9450C8BB3D263E59D",
         "version": "1.3.0.28",
         "sources": {
@@ -13948,12 +16090,60 @@
         }
       },
       {
+        "hash": "7BE8651B1E82598B3B334DADF4E68E30",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "752695DA045660D20959779A7E97DF95",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "7290CFC298C0BB556A80FF6152AA0066",
         "version": "1.3.0.28",
         "sources": {
           "EpicGamesStore": [
             "Rm9ydG5pdGU=",
             "44CKRm9ydG5pdGXjgIs="
+          ]
+        }
+      },
+      {
+        "hash": "704D2CCB40F0495B2788E97E240ECFAA",
+        "version": "1.3.0.28",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "6BEAFB1965A491BE98D7E23FE81E8C9D",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "6BCC1A545BE3F05B98704B6700BC2940",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ],
+          "ManuallyAdded": [
+            "Rm9ydG5pdGU="
           ]
         }
       },
@@ -14024,6 +16214,15 @@
         }
       },
       {
+        "hash": "58804541D5CF56BD20C36B251DAFF190",
+        "version": "1.3.0.28",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "57B9C6596B4CDEBA432558AE03223F21",
         "version": "1.3.0.28",
         "sources": {
@@ -14042,6 +16241,24 @@
             "Rm9ydG5pdGU="
           ],
           "ManuallyAdded": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "55A4706D49E5443AEA11529359B1CD77",
+        "version": "1.3.0.28",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "542324336FCAE8D81208E69AC1DC655C",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
             "Rm9ydG5pdGU="
           ]
         }
@@ -14083,6 +16300,15 @@
         }
       },
       {
+        "hash": "3E94FFEDB501F134D3407B76AB673107",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "3E74549A5579A8058F88DD37C1B3DEDD",
         "version": "1.3.0.28",
         "sources": {
@@ -14094,6 +16320,15 @@
       },
       {
         "hash": "3C5FB5B56721A62FEE4B870AB9ACA767",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "3BD287E40716C96260D3D5E9CC93812D",
         "version": "1.3.0.28",
         "sources": {
           "EpicGamesStore": [
@@ -14201,6 +16436,25 @@
         }
       },
       {
+        "hash": "222A9EB9F5FDFEA0F7B92E6D19970813",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU=",
+            "44CKRm9ydG5pdGXjgIs="
+          ]
+        }
+      },
+      {
+        "hash": "21A24466CDE05C350D3521CE9871DDCA",
+        "version": "1.3.0.28",
+        "sources": {
+          "XboxApp": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
         "hash": "14FE31FC498FA525D66494B80CD18EFB",
         "version": "1.3.0.28",
         "sources": {
@@ -14224,6 +16478,16 @@
         "sources": {
           "EpicGamesStore": [
             "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "0FA65A7E67EABBD00930D9E13AF4D2BA",
+        "version": "1.3.0.28",
+        "sources": {
+          "EpicGamesStore": [
+            "Rm9ydG5pdGU=",
+            "44CKRm9ydG5pdGXjgIs="
           ]
         }
       },
@@ -14270,6 +16534,15 @@
         "version": "1.3.0.28",
         "sources": {
           "EpicGamesStore": [
+            "Rm9ydG5pdGU="
+          ]
+        }
+      },
+      {
+        "hash": "05B41552985355BD6CCCA7F280705E23",
+        "version": "1.3.0.28",
+        "sources": {
+          "XboxApp": [
             "Rm9ydG5pdGU="
           ]
         }
@@ -14507,6 +16780,15 @@
         }
       },
       {
+        "hash": "8610EE62462DCA4E896477763DD95BF4",
+        "version": "1.0.1.12",
+        "sources": {
+          "EAApp": [
+            "TWFkZGVuIE5GTCAyNg=="
+          ]
+        }
+      },
+      {
         "hash": "82ADDAC67C75E5B9F234006DDF23BCC8",
         "version": "1.0.1.12",
         "sources": {
@@ -14672,7 +16954,8 @@
             "R3VuZ3JhdmUgRy5PLlIuRQ=="
           ],
           "ManuallyAdded": [
-            "M0RNYXJr"
+            "M0RNYXJr",
+            "R2hvc3R3aXJlLlRva3lvLkRlbHV4ZS5FZGl0aW9uLnYyMDIyLjEwLjEw"
           ],
           "EpicGamesStore": [
             "M0RNYXJr",
@@ -14702,6 +16985,9 @@
           "ManuallyAdded": [
             "Y29tbW9u",
             "RUEgU1BPUlRTIEZDIDI0"
+          ],
+          "EAApp": [
+            "RUEgU1BPUlRTIEZDIDI0"
           ]
         }
       },
@@ -14717,6 +17003,42 @@
     ],
     "xell": [
       {
+        "hash": "F53CD62082255608BCB5555830E7D490",
+        "version": "1.3.0.5",
+        "sources": {
+          "EAApp": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "D95CBE6B97040841FEBBAB95BF1BE47A",
+        "version": "1.3.0.5",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "C51D2E4721E0D5240D48124864D30D3F",
+        "version": "1.3.0.5",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "A951AEBEE37DE4735FA5DD1E4B3A97CE",
+        "version": "1.3.0.5",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
         "hash": "8CCA4FFBC0BCC4E4E199A3474CBE33BE",
         "version": "1.3.0.5",
         "sources": {
@@ -14726,11 +17048,49 @@
         }
       },
       {
+        "hash": "8A294F04026E2A86A255546C493D5545",
+        "version": "1.3.0.5",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "7EE650DBBE9FDE8C85B6B493A86596F2",
+        "version": "1.3.0.5",
+        "sources": {
+          "Steam": [
+            "WmVubGVzcyBab25lIFplcm8="
+          ]
+        }
+      },
+      {
         "hash": "3D0725AAF1F8CB46B3E1AC3BDD44A301",
         "version": "1.3.0.5",
         "sources": {
           "Steam": [
             "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "0C0BE5B32920B6695EE554B721D0F635",
+        "version": "1.3.0.5",
+        "sources": {
+          "EAApp": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "0A697F6E33EEA7EE6BE6216EE4595CAD",
+        "version": "1.3.0.5",
+        "sources": {
+          "ManuallyAdded": [
+            "WmVubGVzc1pvbmVaZXJvIEdhbWU=",
+            "WmVubGVzcyBab25lIFplcm8=",
+            "57ud5Yy66Zu2"
           ]
         }
       },
@@ -14804,6 +17164,15 @@
         "version": "1.2.1.13",
         "sources": {
           "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "054766E14AB774B8E80A2F76D14B1BFF",
+        "version": "1.2.1.13",
+        "sources": {
+          "EAApp": [
             "c2thdGUu"
           ]
         }
@@ -14885,7 +17254,17 @@
             "R2FtZXM="
           ],
           "EAApp": [
-            "5p6B6YCf5ruR5p2/"
+            "5p6B6YCf5ruR5p2/",
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "F78644EEB1649330CBFAFE8F81F6831E",
+        "version": "1.1.0.6",
+        "sources": {
+          "EAApp": [
+            "RUEgU1BPUlRTIENvbGxlZ2UgRm9vdGJhbGwgMjc="
           ]
         }
       },
@@ -14904,6 +17283,24 @@
         "sources": {
           "Steam": [
             "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "D278CC7869B80FE3D25BC0B9D6F05D36",
+        "version": "1.1.0.6",
+        "sources": {
+          "Steam": [
+            "RUEgU1BPUlRT4oSiIENvbGxlZ2UgRm9vdGJhbGwgMjc="
+          ]
+        }
+      },
+      {
+        "hash": "CFD6E2594226924CEAD334A79FD8951A",
+        "version": "1.1.0.6",
+        "sources": {
+          "EAApp": [
+            "RUEgU1BPUlRTIENvbGxlZ2UgRm9vdGJhbGwgMjc="
           ]
         }
       },
@@ -15012,6 +17409,52 @@
     ],
     "xess_fg": [
       {
+        "hash": "C4500E1A97E4AD7174ADFDD3AC063F35",
+        "version": "1.3.4.95",
+        "sources": {
+          "Steam": [
+            "Q2FsbCBvZiBEdXR5wq4=",
+            "VGhlIEVsZGVyIFNjcm9sbHMgVjogU2t5cmltIFNwZWNpYWwgRWRpdGlvbg=="
+          ],
+          "ManuallyAdded": [
+            "U3RlYW1MaWJyYXJ5",
+            "Q2FsbCBvZiBEdXR5",
+            "Q2FsbCBvZiBEdXR5IE1vZGVybiBXYXJmYXJlIDQ=",
+            "Q2FsbCBvZiBEdXR5IC0gTW9kZXJuIFdhcmZhcmUgNA==",
+            "TW9kZXJuIFdhcmZhcmUgNA==",
+            "QnVpbGQuMjU5MDk5NDEuVjI=",
+            "Q2FsbCBvZiBEdXR5IE1vZGVybiBXYXJmYXJlIDQgMjAyNg==",
+            "Q2FsbCBvZiBEdXR5IE1vZGVybiBXYXJmYXJlIDQgQ2FtcGFpZ24="
+          ],
+          "BattleNet": [
+            "Q2FsbCBvZiBEdXR5"
+          ],
+          "XboxApp": [
+            "Q2FsbCBvZiBEdXR5wq4="
+          ]
+        }
+      },
+      {
+        "hash": "77B33547BD5193CEC3E3B8958CAF697F",
+        "version": "1.3.1.78",
+        "sources": {
+          "ManuallyAdded": [
+            "WmVubGVzc1pvbmVaZXJvIEdhbWU=",
+            "WmVubGVzcyBab25lIFplcm8=",
+            "57ud5Yy66Zu2"
+          ]
+        }
+      },
+      {
+        "hash": "45BA2E586C96736B2B8B753719504685",
+        "version": "1.3.1.78",
+        "sources": {
+          "Steam": [
+            "WmVubGVzcyBab25lIFplcm8="
+          ]
+        }
+      },
+      {
         "hash": "C111AE8534B8FA44BDDC4E1E1E5EABAF",
         "version": "1.3.1.68",
         "sources": {
@@ -15021,7 +17464,61 @@
         }
       },
       {
+        "hash": "A1CA8DF19C248F959C3277F35DE2D79C",
+        "version": "1.3.1.68",
+        "sources": {
+          "EAApp": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "823E7D9F8D89E65E43B3F62D59E627DC",
+        "version": "1.3.1.68",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
         "hash": "7C0A4E491579E92B4BAD8B73D22F3335",
+        "version": "1.3.1.68",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "2D44ED6210DD0F9114E79BF3D13BA328",
+        "version": "1.3.1.68",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "2A527EF43E6137AD546578CB3B9CAE78",
+        "version": "1.3.1.68",
+        "sources": {
+          "Steam": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "271A85B12561B8ECD88879F6BBCCBDAF",
+        "version": "1.3.1.68",
+        "sources": {
+          "EAApp": [
+            "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "020B83DCE2587335B116158355FB6988",
         "version": "1.3.1.68",
         "sources": {
           "Steam": [
@@ -15057,7 +17554,8 @@
         "sources": {
           "Steam": [
             "TW9uc3RlciBIdW50ZXIgV2lsZHM=",
-            "U3RlbGxhciBCbGFkZeKEog=="
+            "U3RlbGxhciBCbGFkZeKEog==",
+            "U3RyaW5vdmE="
           ],
           "ManuallyAdded": [
             "VGhlIExhc3Qgb2YgVXMgUGFydCBJIHYxLjEuNS4w"
@@ -15188,11 +17686,38 @@
         }
       },
       {
+        "hash": "E71DB3CFBA7355BB294FB3678E8E59A5",
+        "version": "1.1.0.19",
+        "sources": {
+          "EAApp": [
+            "RUEgU1BPUlRTIENvbGxlZ2UgRm9vdGJhbGwgMjc="
+          ]
+        }
+      },
+      {
+        "hash": "E237DD3B0C0E4E1E2C605A7FAAD49CC1",
+        "version": "1.1.0.19",
+        "sources": {
+          "Steam": [
+            "RUEgU1BPUlRT4oSiIENvbGxlZ2UgRm9vdGJhbGwgMjc="
+          ]
+        }
+      },
+      {
         "hash": "B733B9BF61BAC29B68C818BC1AB59BA0",
         "version": "1.1.0.19",
         "sources": {
           "Steam": [
             "c2thdGUu"
+          ]
+        }
+      },
+      {
+        "hash": "B04B3A353A32D99C0680E14E5C94D124",
+        "version": "1.1.0.19",
+        "sources": {
+          "EAApp": [
+            "RUEgU1BPUlRTIENvbGxlZ2UgRm9vdGJhbGwgMjc="
           ]
         }
       },
@@ -15243,7 +17768,8 @@
             "R2FtZXM="
           ],
           "EAApp": [
-            "5p6B6YCf5ruR5p2/"
+            "5p6B6YCf5ruR5p2/",
+            "c2thdGUu"
           ]
         }
       },
@@ -15302,6 +17828,9 @@
             "TWVjaGEgQlJFQUs=",
             "S0FSTUE6IFRoZSBEYXJrIFdvcmxk",
             "TWFydmVsIFJpdmFscw=="
+          ],
+          "ManuallyAdded": [
+            "R2FtZXM="
           ]
         }
       },
@@ -15333,5 +17862,7 @@
         }
       }
     ]
-  }
+  },
+  "manifest_signature_ecdsa": "9rEalbTxRimKHCXpnAfDXdxglvTdCoDrkuQTXXZbqeO2CgydQU9lJGEc/hZRQgEoFBBLajP0/aUD6HXyrw7DyGwE57b5WB02nXIxuLEFKN6LP8vgzCVRa0nByR9bW47i",
+  "manifest_signature_ecdsa_date": "2026-12-20T02:15:48.4121537Z"
 }

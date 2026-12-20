@@ -10,9 +10,18 @@ internal class CacheItem
     [JsonPropertyName("title")]
     public string Title { get; set; } = string.Empty;
 
+    [JsonPropertyName("categories")]
+    public CategoryPath[] Categories { get; set; } = System.Array.Empty<CategoryPath>();
+
     [JsonPropertyName("keyImages")]
     public CacheItemKeyImage[] KeyImages { get; set; } = System.Array.Empty<CacheItemKeyImage>();
 
+
+    internal class CategoryPath
+    {
+        [JsonPropertyName("path")]
+        public string Path { get; set; } = string.Empty;
+    }
 
     internal class CacheItemKeyImage
     {

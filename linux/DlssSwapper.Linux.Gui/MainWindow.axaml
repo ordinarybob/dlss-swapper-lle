@@ -222,13 +222,39 @@
         </Border>
       </Grid>
 
-      <StackPanel Grid.Row="1" Margin="0,8,12,8" Spacing="8"
-                  IsVisible="{Binding HasStartupError}">
-        <TextBox Text="{Binding StartupError}" IsReadOnly="True" TextWrapping="Wrap"
-                 MaxHeight="160" AutomationProperties.Name="{DynamicResource Linux_Xaml_47}" />
-        <Button Content="{DynamicResource Linux_Xaml_48}" Click="RetryStartup_Click"
-                IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left" />
-        <Button Content="{DynamicResource DiagnosticsPage_WindowTitle}" Click="Diagnostics_Click" HorizontalAlignment="Left" />
+      <StackPanel Grid.Row="1">
+        <Border x:Name="UpdateBanner"
+                IsVisible="{Binding IsUpdateBannerVisible}"
+                Margin="0,6,12,2"
+                Padding="10,6"
+                Background="{DynamicResource LleCardBrush}"
+                BorderBrush="{DynamicResource LleAccentBrush}"
+                BorderThickness="1"
+                CornerRadius="4">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock x:Name="UpdateBannerText"
+                       Text="{Binding UpdateBannerMessage}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+            <Button x:Name="UpdateBannerViewButton"
+                    Grid.Column="1"
+                    Content="View release"
+                    Classes="primary"
+                    Click="OpenUpdateRelease_Click" />
+            <Button x:Name="UpdateBannerDismissButton"
+                    Grid.Column="2"
+                    Content="Dismiss"
+                    Click="DismissUpdateBanner_Click" />
+          </Grid>
+        </Border>
+        <StackPanel Margin="0,8,12,8" Spacing="8"
+                    IsVisible="{Binding HasStartupError}">
+          <TextBox Text="{Binding StartupError}" IsReadOnly="True" TextWrapping="Wrap"
+                   MaxHeight="160" AutomationProperties.Name="{DynamicResource Linux_Xaml_47}" />
+          <Button Content="{DynamicResource Linux_Xaml_48}" Click="RetryStartup_Click"
+                  IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left" />
+          <Button Content="{DynamicResource DiagnosticsPage_WindowTitle}" Click="Diagnostics_Click" HorizontalAlignment="Left" />
+        </StackPanel>
       </StackPanel>
       <Grid Grid.Row="2" RowDefinitions="Auto,*">
         <Grid x:Name="SelectionStrip" Grid.Row="0" ColumnDefinitions="*,Auto" MinHeight="32">

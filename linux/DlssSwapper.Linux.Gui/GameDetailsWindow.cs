@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -13,21 +14,33 @@ public sealed class GameDetailsWindow : Window
 {
     private readonly GameRowViewModel _game;
     private readonly Dictionary<DllType, Button> _versions = [];
+    private readonly Dictionary<DlssPresetFamily, ComboBox> _presetPickers = [];
     private readonly WrapPanel _actions = new() { Orientation = Orientation.Horizontal };
     private readonly WrapPanel _icons = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Func<GameDetailsAction, Task> _action;
     private readonly Func<DllType, Task> _chooseVersion;
+    private readonly Action<DlssPresetSelection>? _savePresets;
+    private readonly DlssPresetSelection _gamePresets;
+    private readonly DlssPresetSelection _globalPresets;
+    private readonly TextBox _steamLaunchOptions;
+    private readonly Button _copySteamLaunchOptions;
     private readonly TextBox _name;
     private readonly Button _favorite;
     private readonly Button _hide;
+    private bool _loadingPresets;
     private bool _busy;
 
     public GameDetailsWindow(GameRowViewModel game, bool manual, Action<string> saveTitle,
-        Func<GameDetailsAction, Task> action, Func<DllType, Task> chooseVersion)
+        Func<GameDetailsAction, Task> action, Func<DllType, Task> chooseVersion,
+        DlssPresetSelection? gamePresets = null, DlssPresetSelection? globalPresets = null,
+        Action<DlssPresetSelection>? savePresets = null)
     {
         _game = game; _action = action; _chooseVersion = chooseVersion;
-        Title = game.Name; Width = 840; Height = 730; MinWidth = 600; MinHeight = 520;
+        _gamePresets = gamePresets?.Clone() ?? new DlssPresetSelection();
+        _globalPresets = globalPresets?.Clone() ?? new DlssPresetSelection();
+        _savePresets = savePresets;
+        Title = game.Name; Width = 840; Height = 760; MinWidth = 600; MinHeight = 520;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var root = new Grid { RowDefinitions = new("*,Auto"), Margin = new Thickness(24), RowSpacing = 18 };
         var body = new Grid { ColumnDefinitions = new("180,*"), ColumnSpacing = 20 };
@@ -70,7 +83,66 @@ public sealed class GameDetailsWindow : Window
             Grid.SetRow(cell, i / 2); Grid.SetColumn(cell, i % 2); families.Children.Add(cell);
         }
         fields.Children.Add(families);
-        fields.Children.Add(new TextBlock { Text = L("Linux_NvidiaControlsUnavailable", "NVIDIA driver presets require Windows."), TextWrapping = TextWrapping.Wrap });
+        var presetPanel = new StackPanel { Spacing = 8 };
+        presetPanel.Children.Add(new TextBlock { Text = "DLSS Presets (dxvk-nvapi)", FontWeight = FontWeight.SemiBold, FontSize = 15 });
+        var presetGrid = new Grid { ColumnDefinitions = new("*,*,*"), ColumnSpacing = 12, RowSpacing = 4 };
+        (DlssPresetFamily Family, string Label, string ControlName)[] presetDefinitions =
+        [
+            (DlssPresetFamily.SuperResolution, "Super Resolution", "PresetSuperResolutionComboBox"),
+            (DlssPresetFamily.RayReconstruction, "Ray Reconstruction", "PresetRayReconstructionComboBox"),
+            (DlssPresetFamily.FrameGeneration, "Frame Generation", "PresetFrameGenerationComboBox"),
+        ];
+        for (var i = 0; i < presetDefinitions.Length; i++)
+        {
+            var definition = presetDefinitions[i];
+            var cell = new StackPanel { Spacing = 4 };
+            cell.Children.Add(new TextBlock { Text = definition.Label, FontSize = 12 });
+            var choices = DlssPresetUi.CreatePerGameChoices(definition.Family);
+            var picker = new ComboBox
+            {
+                Name = definition.ControlName,
+                Tag = definition.Family,
+                ItemsSource = choices,
+                SelectedIndex = DlssPresetUi.FindChoiceIndex(choices, DlssPresetUi.GetValue(_gamePresets, definition.Family)),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+            };
+            AutomationProperties.SetName(picker, $"DLSS {definition.Label} preset");
+            picker.SelectionChanged += (_, _) => OnPresetSelectionChanged(definition.Family, picker);
+            _presetPickers[definition.Family] = picker;
+            cell.Children.Add(picker);
+            Grid.SetColumn(cell, i);
+            presetGrid.Children.Add(cell);
+        }
+        presetPanel.Children.Add(presetGrid);
+        var launchRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
+        _steamLaunchOptions = new TextBox
+        {
+            Name = "SteamLaunchOptionsTextBox",
+            IsReadOnly = true,
+            FontFamily = new FontFamily("Monospace"),
+            PlaceholderText = "No DLSS preset override active",
+        };
+        AutomationProperties.SetName(_steamLaunchOptions, "Steam launch options");
+        _copySteamLaunchOptions = new Button
+        {
+            Name = "CopySteamLaunchOptionsButton",
+            Content = "Copy Steam launch options",
+        };
+        _copySteamLaunchOptions.Click += async (_, _) => await CopySteamLaunchOptionsAsync();
+        launchRow.Children.Add(_steamLaunchOptions);
+        Grid.SetColumn(_copySteamLaunchOptions, 1);
+        launchRow.Children.Add(_copySteamLaunchOptions);
+        presetPanel.Children.Add(launchRow);
+        presetPanel.Children.Add(new TextBlock
+        {
+            Text = "Wine, Proton, and provider launches started from LLE apply these presets automatically. For Steam, paste the launch options above into Steam Properties.",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            Opacity = 0.85,
+        });
+        var presetCard = new Border { Classes = { "card" }, Margin = new Thickness(0, 4, 0, 4), Child = presetPanel };
+        fields.Children.Add(presetCard);
+        UpdateSteamLaunchOptionsPreview();
         fields.Children.Add(_status);
         var scroll = new ScrollViewer { Content = fields, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Grid.SetColumn(scroll, 1); body.Children.Add(scroll); root.Children.Add(body);
@@ -129,9 +201,67 @@ public sealed class GameDetailsWindow : Window
         if (_busy) return;
         _busy = true; _actions.IsEnabled = false; _icons.IsEnabled = false;
         foreach (var button in _versions.Values) button.IsEnabled = false;
+        foreach (var picker in _presetPickers.Values) picker.IsEnabled = false;
         try { await action(); }
         catch (Exception error) { _status.Text = error.Message; }
         finally { _busy = false; _actions.IsEnabled = true; _icons.IsEnabled = true; Refresh(); }
+    }
+
+    private void OnPresetSelectionChanged(DlssPresetFamily family, ComboBox picker)
+    {
+        if (_loadingPresets || picker.SelectedItem is not DlssPresetChoice choice) return;
+        var previous = DlssPresetUi.GetValue(_gamePresets, family);
+        try
+        {
+            DlssPresetUi.SetValue(_gamePresets, family, choice.Value);
+            _savePresets?.Invoke(_gamePresets.Clone());
+            UpdateSteamLaunchOptionsPreview();
+            _status.Text = string.Empty;
+        }
+        catch (Exception error)
+        {
+            DlssPresetUi.SetValue(_gamePresets, family, previous);
+            _loadingPresets = true;
+            try
+            {
+                if (picker.ItemsSource is IReadOnlyList<DlssPresetChoice> choices)
+                {
+                    picker.SelectedIndex = DlssPresetUi.FindChoiceIndex(choices, previous);
+                }
+            }
+            finally { _loadingPresets = false; }
+            UpdateSteamLaunchOptionsPreview();
+            _status.Text = $"Could not save DLSS preset: {error.Message}";
+        }
+    }
+
+    private void UpdateSteamLaunchOptionsPreview()
+    {
+        var effective = LinuxDlssPresets.ResolveEffective(_gamePresets, _globalPresets);
+        var options = LinuxDlssPresets.BuildSteamLaunchOptions(effective);
+        _steamLaunchOptions.Text = options;
+        _copySteamLaunchOptions.IsEnabled = !string.IsNullOrEmpty(options);
+    }
+
+    private async Task CopySteamLaunchOptionsAsync()
+    {
+        var text = _steamLaunchOptions.Text ?? string.Empty;
+        if (string.IsNullOrEmpty(text)) return;
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is null)
+            {
+                _status.Text = "Clipboard is unavailable.";
+                return;
+            }
+            await clipboard.SetTextAsync(text);
+            _status.Text = "Copied Steam launch options.";
+        }
+        catch (Exception error)
+        {
+            _status.Text = $"Could not copy Steam launch options: {error.Message}";
+        }
     }
 
     public void Refresh()
@@ -148,6 +278,7 @@ public sealed class GameDetailsWindow : Window
             button.IsEnabled = !_busy && dlls.Length > 0;
             ToolTip.SetTip(button, string.Join("\n", dlls.Select(file => file.Path)));
         }
+        foreach (var picker in _presetPickers.Values) picker.IsEnabled = !_busy;
     }
 
     internal void CloseAfterRemoval()

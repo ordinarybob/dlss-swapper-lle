@@ -7,8 +7,10 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using DlssSwapper.Shared;
 using DLSS_Swapper.Extensions;
 using DLSS_Swapper.Helpers;
 
@@ -34,16 +36,77 @@ internal class DLLManager
     public async Task LoadManifestsAsync()
     {
         var manifestFile = Storage.GetManifestPath();
+        byte[]? bundledBytes = null;
+        string? bundledText = null;
+        var bundledValid = false;
+        DateTimeOffset bundledSignatureDate = default;
+        var bundledHasDate = false;
+
+        try
+        {
+            using (var staticManifestStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("DLSS_Swapper.Assets.static_manifest.json"))
+            {
+                if (staticManifestStream is not null)
+                {
+                    using var bundledMemoryStream = new MemoryStream();
+                    await staticManifestStream.CopyToAsync(bundledMemoryStream).ConfigureAwait(false);
+                    bundledBytes = bundledMemoryStream.ToArray();
+                    bundledText = Encoding.UTF8.GetString(bundledBytes);
+                    bundledValid = ManifestSignatureVerifier.Verify(bundledText);
+                    if (bundledValid == false)
+                    {
+                        Logger.Warning("Bundled static_manifest.json failed ECDSA signature verification.");
+                    }
+                    bundledHasDate = ManifestSignatureVerifier.TryGetSignatureDate(bundledText, out bundledSignatureDate);
+                }
+            }
+        }
+        catch (Exception err)
+        {
+            Logger.Error(err);
+        }
+
         if (File.Exists(manifestFile))
         {
             try
             {
-                using (var stream = File.OpenRead(manifestFile))
+                var diskBytes = await File.ReadAllBytesAsync(manifestFile).ConfigureAwait(false);
+                var diskText = Encoding.UTF8.GetString(diskBytes);
+                if (ManifestSignatureVerifier.Verify(diskText) == false)
                 {
-                    var manifest = await JsonSerializer.DeserializeAsync(stream, SourceGenerationContext.Default.Manifest).ConfigureAwait(false);
-                    if (manifest is not null)
+                    Logger.Warning("On-disk manifest.json failed ECDSA signature verification and will be ignored.");
+                }
+                else
+                {
+                    var diskHasDate = ManifestSignatureVerifier.TryGetSignatureDate(diskText, out var diskSignatureDate);
+                    if (bundledValid && bundledBytes is not null && bundledHasDate && (!diskHasDate || bundledSignatureDate > diskSignatureDate))
                     {
-                        Manifest = manifest;
+                        Logger.Info("Bundled static_manifest.json is newer than on-disk manifest.json; refreshing on-disk manifest.");
+                        var bundledManifest = JsonSerializer.Deserialize(bundledBytes, SourceGenerationContext.Default.Manifest);
+                        if (bundledManifest is not null)
+                        {
+                            Manifest = bundledManifest;
+                            try
+                            {
+                                Storage.CreateDirectoryForFileIfNotExists(manifestFile);
+                                using var staged = new StagedOutputFile(manifestFile);
+                                await staged.Stream.WriteAsync(bundledBytes).ConfigureAwait(false);
+                                staged.Commit();
+                            }
+                            catch (Exception err)
+                            {
+                                Logger.Error(err);
+                                DebuggerHelper.BreakIfAttached();
+                            }
+                        }
+                    }
+                    else
+                    {
+                        var manifest = JsonSerializer.Deserialize(diskBytes, SourceGenerationContext.Default.Manifest);
+                        if (manifest is not null)
+                        {
+                            Manifest = manifest;
+                        }
                     }
                 }
             }
@@ -54,22 +117,16 @@ internal class DLLManager
         }
 
         // If we could not load the dynamic manifest, try the static one
-        if (Manifest is null)
+        if (Manifest is null && bundledBytes is not null)
         {
             Logger.Info("No manifest loaded, loading static manifest instead.");
             try
             {
-                using (var staticManifestStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("DLSS_Swapper.Assets.static_manifest.json"))
+                var manifest = JsonSerializer.Deserialize(bundledBytes, SourceGenerationContext.Default.Manifest);
+                if (manifest is not null)
                 {
-                    if (staticManifestStream is not null)
-                    {
-                        var manifest = await JsonSerializer.DeserializeAsync(staticManifestStream, SourceGenerationContext.Default.Manifest).ConfigureAwait(false);
-                        if (manifest is not null)
-                        {
-                            Logger.Info("Loaded static manifest");
-                            Manifest = manifest;
-                        }
-                    }
+                    Logger.Info("Loaded static manifest");
+                    Manifest = manifest;
                 }
             }
             catch (Exception err)
@@ -147,12 +204,20 @@ internal class DLLManager
                 var fileDownloader = new FileDownloader("https://beeradmoore.github.io/dlss-swapper/manifest.json", 0);
                 await fileDownloader.DownloadFileToStreamAsync(memoryStream);
 
+                var manifestBytes = memoryStream.ToArray();
+                var manifestText = Encoding.UTF8.GetString(manifestBytes);
+                if (ManifestSignatureVerifier.Verify(manifestText) == false)
+                {
+                    Logger.Error("Downloaded manifest.json failed ECDSA signature verification.");
+                    return false;
+                }
+
                 memoryStream.Position = 0;
 
                 var newManifestHash = memoryStream.GetMD5Hash();
 
                 // If the old manifest on disk is the same as the new one there is no need to do anything as it will already be loaded.
-                if (oldManifestHash == newManifestHash)
+                if (oldManifestHash == newManifestHash && Manifest is not null)
                 {
                     return true;
                 }

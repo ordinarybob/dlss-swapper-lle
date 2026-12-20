@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,6 +8,27 @@ using DlssSwapper.Linux.Cli.Core;
 
 namespace DlssSwapper.Linux.Gui;
 
+public sealed record BatchPresetChanges(
+    bool ChangeSuperResolution,
+    string? SuperResolution,
+    bool ChangeRayReconstruction,
+    string? RayReconstruction,
+    bool ChangeFrameGeneration,
+    string? FrameGeneration)
+{
+    public static BatchPresetChanges None { get; } = new(false, null, false, null, false, null);
+
+    public bool HasAnyChange => ChangeSuperResolution || ChangeRayReconstruction || ChangeFrameGeneration;
+
+    public void ApplyTo(DlssPresetSelection target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (ChangeSuperResolution) target.SuperResolution = SuperResolution;
+        if (ChangeRayReconstruction) target.RayReconstruction = RayReconstruction;
+        if (ChangeFrameGeneration) target.FrameGeneration = FrameGeneration;
+    }
+}
+
 public sealed class BatchUpdateWindow : Window
 {
     private sealed record Choice(DllCatalogEntry? Entry)
@@ -15,6 +37,7 @@ public sealed class BatchUpdateWindow : Window
     }
     private readonly IReadOnlyList<ScanResult> _scans;
     private readonly Dictionary<DllType, ComboBox> _families = [];
+    private readonly Dictionary<DlssPresetFamily, ComboBox> _presetPickers = [];
     private readonly Dictionary<string, CheckBox> _components = [];
     private readonly CheckBox _include = new() { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_22", "Include Streamline updates (experimental)") };
     private readonly Button _componentPicker = new() { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_21", "Components…"), IsEnabled = false };
@@ -37,6 +60,8 @@ public sealed class BatchUpdateWindow : Window
     private bool _closed;
     private bool _busy;
     public IReadOnlyList<OperationResult> Results { get; private set; } = [];
+    public BatchPresetChanges PresetChanges { get; private set; } = BatchPresetChanges.None;
+    public bool HasPresetChanges => PresetChanges.HasAnyChange;
     public event Action? Applied;
 
     public BatchUpdateWindow(DllCatalog catalog, IReadOnlyList<ScanResult> scans, HttpMessageHandler? httpHandler = null, string? sdkCacheRoot = null, string? dllCacheRoot = null, bool downloadedOnly = false, int concurrency = 15, bool allowUntrusted = false)
@@ -58,7 +83,7 @@ public sealed class BatchUpdateWindow : Window
         var latest = new Button { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_18", "Select latest detected DLL versions") };
         latest.Click += (_, _) => { if (_busy) return; foreach (var picker in _families.Values) picker.SelectedIndex = picker.ItemCount > 1 ? 1 : 0; if (_include.IsChecked == true) _sdkVersion.SelectedIndex = 0; };
         top.Children.Add(latest);
-        top.Children.Add(Text(LanguageAppearance.Get("Linux_BatchUpdateWindow_17", "Only installed files are updated. First originals are kept. NVIDIA preset controls are unavailable in this Linux app.")));
+        top.Children.Add(Text("Only installed files are updated. First originals are kept. Optional DLSS presets are saved for Wine, Proton, and provider launches."));
         layout.Children.Add(top);
         var detected = scans.SelectMany(scan => scan.Dlls).Select(dll => dll.Type).ToHashSet();
         using var cache = new DownloadCache(cacheRoot: dllCacheRoot);
@@ -66,8 +91,35 @@ public sealed class BatchUpdateWindow : Window
         {
             var row = new Grid { ColumnDefinitions = new("220,*"), ColumnSpacing = 12 };
             row.Children.Add(Text(family.DisplayName));
-            var picker = new ComboBox { ItemsSource = new[] { new Choice(null) }.Concat(catalog.GetEntries(family.Type).Where(entry => !downloadedOnly || cache.IsCached(entry)).Select(entry => new Choice(entry))).ToArray(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var picker = new ComboBox { Tag = family.Type, ItemsSource = new[] { new Choice(null) }.Concat(catalog.GetEntries(family.Type).Where(entry => !downloadedOnly || cache.IsCached(entry)).Select(entry => new Choice(entry))).ToArray(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
             Grid.SetColumn(picker, 1); row.Children.Add(picker); _families.Add(family.Type, picker); _settings.Children.Add(row);
+        }
+        var presetHeader = Text("DLSS Presets (dxvk-nvapi)", 15);
+        presetHeader.Margin = new Thickness(0, 8, 0, 0);
+        _settings.Children.Add(presetHeader);
+        (DlssPresetFamily Family, string Label, string ControlName)[] presetDefinitions =
+        [
+            (DlssPresetFamily.SuperResolution, "DLSS Super Resolution", "PresetSuperResolutionComboBox"),
+            (DlssPresetFamily.RayReconstruction, "DLSS Ray Reconstruction", "PresetRayReconstructionComboBox"),
+            (DlssPresetFamily.FrameGeneration, "DLSS Frame Generation", "PresetFrameGenerationComboBox"),
+        ];
+        foreach (var definition in presetDefinitions)
+        {
+            var row = new Grid { ColumnDefinitions = new("220,*"), ColumnSpacing = 12 };
+            row.Children.Add(Text(definition.Label));
+            var picker = new ComboBox
+            {
+                Name = definition.ControlName,
+                Tag = definition.Family,
+                ItemsSource = DlssPresetUi.CreateBatchChoices(definition.Family),
+                SelectedIndex = 0,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+            };
+            AutomationProperties.SetName(picker, $"{definition.Label} preset");
+            Grid.SetColumn(picker, 1);
+            row.Children.Add(picker);
+            _presetPickers.Add(definition.Family, picker);
+            _settings.Children.Add(row);
         }
         var streamlineControls = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
         streamlineControls.Children.Add(_include); Grid.SetColumn(_componentPicker, 1); streamlineControls.Children.Add(_componentPicker);
@@ -146,15 +198,36 @@ public sealed class BatchUpdateWindow : Window
 
     private static TextBlock Text(string text, double size = 14) => DialogUi.Text(text, size);
 
+    private BatchPresetChanges ReadPresetChanges()
+    {
+        var sr = _presetPickers[DlssPresetFamily.SuperResolution].SelectedItem as DlssPresetChoice;
+        var rr = _presetPickers[DlssPresetFamily.RayReconstruction].SelectedItem as DlssPresetChoice;
+        var fg = _presetPickers[DlssPresetFamily.FrameGeneration].SelectedItem as DlssPresetChoice;
+        return new BatchPresetChanges(
+            sr is not null && !sr.IsNoChange, sr?.Value,
+            rr is not null && !rr.IsNoChange, rr?.Value,
+            fg is not null && !fg.IsNoChange, fg?.Value);
+    }
+
     private async Task ApplyAsync()
     {
         if (_busy) return;
         var candidates = _families.Where(pair => pair.Value.SelectedItem is Choice { Entry: not null })
             .ToDictionary(pair => pair.Key, pair => ((Choice)pair.Value.SelectedItem!).Entry!);
         var components = _include.IsChecked == true ? _components.Where(pair => pair.Value.IsChecked == true).Select(pair => pair.Key).ToArray() : [];
+        var presetChanges = ReadPresetChanges();
         var sdkRelease = _sdkVersion.SelectedItem as StreamlineSdkRelease;
         if (components.Length > 0 && sdkRelease is null) { _status.Text = _downloadedOnly ? LanguageAppearance.Get("Linux_MissingCachedSdk", "No cached Streamline SDK. Download it from the Library or turn off downloaded-only filtering in Settings.") : "Select a Streamline SDK version first."; return; }
-        if (candidates.Count == 0 && components.Length == 0) { _status.Text = LanguageAppearance.Get("Linux_BatchUpdateWindow_8", "Select a DLL version or Streamline components first."); return; }
+        if (candidates.Count == 0 && components.Length == 0 && !presetChanges.HasAnyChange) { _status.Text = "Select a DLL version, Streamline components, or DLSS presets first."; return; }
+        if (candidates.Count == 0 && components.Length == 0)
+        {
+            PresetChanges = presetChanges;
+            _status.Text = "Saved DLSS preset selection.";
+            _apply.IsVisible = false;
+            _cancel.Content = LanguageAppearance.Get("General_Close", "Close");
+            Applied?.Invoke();
+            return;
+        }
         _operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         var token = _operation.Token;
         _busy = true; _settings.IsEnabled = false; _apply.IsEnabled = false; _cancel.Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_7", "Cancel operation");
@@ -175,7 +248,20 @@ public sealed class BatchUpdateWindow : Window
                 + (game.Streamline is { } sdk ? "\n" + string.Join("\n", sdk.Components.Select(item => $"  {item.FileName}: {StreamlineDisplay.Text(item.InstalledVersion)} → {StreamlineDisplay.Text(item.PackageVersion)} ({StreamlineDisplay.Text(item.UpdateText)})")) : "")
                 + (game.StreamlineError is not null ? "\n  Streamline: " + game.StreamlineError : ""));
             var summary = LanguageAppearance.Format("Linux_BatchConfirmCount", "Update {0} files across {1} selected games?", files, plan.Games.Count) + "\n\n" + string.Join("\n\n", details);
-            if (files == 0) { _status.Text = LanguageAppearance.Get("Linux_BatchUpdateWindow_5", "No files were changed.\n\n") + string.Join("\n\n", details); return; }
+            if (files == 0)
+            {
+                if (presetChanges.HasAnyChange)
+                {
+                    PresetChanges = presetChanges;
+                    _status.Text = "No files were changed. Saved DLSS preset selection.\n\n" + string.Join("\n\n", details);
+                    _apply.IsVisible = false;
+                }
+                else
+                {
+                    _status.Text = LanguageAppearance.Get("Linux_BatchUpdateWindow_5", "No files were changed.\n\n") + string.Join("\n\n", details);
+                }
+                return;
+            }
             var warning = ConfirmationDialog.GameFileWriteWarning
                 + (plan.Games.Any(game => game.PartialStreamline) ? "\n" + LanguageAppearance.Get("Linux_BatchPartialSdk", "Updating only part of a Streamline set is not recommended. Mixed SDK versions may break game features or prevent the game from starting. Apply the complete set unless you understand the compatibility risks.") : "");
             if (!await new ConfirmationDialog(LanguageAppearance.Get("Linux_BatchConfirmTitle", "Confirm batch update"), summary, warning).ShowDialog<bool>(this))
@@ -185,14 +271,18 @@ public sealed class BatchUpdateWindow : Window
             using var cache = new DownloadCache(cacheRoot: _dllCacheRoot);
             Results = await Task.Run(() => BatchUpdateWorkflow.ApplyAsync(plan, cache.GetAsync, token, _concurrency, LanguageAppearance.Current,
                 verifier: verifier, allowUntrusted: _allowUntrusted));
+            if (presetChanges.HasAnyChange)
+            {
+                PresetChanges = presetChanges;
+            }
             _status.Text = string.Join("\n", Results.Select(result => $"{result.Game.Name} — {result.Family}: {result.Message}"));
             _apply.IsVisible = false; _cancel.Content = LanguageAppearance.Get("General_Close", "Close");
             _report.IsEnabled = Results.Count > 0;
         }
         catch (OperationCanceledException) { _status.Text = LanguageAppearance.Get("Linux_BatchUpdateWindow_2", "Cancelled before applying. No game files changed; any downloaded package remains cached."); }
         catch (Exception ex) { AppLog.Write(ApplicationLogLevel.Error, ex.Message); _status.Text = LanguageAppearance.Format("Linux_BatchUpdateWindow_1", "Batch operation could not finish: {0}", ex.Message); }
-        finally { _operation.Dispose(); _operation = null; _busy = false; _settings.IsEnabled = true; _apply.IsEnabled = true; _cancel.IsEnabled = true; _cancel.Content = Results.Count > 0 ? LanguageAppearance.Get("General_Close", "Close") : LanguageAppearance.Get("General_Cancel", "Cancel");
+        finally { _operation.Dispose(); _operation = null; _busy = false; _settings.IsEnabled = true; _apply.IsEnabled = true; _cancel.IsEnabled = true; _cancel.Content = (Results.Count > 0 || HasPresetChanges) ? LanguageAppearance.Get("General_Close", "Close") : LanguageAppearance.Get("General_Cancel", "Cancel");
             _include.IsEnabled = _components.Count > 0; _componentPicker.IsEnabled = _include.IsChecked == true; _sdkVersion.IsEnabled = true; }
-        if (Results.Count > 0) Applied?.Invoke();
+        if (Results.Count > 0 || HasPresetChanges) Applied?.Invoke();
     }
 }

@@ -23,6 +23,9 @@ internal sealed class CliOptions
     internal List<string> Operands { get; } = [];
     internal string? ManifestPath { get; set; }
     internal string? PackageDirectory { get; set; }
+    internal string? PresetSr { get; set; }
+    internal string? PresetRr { get; set; }
+    internal string? PresetFg { get; set; }
     internal bool All { get; set; }
     internal bool DryRun { get; set; }
     internal bool Yes { get; set; }
@@ -76,6 +79,15 @@ internal static class CliParser
                 case "--package":
                     options.PackageDirectory = ReadValue(args, ref index, argument);
                     break;
+                case "--sr":
+                    options.PresetSr = ReadValue(args, ref index, argument);
+                    break;
+                case "--rr":
+                    options.PresetRr = ReadValue(args, ref index, argument);
+                    break;
+                case "--fg":
+                    options.PresetFg = ReadValue(args, ref index, argument);
+                    break;
                 case "--all":
                     options.All = true;
                     break;
@@ -122,7 +134,7 @@ internal static class CliParser
         }
 
         if (options.Command is not ("discover" or "scan" or "update" or "restore"
-            or "state" or "filesystems" or "reset" or "streamline"))
+            or "state" or "preset" or "filesystems" or "reset" or "streamline"))
         {
             throw new UsageException($"Unknown command '{options.Command}'.");
         }
@@ -147,6 +159,15 @@ internal static class CliParser
         }
         if (options.PackageDirectory is not null)
             throw new UsageException("--package is only accepted by streamline update.");
+
+        if (options.Command == "preset")
+        {
+            ValidatePreset(options);
+            return;
+        }
+
+        if (options.PresetSr is not null || options.PresetRr is not null || options.PresetFg is not null)
+            throw new UsageException("--sr, --rr, and --fg are only accepted by preset set.");
 
         if (options.Command == "state")
         {
@@ -278,6 +299,41 @@ internal static class CliParser
                 requiresValue
                     ? $"state {action} requires exactly one value."
                     : $"state {action} does not accept a value.");
+        }
+    }
+
+    private static void ValidatePreset(CliOptions options)
+    {
+        if (options.All || options.DryRun || options.Yes || options.AppIds.Count > 0
+            || options.Paths.Count > 0 || options.Roots.Count > 0
+            || options.SteamRoots.Count > 0 || options.Families.Count > 0
+            || options.Versions.Count > 0 || options.ManifestPath is not null)
+        {
+            throw new UsageException("preset accepts show|set|clear <game|global> and optional --sr/--rr/--fg for set.");
+        }
+
+        if (options.Operands.Count != 2)
+        {
+            throw new UsageException("preset requires an action (show|set|clear) and a target (<game|global>).");
+        }
+
+        var action = options.Operands[0].ToLowerInvariant();
+        if (action is not ("show" or "set" or "clear"))
+        {
+            throw new UsageException($"Unknown preset action '{action}'. Use show, set, or clear.");
+        }
+
+        var hasPresetOption = options.PresetSr is not null
+            || options.PresetRr is not null
+            || options.PresetFg is not null;
+        if (action == "set" && !hasPresetOption)
+        {
+            throw new UsageException("preset set requires at least one of --sr, --rr, or --fg.");
+        }
+
+        if (action != "set" && hasPresetOption)
+        {
+            throw new UsageException($"preset {action} does not accept --sr, --rr, or --fg.");
         }
     }
 }
@@ -525,6 +581,9 @@ internal static class CliHelp
               state (add-game|remove-game|add-steam-root|remove-steam-root) PATH
               state (add-pattern|remove-pattern) PATTERN
               state restore-steam
+              preset show <game|global>
+              preset set <game|global> [--sr VAL] [--rr VAL] [--fg VAL]
+              preset clear <game|global>
               reset --yes
               scan [--app-id ID ...] [--path PATH ...] [--root PATH ...] [--all]
                    [--steam-root PATH ...] [--manifest PATH]

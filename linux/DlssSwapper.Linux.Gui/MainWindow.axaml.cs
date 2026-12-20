@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -10,6 +11,7 @@ using Avalonia.Threading;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Cli.Platform;
 using DlssSwapper.Linux.Gui.ViewModels;
+using DlssSwapper.Shared;
 
 namespace DlssSwapper.Linux.Gui;
 
@@ -47,6 +49,7 @@ public sealed partial class MainWindow : Window
     private long _libraryViewGeneration;
     private Task? _customCoverTask;
     private Task? _startupTask;
+    private Task? _updateCheckTask;
     private bool _opened;
     private bool _pendingRediscovery;
     internal WindowState StateBeforeMinimizing { get; private set; } = WindowState.Normal;
@@ -101,7 +104,7 @@ public sealed partial class MainWindow : Window
                 "static_manifest.json");
             var store = new LibraryStateStore();
             var savedCatalog = Path.Combine(store.StateDirectory, "manifest.json");
-            var result = _services is null ? LibraryStartup.Load(savedCatalog, store, manifestPath) : _services.Load();
+            var result = _services is null ? LibraryStartup.Load(savedCatalog, store, manifestPath, verifySignature: true) : _services.Load();
             if (!result.Succeeded)
             {
                 ShowStartupError(result.Error!);
@@ -220,7 +223,7 @@ public sealed partial class MainWindow : Window
             {
                 artworkTasks = _artworkTasks.ToArray();
             }
-            var backgroundTasks = new[] { _startupTask, _deepScanTask, _customCoverTask, _viewPublication, _rowPreparation }
+            var backgroundTasks = new[] { _startupTask, _deepScanTask, _customCoverTask, _viewPublication, _rowPreparation, _updateCheckTask }
                 .Concat(artworkTasks)
                 .Where(task => task is not null)
                 .Cast<Task>()
@@ -398,6 +401,10 @@ public sealed partial class MainWindow : Window
                     AddAlert("Warning", LanguageAppearance.Format("Linux_VersionCatalogRefreshFailed",
                         "The catalog refresh for this app version could not finish. The cached catalog remains available; the app will retry next launch. {0}", error.Message));
                 }
+            }
+            if (_services is null && _library?.State.CheckForUpdates == true && !_lifetime.IsCancellationRequested)
+            {
+                _updateCheckTask = CheckForAppUpdateAsync(isManual: false);
             }
         }
         catch (Exception error)
@@ -632,7 +639,10 @@ public sealed partial class MainWindow : Window
 
         if (_settingsPage is null)
         {
-            var page = new SettingsPage(library, () => DiagnosticsReport.Capture(library, _allRows.Select(row => row.Game).ToArray()));
+            var page = new SettingsPage(
+                library,
+                () => DiagnosticsReport.Capture(library, _allRows.Select(row => row.Game).ToArray()),
+                token => CheckForAppUpdateAsync(isManual: true, token));
             page.EnableImmediateSettings();
             page.Changed += () =>
             {
@@ -717,6 +727,7 @@ public sealed partial class MainWindow : Window
                 _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage8", "Sent {0} to Steam.", row.Name);
                 return;
             }
+            var effectivePresets = DlssPresetUi.ResolveForGame(_library?.State, row.RootPath);
             if (row.Game.ProviderLaunch is { } providerLaunch)
             {
                 string? wineRunner = null;
@@ -726,7 +737,7 @@ public sealed partial class MainWindow : Window
                     wineRunner = _library.State.ProviderWineRunners.GetValueOrDefault(providerLaunch.ConfigurationDirectory)
                         ?? LaunchSuggestions.FindWine(Environment.GetEnvironmentVariable("PATH"));
                     string? setupError = null;
-                    try { providerLaunch.CreateStartInfo(wineRunner: wineRunner); }
+                    try { providerLaunch.CreateStartInfo(wineRunner: wineRunner, dlssPresets: effectivePresets); }
                     catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
                     { setupError = error.Message; }
                     if (setupError is not null)
@@ -737,7 +748,7 @@ public sealed partial class MainWindow : Window
                         _library.UpdateState(state => state.ProviderWineRunners[providerLaunch.ConfigurationDirectory] = wineRunner);
                     }
                 }
-                using var request = Process.Start(providerLaunch.CreateStartInfo(_library?.State.HeroicExecutable, wineRunner));
+                using var request = Process.Start(providerLaunch.CreateStartInfo(_library?.State.HeroicExecutable, wineRunner, effectivePresets));
                 _viewModel.StatusText = request is null ? LanguageAppearance.Format("Linux_LaunchDispatchFailed", "Could not dispatch the launch request for {0}.", row.Name)
                     : LanguageAppearance.Format("Linux_LaunchDispatched", "Sent a launch request for {0} to {1}.", row.Name, providerLaunch.ClientName ?? providerLaunch.Launcher.ToString());
                 return;
@@ -750,7 +761,7 @@ public sealed partial class MainWindow : Window
                 _viewModel.StatusText = LanguageAppearance.Get("Linux_GamesMessage10", "Launch setup closed. Use Launch when ready; saving did not start the game.");
                 return;
             }
-            using var launched = Process.Start(manual.Launch.CreateStartInfo());
+            using var launched = Process.Start(manual.Launch.CreateStartInfo(effectivePresets));
             _viewModel.StatusText = launched is null ? LanguageAppearance.Format("Linux_LaunchStartFailed", "Could not start {0}.", row.Name) : LanguageAppearance.Format("Linux_LaunchStarted", "Started the configured executable for {0}.", row.Name);
         }
         catch (Exception exception)
@@ -1107,6 +1118,100 @@ public sealed partial class MainWindow : Window
 
     private void DismissAlert_Click(object? sender, RoutedEventArgs e) =>
         _viewModel.AlertText = string.Empty;
+
+    private void DismissUpdateBanner_Click(object? sender, RoutedEventArgs e)
+    {
+        var tag = _viewModel.AvailableUpdateTag;
+        _viewModel.DismissUpdateBanner();
+        if (_library is null || string.IsNullOrWhiteSpace(tag)) return;
+        try
+        {
+            _library.UpdateState(state => state.DismissedUpdateTag = tag);
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(ApplicationLogLevel.Warning, "Could not save dismissed update tag: " + error.Message);
+        }
+    }
+
+    private void OpenUpdateRelease_Click(object? sender, RoutedEventArgs e)
+    {
+        var uri = _viewModel.AvailableUpdateUri;
+        if (uri is null
+            || !uri.IsAbsoluteUri
+            || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrEmpty(uri.UserInfo))
+        {
+            return;
+        }
+
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception error)
+        {
+            ReportActionError("Could not open release page", error);
+        }
+    }
+
+    internal static Version GetCurrentAppVersion()
+    {
+        var assembly = typeof(App).Assembly;
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (LleUpdateChecker.TryParseReleaseVersion(informational, out var parsed))
+        {
+            return parsed;
+        }
+
+        var assemblyVersion = assembly.GetName().Version;
+        if (assemblyVersion is not null && LleUpdateChecker.TryParseReleaseVersion(assemblyVersion.ToString(), out var fallback))
+        {
+            return fallback;
+        }
+
+        return new Version(0, 0, 0, 0);
+    }
+
+    internal async Task<string> CheckForAppUpdateAsync(bool isManual, CancellationToken cancellationToken = default)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellationToken);
+        linked.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("DLSS-Swapper-LLE");
+            var update = await LleUpdateChecker.CheckForUpdateAsync(http, GetCurrentAppVersion(), linked.Token);
+            if (update is null)
+            {
+                return "You are running the latest version.";
+            }
+
+            var dismissedTag = _library?.State.DismissedUpdateTag;
+            var shouldShow = isManual || !string.Equals(update.TagName, dismissedTag, StringComparison.OrdinalIgnoreCase);
+            if (shouldShow && !_lifetime.IsCancellationRequested)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!_lifetime.IsCancellationRequested)
+                    {
+                        _viewModel.ShowUpdateBanner(update);
+                    }
+                });
+            }
+
+            return $"Update available: {update.TagName}";
+        }
+        catch (OperationCanceledException) when (!isManual || _lifetime.IsCancellationRequested)
+        {
+            return "Update check cancelled.";
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(ApplicationLogLevel.Warning, "Update check failed: " + error.Message);
+            return $"Could not check for updates: {error.Message}";
+        }
+    }
 
     private void ListView_Click(object? sender, RoutedEventArgs e) => SetGridView(false);
 

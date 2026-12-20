@@ -45,6 +45,7 @@ public sealed partial class MainWindow
         if (_viewModel.IsBatchMode) { row.IsSelected = !row.IsSelected; return; }
         var sender = new MenuItem { Tag = row };
         var manual = library.State.ManualGames.Any(game => PathComparer.Equals(game.RootPath, row.RootPath));
+        var presetKey = DlssPresetUi.NormalizeGameKey(row.RootPath);
         _gameDetails = new GameDetailsWindow(row, manual, title =>
         {
             row.SetTitle(ManualGameTitle.Save(library, row.RootPath, title));
@@ -72,7 +73,20 @@ public sealed partial class MainWindow
             _detailsFamily = family;
             try { await GameDllVersionsAsync(sender); }
             finally { _detailsFamily = null; }
-        });
+        },
+        gamePresets: library.State.GameDlssPresets.GetValueOrDefault(presetKey),
+        globalPresets: library.State.GlobalDlssPresets,
+        savePresets: updated => library.UpdateState(state =>
+        {
+            if (updated.IsEmpty && !(updated.AdditionalData?.Count > 0))
+            {
+                state.GameDlssPresets.Remove(presetKey);
+            }
+            else
+            {
+                state.GameDlssPresets[presetKey] = updated.Clone();
+            }
+        }));
         try { await _gameDetails.ShowDialog(this); }
         finally { _gameDetails = null; }
     }

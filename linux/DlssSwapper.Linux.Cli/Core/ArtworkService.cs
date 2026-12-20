@@ -79,10 +79,18 @@ public sealed class ArtworkService : IDisposable
         ArgumentNullException.ThrowIfNull(knownSteamGames);
 
         string? providerWarning = null;
-        if (game.ProviderIdentity?.Provider is GameProvider.BattleNet or GameProvider.Ea or GameProvider.Ubisoft or GameProvider.Gog)
+        if (game.ProviderIdentity?.Provider is GameProvider.BattleNet or GameProvider.Ea or GameProvider.Ubisoft or GameProvider.Gog
+            or GameProvider.Epic or GameProvider.Lutris or GameProvider.Bottles)
         {
+            if (game.ProviderIdentity.Provider is GameProvider.Epic or GameProvider.Lutris or GameProvider.Bottles
+                && !string.IsNullOrWhiteSpace(game.LocalIconPath))
+            {
+                var local = await ResolveLocalProviderArtworkAsync(game, cancellationToken).ConfigureAwait(false);
+                if (local.Path is not null) return local;
+                providerWarning = local.Warning;
+            }
             var provider = await ResolveProviderArtworkAsync(game, cancellationToken).ConfigureAwait(false);
-            if (provider.Path is not null) return provider;
+            if (provider.Path is not null) return provider with { Warning = provider.Warning ?? providerWarning };
             if (game.ProviderIdentity.Provider == GameProvider.Ea)
             {
                 var local = await ResolveLocalProviderArtworkAsync(game, cancellationToken).ConfigureAwait(false);
@@ -124,7 +132,8 @@ public sealed class ArtworkService : IDisposable
     private async Task<ArtworkResult> ResolveProviderArtworkAsync(SelectedGame game, CancellationToken token)
     {
         var sources = game.ProviderIdentity?.Provider == GameProvider.Ea ? new[] { _eaCatalog.Value.FindCover(game.Name) }
-            : game.ProviderIdentity?.Provider is GameProvider.Ubisoft or GameProvider.Gog ? new[] { game.CoverUrl }
+            : game.ProviderIdentity?.Provider is GameProvider.Ubisoft or GameProvider.Gog
+                or GameProvider.Epic or GameProvider.Lutris or GameProvider.Bottles ? new[] { game.CoverUrl }
             : new[] { game.BattleNet?.CoverUrl,
             "https://dlss-swapper-downloads.beeradmoore.com/images/covers/battlenet/"
                 + Uri.EscapeDataString(game.ProviderIdentity!.Id) + ".webp" };

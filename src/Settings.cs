@@ -653,6 +653,40 @@ public class Settings
         }
     }
 
+    bool _checkForUpdates = true;
+    public bool CheckForUpdates
+    {
+        get { return _checkForUpdates; }
+        set
+        {
+            if (_checkForUpdates != value)
+            {
+                _checkForUpdates = value;
+                if (_autoSave)
+                {
+                    SaveJson();
+                }
+            }
+        }
+    }
+
+    string _dismissedUpdateTag = string.Empty;
+    public string DismissedUpdateTag
+    {
+        get { return _dismissedUpdateTag; }
+        set
+        {
+            if (_dismissedUpdateTag != value)
+            {
+                _dismissedUpdateTag = value;
+                if (_autoSave)
+                {
+                    SaveJson();
+                }
+            }
+        }
+    }
+
     internal static ProxySettings ProxySettings { get; } = new ProxySettings();
     public bool DontShowManualLaunchPrompt { get; set; }
     public bool SetupManualLaunchOnImport { get; set; }

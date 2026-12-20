@@ -16,3 +16,4 @@
 
 # Added for DLSS Swapper
 *.dll binary
+src/Assets/static_manifest.json text eol=lf

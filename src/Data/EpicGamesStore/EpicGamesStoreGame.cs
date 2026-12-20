@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Threading.Tasks;
 using DLSS_Swapper.Interfaces;
 using SQLite;
@@ -14,6 +16,9 @@ internal class EpicGamesStoreGame : Game
     [Column("remote_header_image")]
     public string RemoteHeaderImage { get; set; } = string.Empty;
 
+    [Column("local_cache_image")]
+    public string LocalCacheImage { get; set; } = string.Empty;
+
     public EpicGamesStoreGame()
     {
 
@@ -27,6 +32,23 @@ internal class EpicGamesStoreGame : Game
 
     protected override async Task UpdateCacheImageAsync()
     {
+        if (string.IsNullOrEmpty(LocalCacheImage) == false && File.Exists(LocalCacheImage))
+        {
+            try
+            {
+                using var fileStream = File.OpenRead(LocalCacheImage);
+                await ResizeCoverAsync(fileStream).ConfigureAwait(false);
+                if (File.Exists(ExpectedCoverImage))
+                {
+                    return;
+                }
+            }
+            catch (Exception err)
+            {
+                Logger.Error(err, $"Could not load local Epic Games Store cache image: {LocalCacheImage}");
+            }
+        }
+
         if (string.IsNullOrEmpty(RemoteHeaderImage))
         {
             return;
@@ -50,6 +72,12 @@ internal class EpicGamesStoreGame : Game
             if (RemoteHeaderImage != epicGamesStoreGame.RemoteHeaderImage)
             {
                 RemoteHeaderImage = epicGamesStoreGame.RemoteHeaderImage;
+                didChange = true;
+            }
+
+            if (LocalCacheImage != epicGamesStoreGame.LocalCacheImage)
+            {
+                LocalCacheImage = epicGamesStoreGame.LocalCacheImage;
                 didChange = true;
             }
         }

@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>dlss-swapper-linux</AssemblyName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Product>DLSS Swapper LLE</Product>
     <Description>DLSS Swapper LLE Linux CLI checkpoint</Description>
     <RootNamespace>DlssSwapper.Linux.Cli</RootNamespace>
@@ -34,6 +34,8 @@
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
     <PackageReference Include="Google.Protobuf" Version="3.35.1" />
     <PackageReference Include="FuzzySharp" Version="2.0.2" />
+    <PackageReference Include="SourceGear.sqlite3" Version="3.50.4.5" />
+    <PackageReference Include="sqlite-net-e" Version="1.11.0" />
     <Compile Include="..\..\src\Data\EAApp\GameSearchResult.cs" Link="Platform\GameSearchResult.cs" />
     <Compile Include="..\..\src\Data\BattleNet\Proto\BattleNetProductDb.cs" Link="Platform\BattleNetProductDb.cs" />
     <Compile Include="..\..\src\Data\UbisoftConnect\UbisoftConnectConfigurationItem.cs" Link="Platform\UbisoftConnectConfigurationItem.cs" />

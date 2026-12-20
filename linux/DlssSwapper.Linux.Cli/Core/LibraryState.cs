@@ -95,6 +95,12 @@ public sealed partial class LinuxLibraryState
     public List<string> LegendaryConfigDirectories { get; set; } = [];
     public List<string> HeroicConfigDirectories { get; set; } = [];
     public string? HeroicExecutable { get; set; }
+    public List<string> LutrisDirectories { get; set; } = [];
+    public List<string> BottlesDirectories { get; set; } = [];
+    public DlssPresetSelection GlobalDlssPresets { get; set; } = new();
+    public Dictionary<string, DlssPresetSelection> GameDlssPresets { get; set; } = new(StringComparer.Ordinal);
+    public bool CheckForUpdates { get; set; } = true;
+    public string? DismissedUpdateTag { get; set; }
 
     public List<string> CustomScanPatterns { get; set; } = [];
     public List<string> IgnoredPaths { get; set; } = [];
@@ -732,6 +738,11 @@ public sealed class LibraryStateStore
         state.ProviderWineRunners ??= new(StringComparer.Ordinal);
         state.LegendaryConfigDirectories = NormalizePaths(state.LegendaryConfigDirectories ?? []);
         state.HeroicConfigDirectories = NormalizePaths(state.HeroicConfigDirectories ?? []);
+        state.LutrisDirectories = NormalizePaths(state.LutrisDirectories ?? []);
+        state.BottlesDirectories = NormalizePaths(state.BottlesDirectories ?? []);
+        state.GlobalDlssPresets = NormalizePresetSelection(state.GlobalDlssPresets);
+        state.GameDlssPresets = NormalizeGameDlssPresets(state.GameDlssPresets);
+        state.DismissedUpdateTag = NormalizeOptional(state.DismissedUpdateTag);
         state.CustomScanPatterns = FastScanPatternIndex.NormalizeCustomPatterns(
             state.CustomScanPatterns).ToList();
         var preferencePaths = new HashSet<string>(PathComparers.FileSystemPath);
@@ -864,6 +875,44 @@ public sealed class LibraryStateStore
         apiEndpoint = uri.AbsoluteUri;
         imageHost = host.ToLowerInvariant();
         return true;
+    }
+
+    private static DlssPresetSelection NormalizePresetSelection(DlssPresetSelection? selection)
+    {
+        if (selection is null) return new DlssPresetSelection();
+        selection.SuperResolution = NormalizePresetValue(selection.SuperResolution);
+        selection.RayReconstruction = NormalizePresetValue(selection.RayReconstruction);
+        selection.FrameGeneration = NormalizePresetValue(selection.FrameGeneration);
+        return selection;
+    }
+
+    private static string? NormalizePresetValue(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim().ToLowerInvariant();
+        return trimmed is "inherit" or "unset" ? null : trimmed;
+    }
+
+    private static Dictionary<string, DlssPresetSelection> NormalizeGameDlssPresets(
+        Dictionary<string, DlssPresetSelection>? presets)
+    {
+        var result = new Dictionary<string, DlssPresetSelection>(StringComparer.Ordinal);
+        if (presets is null) return result;
+        foreach (var (rawKey, rawSelection) in presets)
+        {
+            if (string.IsNullOrWhiteSpace(rawKey) || rawSelection is null) continue;
+            var key = rawKey.Trim();
+            if (Path.IsPathFullyQualified(key))
+            {
+                key = NormalizeStatePath(key);
+            }
+
+            var normalized = NormalizePresetSelection(rawSelection);
+            if (normalized.IsEmpty && !(normalized.AdditionalData?.Count > 0)) continue;
+            result[key] = normalized;
+        }
+
+        return result;
     }
 
     private static string? NormalizeOptional(string? value) =>

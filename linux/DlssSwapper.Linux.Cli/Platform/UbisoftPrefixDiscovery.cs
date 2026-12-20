@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using DLSS_Swapper.Data.UbisoftConnect;
+using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Shared;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
@@ -69,50 +70,103 @@ public static class UbisoftPrefixDiscovery
                     { sourceState = DiscoverySourceState.Partial; warnings.Add($"Invalid Ubisoft installation in {prefix}: {error.Message}"); }
                 }
                 if (installs.Count == 0) continue;
-                var user = WineRegistryReader.Read(Path.Combine(prefix, "user.reg"), key =>
-                    key.Equals(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders", StringComparison.OrdinalIgnoreCase), token);
-                warnings.AddRange(user.Warnings);
-                if (user.Warnings.Count > 0) sourceState = DiscoverySourceState.Partial;
-                foreach (var section in user.Sections)
-                    if (section.Values.TryGetValue("Local AppData", out var directory))
-                    {
-                        try { cachePaths.Insert(0, EpicDiscovery.ResolveWinePath(prefix, directory.TrimEnd('\\', '/')
-                            + @"\Ubisoft Game Launcher\cache\configuration\configurations")); }
-                        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
-                        { sourceState = DiscoverySourceState.Partial; warnings.Add($"Invalid Ubisoft local cache path in {prefix}: {error.Message}"); }
-                    }
-                var cache = cachePaths.FirstOrDefault(File.Exists);
-                if (cache is null) { sourceState = DiscoverySourceState.Unavailable; warnings.Add($"Ubisoft installations found, but their configuration cache is unavailable in {prefix}"); continue; }
-                using var stream = File.OpenRead(cache);
-                if (stream.Length > 64 * 1024 * 1024) throw new IOException("Ubisoft configuration cache exceeds 64 MiB.");
-                var data = new byte[checked((int)stream.Length)];
-                stream.ReadExactly(data);
-                if (stream.ReadByte() != -1) throw new IOException("Ubisoft configuration cache changed while reading.");
-                token.ThrowIfCancellationRequested();
-                var records = UbisoftConfigurationReader.Read(data);
-                warnings.AddRange(records.Warnings.Select(message => $"{cache}: {message}"));
-                if (records.Warnings.Count > 0 || installs.Keys.Except(records.Records.Select(record => record.InstallId)).Any())
-                    sourceState = DiscoverySourceState.Partial;
-                var added = new HashSet<uint>();
-                foreach (var record in records.Records)
+
+                foreach (var localAppData in EpicDiscovery.ResolveLocalAppDataPaths(prefix, token, warnings, out var userRegHadIssues))
                 {
-                    token.ThrowIfCancellationRequested();
-                    if (!installs.TryGetValue(record.InstallId, out var root) || added.Contains(record.InstallId)) continue;
+                    cachePaths.Add(Path.Combine(localAppData, "Ubisoft Game Launcher", "cache", "configuration", "configurations"));
+                }
+                if (userRegHadIssues) sourceState = DiscoverySourceState.Partial;
+
+                var cache = cachePaths
+                    .Distinct(PathComparers.FileSystemPath)
+                    .Where(File.Exists)
+                    .OrderByDescending(File.GetLastWriteTimeUtc)
+                    .FirstOrDefault();
+
+                var configInstallIds = new HashSet<uint>();
+                var added = new HashSet<uint>();
+                if (cache is null)
+                {
+                    sourceState = DiscoverySourceState.Partial;
+                    warnings.Add($"Ubisoft configuration cache is unavailable in {prefix}; using uplay_install.state fallback.");
+                }
+                else
+                {
                     try
                     {
-                        var item = yaml.Deserialize<UbisoftConnectConfigurationItem>(
-                            new UTF8Encoding(false, true).GetString(data, record.Offset, record.Length));
-                        // Match Windows discovery: exclude entitlement-only, DLC and pre-order records.
-                        if (item?.Root?.Installer is null || item.Root.StartGame is null) continue;
-                        var name = item.Root.Installer.GameIdentifier;
-                        if (string.IsNullOrWhiteSpace(name)) throw new IOException("Missing game title.");
-                        games.Add(new(new(GameProvider.Ubisoft, record.InstallId.ToString(CultureInfo.InvariantCulture)),
-                            name, root, cache, Path.GetFullPath(prefix))
-                            { Source = new("Ubisoft Wine", sourcePath), CoverUrl = ResolveCover(item.Root.ThumbImage, item.Localizations) });
-                        added.Add(record.InstallId);
+                        using var stream = File.OpenRead(cache);
+                        if (stream.Length > 64 * 1024 * 1024) throw new IOException("Ubisoft configuration cache exceeds 64 MiB.");
+                        var data = new byte[checked((int)stream.Length)];
+                        stream.ReadExactly(data);
+                        if (stream.ReadByte() != -1) throw new IOException("Ubisoft configuration cache changed while reading.");
+                        token.ThrowIfCancellationRequested();
+                        var records = UbisoftConfigurationReader.Read(data);
+                        warnings.AddRange(records.Warnings.Select(message => $"{cache}: {message}"));
+                        if (records.Warnings.Count > 0 || installs.Keys.Except(records.Records.Select(record => record.InstallId)).Any())
+                            sourceState = DiscoverySourceState.Partial;
+                        foreach (var record in records.Records)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            if (!installs.TryGetValue(record.InstallId, out var root) || added.Contains(record.InstallId)) continue;
+                            try
+                            {
+                                var item = yaml.Deserialize<UbisoftConnectConfigurationItem>(
+                                    new UTF8Encoding(false, true).GetString(data, record.Offset, record.Length));
+                                if (item is not null) configInstallIds.Add(record.InstallId);
+                                // Match Windows discovery: exclude entitlement-only, DLC and pre-order records.
+                                if (item?.Root?.Installer is null || item.Root.StartGame is null) continue;
+                                var name = item.Root.Installer.GameIdentifier;
+                                if (string.IsNullOrWhiteSpace(name)) throw new IOException("Missing game title.");
+                                var idText = record.InstallId.ToString(CultureInfo.InvariantCulture);
+                                games.Add(new(new(GameProvider.Ubisoft, idText),
+                                    name, root, cache, Path.GetFullPath(prefix))
+                                {
+                                    Source = new("Ubisoft Wine", sourcePath),
+                                    CoverUrl = ResolveCover(item.Root.ThumbImage, item.Localizations),
+                                    Launch = ProviderLaunch.ForUbisoft(prefix, idText),
+                                });
+                                added.Add(record.InstallId);
+                            }
+                            catch (Exception error) when (error is YamlException or IOException or ArgumentException)
+                            { sourceState = DiscoverySourceState.Partial; warnings.Add($"Invalid Ubisoft metadata for {record.InstallId} in {cache}: {error.Message}"); }
+                        }
                     }
-                    catch (Exception error) when (error is YamlException or IOException or ArgumentException)
-                    { sourceState = DiscoverySourceState.Partial; warnings.Add($"Invalid Ubisoft metadata for {record.InstallId} in {cache}: {error.Message}"); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+                    { sourceState = DiscoverySourceState.Partial; warnings.Add($"Could not read Ubisoft configuration cache {cache}: {error.Message}"); }
+                }
+
+                // Fallback for registry installs absent from configurations (e.g., newer configurations.vdat format).
+                foreach (var (id, root) in installs)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (configInstallIds.Contains(id) || added.Contains(id) || !Directory.Exists(root)) continue;
+                    var idText = id.ToString(CultureInfo.InvariantCulture);
+                    var statePath = Path.Combine(root, "uplay_install.state");
+                    var hasStateFile = File.Exists(statePath);
+                    string? name = null;
+                    if (hasStateFile)
+                    {
+                        try { name = UbisoftInstallStateReader.TryReadGameName(statePath); }
+                        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                        { warnings.Add($"Could not read Ubisoft install state {statePath}: {error.Message}"); }
+                    }
+
+                    if (string.IsNullOrWhiteSpace(name))
+                    {
+                        name = Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
+                    }
+
+                    if (string.IsNullOrWhiteSpace(name))
+                    {
+                        name = $"Ubisoft game {idText}";
+                    }
+
+                    games.Add(new(new(GameProvider.Ubisoft, idText), name, root, hasStateFile ? statePath : sourcePath, Path.GetFullPath(prefix))
+                    {
+                        Source = new("Ubisoft Wine", sourcePath),
+                        Launch = ProviderLaunch.ForUbisoft(prefix, idText),
+                    });
+                    added.Add(id);
                 }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)

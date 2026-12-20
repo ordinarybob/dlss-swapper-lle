@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using DlssSwapper.Shared;
 
 namespace DlssSwapper.Linux.Gui.ViewModels;
 
@@ -27,6 +28,48 @@ public sealed class MainWindowViewModel : ObservableObject
     private int _selectedCount;
     private string _alertText = string.Empty;
     private string _startupError = string.Empty;
+    private bool _isUpdateBannerVisible;
+    private string _updateBannerMessage = string.Empty;
+    private Uri? _availableUpdateUri;
+    private string? _availableUpdateTag;
+
+    public bool IsUpdateBannerVisible
+    {
+        get => _isUpdateBannerVisible;
+        set => SetProperty(ref _isUpdateBannerVisible, value);
+    }
+
+    public string UpdateBannerMessage
+    {
+        get => _updateBannerMessage;
+        set => SetProperty(ref _updateBannerMessage, value);
+    }
+
+    public Uri? AvailableUpdateUri
+    {
+        get => _availableUpdateUri;
+        set => SetProperty(ref _availableUpdateUri, value);
+    }
+
+    public string? AvailableUpdateTag
+    {
+        get => _availableUpdateTag;
+        set => SetProperty(ref _availableUpdateTag, value);
+    }
+
+    public void ShowUpdateBanner(LleUpdateInfo update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        AvailableUpdateTag = update.TagName;
+        AvailableUpdateUri = update.ReleasePageUri;
+        UpdateBannerMessage = $"A newer version of DLSS Swapper LLE ({update.TagName}) is available.";
+        IsUpdateBannerVisible = true;
+    }
+
+    public void DismissUpdateBanner()
+    {
+        IsUpdateBannerVisible = false;
+    }
 
     public string StartupError
     {

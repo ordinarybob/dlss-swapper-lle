@@ -30,6 +30,8 @@ public static class GameViewPolicy
             Platform.GameProvider.Ea => "EA App",
             Platform.GameProvider.BattleNet => "Battle.net",
             Platform.GameProvider.Xbox => "Xbox App",
+            Platform.GameProvider.Lutris => "Lutris",
+            Platform.GameProvider.Bottles => "Bottles",
             _ => game.SteamAppId is not null ? "Steam" : "Other games",
         };
 

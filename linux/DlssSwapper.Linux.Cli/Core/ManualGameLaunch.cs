@@ -75,7 +75,7 @@ public sealed record ManualGameLaunch(string Executable, string WorkingDirectory
     }
 
     // Constructing this request never launches a process or invokes a shell.
-    public ProcessStartInfo CreateStartInfo()
+    public ProcessStartInfo CreateStartInfo(DlssPresetSelection? dlssPresets = null)
     {
         var launch = Validate();
         var start = new ProcessStartInfo { FileName = launch.Kind == ManualLaunchKind.Wine ? launch.Runner! : launch.Executable,
@@ -86,6 +86,7 @@ public sealed record ManualGameLaunch(string Executable, string WorkingDirectory
             if (launch.WinePrefix is not null) start.Environment["WINEPREFIX"] = launch.WinePrefix;
         }
         foreach (var argument in launch.Arguments) start.ArgumentList.Add(argument);
+        LinuxDlssPresets.ApplyToEnvironment(start.Environment, dlssPresets);
         return start;
     }
 

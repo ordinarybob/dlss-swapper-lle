@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
 using DlssSwapper.Linux.Cli.Core;
+using DlssSwapper.Shared;
 
 namespace DlssSwapper.Linux.Gui;
 
@@ -27,6 +28,7 @@ public sealed partial class SettingsPage : UserControl
     private readonly TextBox _customPatterns;
     private readonly TextBox _additionalSteamRoots;
     private readonly TextBlock _validation;
+    private readonly Func<CancellationToken, Task<string>>? _checkForUpdates;
 
     public bool WasReset { get; private set; }
     public bool DiscoverySettingsChanged { get; private set; }
@@ -51,11 +53,13 @@ public sealed partial class SettingsPage : UserControl
         _hddMode.IsCheckedChanged += (_, _) => { ResetScanArtwork(); FindRequired<NumericUpDown>("BatchConcurrencyInput").Value = 15; FindRequired<NumericUpDown>("UiBatchInput").Value = 550; };
     }
 
-    public SettingsPage(PersistentLibrary library, Func<string>? diagnostics = null)
+    public SettingsPage(PersistentLibrary library, Func<string>? diagnostics = null,
+        Func<CancellationToken, Task<string>>? checkForUpdates = null)
         : this()
     {
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _diagnostics = diagnostics;
+        _checkForUpdates = checkForUpdates;
         FindRequired<TextBlock>("BuildIdentityText").Text = DiagnosticsReport.BuildIdentity();
         LoadLibrarySelection();
         LoadThemeSelection();
@@ -98,8 +102,69 @@ public sealed partial class SettingsPage : UserControl
         FindRequired<TextBox>("LegendaryDirectoriesTextBox").Text = string.Join(Environment.NewLine, library.State.LegendaryConfigDirectories);
         FindRequired<TextBox>("HeroicExecutableTextBox").Text = library.State.HeroicExecutable;
         FindRequired<TextBox>("HeroicDirectoriesTextBox").Text = string.Join(Environment.NewLine, library.State.HeroicConfigDirectories);
+        FindRequired<TextBox>("LutrisDirectoriesTextBox").Text = string.Join(Environment.NewLine, library.State.LutrisDirectories);
+        FindRequired<TextBox>("BottlesDirectoriesTextBox").Text = string.Join(Environment.NewLine, library.State.BottlesDirectories);
+        LoadGlobalDlssPresets(library.State.GlobalDlssPresets);
+        FindRequired<CheckBox>("CheckForUpdatesCheckBox").IsChecked = library.State.CheckForUpdates;
         FindRequired<TextBlock>("StateLocationTextBlock").Text =
             LanguageAppearance.Format("Linux_SettingsWindow_173", "Configuration: {0}", library.StateDirectory);
+    }
+
+    private void LoadGlobalDlssPresets(DlssPresetSelection? globalPresets)
+    {
+        (string ControlName, DlssPresetFamily Family)[] definitions =
+        [
+            ("GlobalPresetSrComboBox", DlssPresetFamily.SuperResolution),
+            ("GlobalPresetRrComboBox", DlssPresetFamily.RayReconstruction),
+            ("GlobalPresetFgComboBox", DlssPresetFamily.FrameGeneration),
+        ];
+        foreach (var (controlName, family) in definitions)
+        {
+            var combo = FindRequired<ComboBox>(controlName);
+            var choices = DlssPresetUi.CreateGlobalChoices(family);
+            combo.ItemsSource = choices;
+            var value = DlssPresetUi.GetValue(globalPresets, family);
+            combo.SelectedIndex = string.Equals(value, "default", StringComparison.OrdinalIgnoreCase)
+                ? 0
+                : DlssPresetUi.FindChoiceIndex(choices, value);
+        }
+    }
+
+    private async void CheckForUpdates_Click(object? sender, RoutedEventArgs e)
+    {
+        var button = FindRequired<Button>("CheckForUpdatesButton");
+        var status = FindRequired<TextBlock>("UpdateCheckStatusText");
+        button.IsEnabled = false;
+        status.Text = "Checking for updates…";
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            if (_checkForUpdates is not null)
+            {
+                status.Text = await _checkForUpdates(timeout.Token);
+            }
+            else
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("DLSS-Swapper-LLE");
+                var update = await LleUpdateChecker.CheckForUpdateAsync(
+                    http,
+                    MainWindow.GetCurrentAppVersion(),
+                    timeout.Token);
+                status.Text = update is not null
+                    ? $"Update available: {update.TagName} ({update.ReleasePageUri})"
+                    : "You are running the latest version.";
+            }
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(ApplicationLogLevel.Warning, "Update check failed: " + error.Message);
+            status.Text = $"Could not check for updates: {error.Message}";
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
     }
 
     private void ResetArtworkSource_Click(object? sender, RoutedEventArgs e)
@@ -199,12 +264,14 @@ public sealed partial class SettingsPage : UserControl
         var customScanPatterns = ParseLines(_customPatterns.Text);
         var directories = ParseLines(FindRequired<TextBox>("LegendaryDirectoriesTextBox").Text);
         var heroicDirectories = ParseLines(FindRequired<TextBox>("HeroicDirectoriesTextBox").Text);
+        var lutrisDirectories = ParseLines(FindRequired<TextBox>("LutrisDirectoriesTextBox").Text);
+        var bottlesDirectories = ParseLines(FindRequired<TextBox>("BottlesDirectoriesTextBox").Text);
         if (heroicDirectories.Any(path => !System.IO.Path.IsPathFullyQualified(path) || new System.IO.DirectoryInfo(path).Name != "heroic"))
             throw new System.IO.IOException(LanguageAppearance.Get("Linux_SettingsHeroicFoldersInvalid", "Heroic folders must be absolute paths ending in heroic."));
         var heroicExecutable = FindRequired<TextBox>("HeroicExecutableTextBox").Text?.Trim();
         if (!string.IsNullOrEmpty(heroicExecutable) && !System.IO.Path.IsPathFullyQualified(heroicExecutable))
             throw new System.IO.IOException(LanguageAppearance.Get("Linux_SettingsHeroicExeInvalid", "The Heroic executable path must be absolute, or blank to use PATH."));
-        if (prefixes.Concat(directories).Any(path => !System.IO.Path.IsPathFullyQualified(path)))
+        if (prefixes.Concat(directories).Concat(lutrisDirectories).Concat(bottlesDirectories).Any(path => !System.IO.Path.IsPathFullyQualified(path)))
             throw new System.IO.IOException(LanguageAppearance.Get("Linux_SettingsProviderFoldersInvalid", "Provider folders must be absolute paths, one per line. Missing or disconnected folders can remain saved."));
         var discoveryChanged = false;
         _library.UpdateState(state =>
@@ -214,6 +281,8 @@ public sealed partial class SettingsPage : UserControl
                 || !state.ProviderWinePrefixes.SequenceEqual(prefixes, PathComparers.FileSystemPath)
                 || !state.LegendaryConfigDirectories.SequenceEqual(directories, PathComparers.FileSystemPath)
                 || !state.HeroicConfigDirectories.SequenceEqual(heroicDirectories, PathComparers.FileSystemPath)
+                || !state.LutrisDirectories.SequenceEqual(lutrisDirectories, PathComparers.FileSystemPath)
+                || !state.BottlesDirectories.SequenceEqual(bottlesDirectories, PathComparers.FileSystemPath)
                 || !state.CustomScanPatterns.SequenceEqual(customScanPatterns, StringComparer.Ordinal)
                 || !state.IgnoredPaths.SequenceEqual(ignoredPaths, PathComparers.FileSystemPath);
             state.HddMode = _hddMode.IsChecked == true;
@@ -237,7 +306,15 @@ public sealed partial class SettingsPage : UserControl
             state.ProviderWinePrefixes = prefixes.ToList();
             state.LegendaryConfigDirectories = directories.ToList();
             state.HeroicConfigDirectories = heroicDirectories.ToList();
+            state.LutrisDirectories = lutrisDirectories.ToList();
+            state.BottlesDirectories = bottlesDirectories.ToList();
             state.HeroicExecutable = string.IsNullOrEmpty(heroicExecutable) ? null : heroicExecutable;
+            state.CheckForUpdates = FindRequired<CheckBox>("CheckForUpdatesCheckBox").IsChecked == true;
+            var globalPresets = state.GlobalDlssPresets?.Clone() ?? new DlssPresetSelection();
+            globalPresets.SuperResolution = (FindRequired<ComboBox>("GlobalPresetSrComboBox").SelectedItem as DlssPresetChoice)?.Value;
+            globalPresets.RayReconstruction = (FindRequired<ComboBox>("GlobalPresetRrComboBox").SelectedItem as DlssPresetChoice)?.Value;
+            globalPresets.FrameGeneration = (FindRequired<ComboBox>("GlobalPresetFgComboBox").SelectedItem as DlssPresetChoice)?.Value;
+            state.GlobalDlssPresets = globalPresets;
         });
         if (discoveryChanged)
         {

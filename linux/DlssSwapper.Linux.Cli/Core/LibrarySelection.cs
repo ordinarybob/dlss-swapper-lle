@@ -14,7 +14,7 @@ public sealed class LibrarySelectionEntry
 public static class LibrarySelection
 {
     public static readonly IReadOnlyList<string> DefaultOrder = new[]
-        { "Steam", "GOG", "Epic Games Store", "Ubisoft Connect", "Xbox App", "Battle.net", "EA App", "Manually Added" };
+        { "Steam", "GOG", "Epic Games Store", "Ubisoft Connect", "Xbox App", "Battle.net", "EA App", "Lutris", "Bottles", "Manually Added" };
 
     public static IReadOnlyList<LibrarySelectionEntry> Read(LinuxLibraryState state)
     {

@@ -186,4 +186,10 @@ public class SettingsPageModelTranslationProperties : LocalizedViewModelBase
 
     [TranslationProperty]
     public string ProxySettingsText => ResourceHelper.GetString("SettingsPage_ProxySettings");
+
+    [TranslationProperty]
+    public string CheckForUpdatesText => ResourceHelper.GetString("SettingsPage_CheckForUpdatesOnStartup");
+
+    [TranslationProperty]
+    public string CheckForUpdatesButtonText => ResourceHelper.GetString("SettingsPage_CheckForUpdates");
 }

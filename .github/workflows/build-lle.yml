@@ -47,9 +47,9 @@ jobs:
       - name: Upload Windows portable archive
         uses: actions/upload-artifact@v4
         with:
-          name: DLSS-Swapper-LLE-1.0.1-windows-x64
+          name: DLSS-Swapper-LLE-1.0.2-windows-x64
           if-no-files-found: error
-          path: package/Output/DLSS.Swapper-LLE-1.0.1-windows-x64-portable.zip
+          path: package/Output/DLSS.Swapper-LLE-1.0.2-windows-x64-portable.zip
 
   linux:
     name: Linux x64 portable release
@@ -93,11 +93,11 @@ jobs:
         env:
           SOURCE_REVISION_ID: ${{ github.sha }}
         run: |
-          ./linux/Package-Portable.ps1 -Dotnet dotnet -SourceRevisionId $env:SOURCE_REVISION_ID -OutputPath DLSS.Swapper-LLE-1.0.1-linux-x64.tar.gz
+          ./linux/Package-Portable.ps1 -Dotnet dotnet -SourceRevisionId $env:SOURCE_REVISION_ID -OutputPath DLSS.Swapper-LLE-1.0.2-linux-x64.tar.gz
 
       - name: Upload Linux portable archive
         uses: actions/upload-artifact@v4
         with:
-          name: DLSS-Swapper-LLE-1.0.1-linux-x64
+          name: DLSS-Swapper-LLE-1.0.2-linux-x64
           if-no-files-found: error
-          path: DLSS.Swapper-LLE-1.0.1-linux-x64.tar.gz
+          path: DLSS.Swapper-LLE-1.0.2-linux-x64.tar.gz

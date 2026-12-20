@@ -11,6 +11,8 @@ namespace DLSS_Swapper;
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(Data.EpicGamesStore.CacheItem[]))]
+[JsonSerializable(typeof(Data.EpicGamesStore.InstallationEntry))]
+[JsonSerializable(typeof(Data.EpicGamesStore.LauncherCatalogCache))]
 [JsonSerializable(typeof(Data.EpicGamesStore.ManifestFile))]
 [JsonSerializable(typeof(Data.GOG.LimitedDetail.LimitedDetailImages))]
 [JsonSerializable(typeof(Data.GOG.GamePiece.GamePieceOriginalImages))]

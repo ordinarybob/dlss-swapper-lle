@@ -24,5 +24,6 @@ public class MainWindowModelTranslationProperties : LocalizedViewModelBase
     [TranslationProperty]
     public string LoadingProgressText => ResourceHelper.GetString("General_Loading");
 
-
+    [TranslationProperty]
+    public string ViewReleaseText => ResourceHelper.GetString("MainWindow_UpdateAvailable_ViewRelease");
 }

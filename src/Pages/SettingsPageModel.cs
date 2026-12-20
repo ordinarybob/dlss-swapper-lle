@@ -92,6 +92,12 @@ public partial class SettingsPageModel : ObservableObject
     public partial bool OnlyShowDownloadedDlls { get; set; } = false;
 
     [ObservableProperty]
+    public partial bool CheckForUpdates { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string UpdateCheckStatus { get; set; } = string.Empty;
+
+    [ObservableProperty]
     public partial double RecursiveScanConcurrency { get; set; }
 
     [ObservableProperty]
@@ -210,6 +216,7 @@ public partial class SettingsPageModel : ObservableObject
         AllowUntrusted = Settings.Instance.AllowUntrusted;
         AllowDebugDlls = Settings.Instance.AllowDebugDlls;
         OnlyShowDownloadedDlls = Settings.Instance.OnlyShowDownloadedDlls;
+        CheckForUpdates = Settings.Instance.CheckForUpdates;
         RecursiveScanConcurrency = Settings.Instance.RecursiveScanConcurrency;
         CoverHydrationConcurrency = Settings.Instance.CoverHydrationConcurrency;
         UiCollectionBatchSize = Settings.Instance.UiCollectionBatchSize;
@@ -369,6 +376,10 @@ public partial class SettingsPageModel : ObservableObject
         {
             Settings.Instance.OnlyShowDownloadedDlls = OnlyShowDownloadedDlls;
         }
+        else if (e.PropertyName == nameof(CheckForUpdates))
+        {
+            Settings.Instance.CheckForUpdates = CheckForUpdates;
+        }
         else if (e.PropertyName == nameof(RecursiveScanConcurrency) && double.IsFinite(RecursiveScanConcurrency))
         {
             Settings.Instance.RecursiveScanConcurrency = (int)Math.Round(RecursiveScanConcurrency);
@@ -505,6 +516,29 @@ public partial class SettingsPageModel : ObservableObject
     void OpenAcknowledgements()
     {
         App.CurrentApp.MainWindow.GoToAcknowledgements();
+    }
+
+    [RelayCommand]
+    async Task CheckForUpdatesAsync()
+    {
+        UpdateCheckStatus = ResourceHelper.GetString("SettingsPage_CheckingForUpdates");
+        try
+        {
+            var updateInfo = await App.CurrentApp.MainWindow.CheckForAppUpdateAsync(isManual: true);
+            if (updateInfo is not null)
+            {
+                UpdateCheckStatus = ResourceHelper.GetFormattedResourceTemplate("SettingsPage_UpdateAvailable", updateInfo.TagName);
+            }
+            else
+            {
+                UpdateCheckStatus = ResourceHelper.GetString("SettingsPage_UpToDate");
+            }
+        }
+        catch (Exception err)
+        {
+            Logger.Error(err, "Failed to check for updates.");
+            UpdateCheckStatus = ResourceHelper.GetString("SettingsPage_UpdateCheckFailed");
+        }
     }
 
     [RelayCommand]

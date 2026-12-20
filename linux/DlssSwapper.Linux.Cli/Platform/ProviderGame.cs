@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace DlssSwapper.Linux.Cli.Platform;
 
-public enum GameProvider { Epic, Gog, Ubisoft, Ea, BattleNet, Xbox }
+public enum GameProvider { Epic, Gog, Ubisoft, Ea, BattleNet, Xbox, Lutris, Bottles }
 
 public sealed record ProviderGameIdentity(GameProvider Provider, string Id)
 {

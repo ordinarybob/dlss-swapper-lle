@@ -33,7 +33,7 @@ public sealed class BatchDialogTests(AvaloniaHeadlessFixture fixture)
             Check(components.Length == 2 && components.All(box => box.IsChecked == true), "Batch lists absent components or omits detected components");
             Check(Equals(ToolTip.GetTip(components.Single(box => Equals(box.Content, "sl.common.dll"))), "Fixture common services"),
                 "Batch component tooltip ignored translation");
-            var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText != "Streamline SDK version");
+            var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Tag is DllType);
             Check(picker.Items.Cast<object>().Any(item => item.ToString() == "v3.1.4 (v1.0.1.41314)"), "Batch omitted public FSR version");
             foreach (var name in new[] { "Apply", "Cancel", "View / save report", "Components…" })
             {
@@ -51,7 +51,7 @@ public sealed class BatchDialogTests(AvaloniaHeadlessFixture fixture)
         var emptyWindow = new BatchUpdateWindow(catalog, [scan with { StreamlineFiles = [] }], new Offline(), dllCacheRoot: Path.Combine(root, "empty-cache"), downloadedOnly: true);
         var emptyClosed = emptyWindow.ShowDialog(owner);
         Check(!emptyWindow.GetVisualDescendants().OfType<CheckBox>().Single().IsEnabled, "Empty batch enables Streamline");
-        Check(emptyWindow.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText != "Streamline SDK version").Items.Count == 1, "Downloaded-only batch retained an uncached release");
+        Check(emptyWindow.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Tag is DllType).Items.Count == 1, "Downloaded-only batch retained an uncached release");
         emptyWindow.Close(); Check(emptyClosed.IsCompleted, "Empty batch failed to close");
         Console.WriteLine("PASS headless batch detected components/version labels/footer (not native Linux acceptance)");
     });
@@ -94,7 +94,7 @@ public sealed class BatchDialogTests(AvaloniaHeadlessFixture fixture)
                 && Directory.GetFiles(scan.Game.RootPath).Length == 3),
                 "Rejected unsigned Streamline batch modified game files or created backups");
 
-            window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText != "Streamline SDK version").SelectedIndex = 1;
+            window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Tag is DllType).SelectedIndex = 1;
             Click("Apply");
             Until(() => window.OwnedWindows.OfType<ConfirmationDialog>().Any());
             var confirmation = window.OwnedWindows.OfType<ConfirmationDialog>().Single();
@@ -180,7 +180,7 @@ public sealed class BatchDialogTests(AvaloniaHeadlessFixture fixture)
         }
         window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Content?.ToString()?.StartsWith("Include Streamline") == true).IsChecked = true;
         Components(window).Single(box => Equals(box.Content, "sl.reflex.dll")).IsChecked = false;
-        window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText != "Streamline SDK version").SelectedIndex = 1;
+        window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Tag is DllType).SelectedIndex = 1;
         Click(window, "Apply"); var confirmation = Confirm();
         Check(network.Packages == 1, "Batch did not acquire exactly one SDK");
         Check(confirmation.FindControl<TextBlock>("WarningText")?.Text?.Contains("not recommended") == true, "Batch omitted partial-set warning");

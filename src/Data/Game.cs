@@ -5,8 +5,7 @@ using DLSS_Swapper.Interfaces;
 using DLSS_Swapper.UserControls;
 using Microsoft.UI.Xaml.Controls;
 using NvAPIWrapper.DRS;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
+using SkiaSharp;
 using SQLite;
 using System;
 using System.Collections.Generic;
@@ -1433,20 +1432,84 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
     }
     #endregion
 
+    internal static (int Width, int Height) ComputeMinResizeDimensions(int sourceWidth, int sourceHeight, int maxWidth, int maxHeight)
+    {
+        if (sourceWidth <= 0 || sourceHeight <= 0 || maxWidth <= 0 || maxHeight <= 0)
+        {
+            return (Math.Max(1, sourceWidth), Math.Max(1, sourceHeight));
+        }
+
+        if (sourceWidth <= maxWidth || sourceHeight <= maxHeight)
+        {
+            return (sourceWidth, sourceHeight);
+        }
+
+        var scale = Math.Max((double)maxWidth / sourceWidth, (double)maxHeight / sourceHeight);
+        var targetWidth = Math.Max(1, (int)Math.Round(sourceWidth * scale));
+        var targetHeight = Math.Max(1, (int)Math.Round(sourceHeight * scale));
+        return (targetWidth, targetHeight);
+    }
+
+    static void SaveResizedCoverAsPng(Stream seekableImageStream, string destinationPath, int maxWidth, int maxHeight)
+    {
+        using var bitmap = SKBitmap.Decode(seekableImageStream);
+        if (bitmap is null || bitmap.Width <= 0 || bitmap.Height <= 0)
+        {
+            throw new InvalidDataException("Could not decode cover image.");
+        }
+
+        var (targetWidth, targetHeight) = ComputeMinResizeDimensions(bitmap.Width, bitmap.Height, maxWidth, maxHeight);
+        SKBitmap? resizedBitmap = null;
+        try
+        {
+            var finalBitmap = bitmap;
+            if (targetWidth != bitmap.Width || targetHeight != bitmap.Height)
+            {
+                var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+                resizedBitmap = bitmap.Resize(new SKImageInfo(targetWidth, targetHeight), sampling);
+                if (resizedBitmap is not null)
+                {
+                    finalBitmap = resizedBitmap;
+                }
+            }
+
+            using var skImage = SKImage.FromBitmap(finalBitmap);
+            if (skImage is null)
+            {
+                throw new InvalidOperationException("Could not create SkiaSharp image from bitmap.");
+            }
+
+            using var encodedData = skImage.Encode(SKEncodedImageFormat.Png, 100);
+            if (encodedData is null)
+            {
+                throw new InvalidOperationException("Could not encode cover image as PNG.");
+            }
+
+            Storage.CreateDirectoryForFileIfNotExists(destinationPath);
+            using var staged = new StagedOutputFile(destinationPath);
+            encodedData.SaveTo(staged.Stream);
+            staged.Commit();
+        }
+        finally
+        {
+            resizedBitmap?.Dispose();
+        }
+    }
+
     protected async Task ResizeCoverAsync(Stream imageStream)
     {
         try
         {
-            using (var image = await SixLabors.ImageSharp.Image.LoadAsync(imageStream).ConfigureAwait(false))
+            if (imageStream.CanSeek)
             {
-                var resizeOptions = new ResizeOptions()
-                {
-                    Size = new Size(200 * 2, 300 * 2),
-                    Sampler = KnownResamplers.Lanczos5,
-                    Mode = ResizeMode.Min, // If image is smaller it won't be resized up.
-                };
-                image.Mutate(x => x.Resize(resizeOptions));
-                await image.SaveAsPngAsync(ExpectedCoverImage).ConfigureAwait(false);
+                SaveResizedCoverAsPng(imageStream, ExpectedCoverImage, 200 * 2, 300 * 2);
+            }
+            else
+            {
+                using var bufferedStream = new MemoryStream();
+                await imageStream.CopyToAsync(bufferedStream).ConfigureAwait(false);
+                bufferedStream.Position = 0;
+                SaveResizedCoverAsPng(bufferedStream, ExpectedCoverImage, 200 * 2, 300 * 2);
             }
 
             App.CurrentApp.RunOnUIThread(() =>
@@ -1473,16 +1536,16 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
     {
         try
         {
-            using (var image = SixLabors.ImageSharp.Image.Load(stream))
+            if (stream.CanSeek)
             {
-                var resizeOptions = new ResizeOptions()
-                {
-                    Size = new Size(200 * 3, 300 * 3),
-                    Sampler = KnownResamplers.Lanczos5,
-                    Mode = ResizeMode.Min, // If image is smaller it won't be resized up.
-                };
-                image.Mutate(x => x.Resize(resizeOptions));
-                image.SaveAsPng(ExpectedCustomCoverImage);
+                SaveResizedCoverAsPng(stream, ExpectedCustomCoverImage, 200 * 3, 300 * 3);
+            }
+            else
+            {
+                using var bufferedStream = new MemoryStream();
+                stream.CopyTo(bufferedStream);
+                bufferedStream.Position = 0;
+                SaveResizedCoverAsPng(bufferedStream, ExpectedCustomCoverImage, 200 * 3, 300 * 3);
             }
 
             App.CurrentApp.RunOnUIThread(() =>

@@ -3,6 +3,7 @@ using DLSS_Swapper.Helpers;
 using DLSS_Swapper.Messages;
 using DLSS_Swapper.Pages;
 using DLSS_Swapper.UserControls;
+using DlssSwapper.Shared;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
@@ -12,6 +13,8 @@ using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Windows.Graphics;
 using Windows.System;
 
@@ -466,6 +469,75 @@ public sealed partial class MainWindow : Window
 
         GoToPage(GameGridPage.PageTag);
 
+        if (Settings.Instance.CheckForUpdates)
+        {
+            _ = CheckForAppUpdateAsync(isManual: false);
+        }
+    }
+
+    internal async Task<LleUpdateInfo?> CheckForAppUpdateAsync(bool isManual)
+    {
+        try
+        {
+            var currentVersion = Version.TryParse(App.CurrentApp.GetVersionString(), out var parsedVersion)
+                ? parsedVersion
+                : App.CurrentApp.GetVersion();
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var updateInfo = await LleUpdateChecker.CheckForUpdateAsync(App.CurrentApp.HttpClient, currentVersion, cts.Token).ConfigureAwait(false);
+            if (updateInfo is null)
+            {
+                return null;
+            }
+
+            var isDismissed = string.Equals(Settings.Instance.DismissedUpdateTag, updateInfo.TagName, StringComparison.OrdinalIgnoreCase);
+            if (!isManual && isDismissed)
+            {
+                return updateInfo;
+            }
+
+            await App.CurrentApp.RunOnUIThreadAsync(() =>
+            {
+                ViewModel.AvailableUpdateTag = updateInfo.TagName;
+                ViewModel.AvailableUpdateUri = updateInfo.ReleasePageUri;
+                ViewModel.UpdateBannerTitle = ResourceHelper.GetFormattedResourceTemplate("MainWindow_UpdateAvailable_Title", updateInfo.TagName);
+                ViewModel.UpdateBannerMessage = string.IsNullOrWhiteSpace(updateInfo.ReleaseName)
+                    ? ResourceHelper.GetString("MainWindow_UpdateAvailable_Message")
+                    : updateInfo.ReleaseName;
+                ViewModel.IsUpdateBannerOpen = true;
+                return Task.CompletedTask;
+            }).ConfigureAwait(false);
+
+            return updateInfo;
+        }
+        catch (Exception err)
+        {
+            if (isManual)
+            {
+                Logger.Error(err, "Manual update check failed.");
+                throw;
+            }
+
+            Logger.Warning($"Automatic update check failed: {err.Message}");
+            return null;
+        }
+    }
+
+    void UpdateInfoBar_CloseButtonClick(InfoBar sender, object args)
+    {
+        if (string.IsNullOrEmpty(ViewModel.AvailableUpdateTag) == false)
+        {
+            Settings.Instance.DismissedUpdateTag = ViewModel.AvailableUpdateTag;
+        }
+        ViewModel.IsUpdateBannerOpen = false;
+    }
+
+    async void UpdateInfoBar_ActionButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.AvailableUpdateUri is Uri uri)
+        {
+            await Launcher.LaunchUriAsync(uri);
+        }
     }
 
 }

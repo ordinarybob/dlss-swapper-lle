@@ -116,132 +116,223 @@ internal class UbisoftConnectLibrary : IGameLibrary
         }
 
         // Cache path used to be relative to the install path, but now it appears to be in %LOCALAPPDATA%\Ubisoft Game Launcher\
-        // Check both paths just to be sure.
-        var configurationPath = Path.Combine(Environment.ExpandEnvironmentVariables("%LOCALAPPDATA%"), "Ubisoft Game Launcher", "cache", "configuration", "configurations");
-        if (File.Exists(configurationPath) == false)
+        // Check both paths and prefer the newer file when both exist.
+        var localAppDataConfigPath = Path.Combine(Environment.ExpandEnvironmentVariables("%LOCALAPPDATA%"), "Ubisoft Game Launcher", "cache", "configuration", "configurations");
+        var installDirConfigPath = Path.Combine(GetInstallPath(), "cache", "configuration", "configurations");
+        var hasLocalAppDataConfig = File.Exists(localAppDataConfigPath);
+        var hasInstallDirConfig = File.Exists(installDirConfigPath);
+
+        string? configurationPath = null;
+        if (hasLocalAppDataConfig && hasInstallDirConfig)
         {
-            configurationPath = Path.Combine(GetInstallPath(), "cache", "configuration", "configurations");
-            if (File.Exists(configurationPath) == false)
-            {
-                return games;
-            }
+            configurationPath = File.GetLastWriteTimeUtc(localAppDataConfigPath) >= File.GetLastWriteTimeUtc(installDirConfigPath)
+                ? localAppDataConfigPath
+                : installDirConfigPath;
+        }
+        else if (hasLocalAppDataConfig)
+        {
+            configurationPath = localAppDataConfigPath;
+        }
+        else if (hasInstallDirConfig)
+        {
+            configurationPath = installDirConfigPath;
         }
 
-        var yamlDeserializer = new DeserializerBuilder()
-            .IgnoreUnmatchedProperties()
-            .WithNamingConvention(UnderscoredNamingConvention.Instance)
-            .Build();
+        var loadedInstallIds = new HashSet<int>();
 
-        // Load data from the configurations file. This is the data the game+dlc that the user has access.
-        var configurationFileData = await File.ReadAllBytesAsync(configurationPath).ConfigureAwait(false);
-
-        // Read length-delimited configuration records via the shared bounded reader.
-        var configurationResult = UbisoftConfigurationReader.Read(configurationFileData);
-        foreach (var warning in configurationResult.Warnings)
+        if (configurationPath is not null)
         {
-            Logger.Warning($"Ubisoft configuration warning: {warning}");
-        }
+            try
+            {
+                var yamlDeserializer = new DeserializerBuilder()
+                    .IgnoreUnmatchedProperties()
+                    .WithNamingConvention(UnderscoredNamingConvention.Instance)
+                    .Build();
 
-        var configurationRecords = new List<UbisoftRecord>(configurationResult.Records.Count);
-        foreach (var record in configurationResult.Records)
-        {
-            if (record.InstallId > int.MaxValue || record.LaunchId > int.MaxValue)
-            {
-                Logger.Warning($"Skipping Ubisoft configuration record with out-of-range ID (installId={record.InstallId}, launchId={record.LaunchId}).");
-                continue;
-            }
+                // Load data from the configurations file. This is the data the game+dlc that the user has access.
+                var configurationFileData = await File.ReadAllBytesAsync(configurationPath).ConfigureAwait(false);
 
-            configurationRecords.Add(new UbisoftRecord
-            {
-                Size = record.Length,
-                Offset = record.Offset,
-                InstallId = (int)record.InstallId,
-                LaunchId = (int)record.LaunchId,
-            });
-        }
-        foreach (var configurationRecord in configurationRecords)
-        {
-            if (installedTitles.TryGetValue(configurationRecord.InstallId, out var installedTitle))
-            {
-                // Read the YAML record directly from the source buffer without copying it.
-                using (var memoryStream = new MemoryStream(
-                    configurationFileData,
-                    configurationRecord.Offset,
-                    configurationRecord.Size,
-                    writable: false))
+                // Read length-delimited configuration records via the shared bounded reader.
+                var configurationResult = UbisoftConfigurationReader.Read(configurationFileData);
+                foreach (var warning in configurationResult.Warnings)
                 {
-                    using (var reader = new StreamReader(memoryStream))
+                    Logger.Warning($"Ubisoft configuration warning: {warning}");
+                }
+
+                var configurationRecords = new List<UbisoftRecord>(configurationResult.Records.Count);
+                foreach (var record in configurationResult.Records)
+                {
+                    if (record.InstallId > int.MaxValue || record.LaunchId > int.MaxValue)
                     {
-                        try
+                        Logger.Warning($"Skipping Ubisoft configuration record with out-of-range ID (installId={record.InstallId}, launchId={record.LaunchId}).");
+                        continue;
+                    }
+
+                    configurationRecords.Add(new UbisoftRecord
+                    {
+                        Size = record.Length,
+                        Offset = record.Offset,
+                        InstallId = (int)record.InstallId,
+                        LaunchId = (int)record.LaunchId,
+                    });
+                }
+                foreach (var configurationRecord in configurationRecords)
+                {
+                    if (installedTitles.TryGetValue(configurationRecord.InstallId, out var installedTitle))
+                    {
+                        // Read the YAML record directly from the source buffer without copying it.
+                        using (var memoryStream = new MemoryStream(
+                            configurationFileData,
+                            configurationRecord.Offset,
+                            configurationRecord.Size,
+                            writable: false))
                         {
-                            var ubisoftConnectConfigurationItem = yamlDeserializer.Deserialize<UbisoftConnectConfigurationItem>(reader);
-
-                            // This is less than ideal. This usually happens with DLC or pre-orders.
-                            if (ubisoftConnectConfigurationItem is null || ubisoftConnectConfigurationItem.Root is null)
+                            using (var reader = new StreamReader(memoryStream))
                             {
-                                Logger.Info("Could not load Ubisoft Connect item. This is sometimes expected for certain titles.");
-                                continue;
+                                try
+                                {
+                                    var ubisoftConnectConfigurationItem = yamlDeserializer.Deserialize<UbisoftConnectConfigurationItem>(reader);
+
+                                    // This is less than ideal. This usually happens with DLC or pre-orders.
+                                    if (ubisoftConnectConfigurationItem is null || ubisoftConnectConfigurationItem.Root is null)
+                                    {
+                                        Logger.Info("Could not load Ubisoft Connect item. This is sometimes expected for certain titles.");
+                                        continue;
+                                    }
+
+                                    // This can be expected. If there is no installer item there is no game to install.
+                                    if (ubisoftConnectConfigurationItem.Root.Installer is null)
+                                    {
+                                        continue;
+                                    }
+
+                                    if (ubisoftConnectConfigurationItem.Root.StartGame is null)
+                                    {
+                                        Logger.Info($"StartGameNode is null for {ubisoftConnectConfigurationItem.Root.Installer.GameIdentifier}. This is likely a region specific installer.");
+                                        continue;
+                                    }
+
+                                    var remoteImage = DiscoveryMetadata.UbisoftThumbnail(
+                                        ubisoftConnectConfigurationItem.Root.ThumbImage,
+                                        ubisoftConnectConfigurationItem.Localizations);
+
+                                    var cachedGame = GameManager.Instance.GetGame<UbisoftConnectGame>(configurationRecord.InstallId.ToString(CultureInfo.InvariantCulture));
+                                    var activeGame = cachedGame ?? new UbisoftConnectGame(configurationRecord.InstallId.ToString(CultureInfo.InvariantCulture));
+                                    // Cached games may already be bound to the visible game list.
+                                    await App.CurrentApp.RunOnUIThreadAsync(() =>
+                                    {
+                                        activeGame.Title = ubisoftConnectConfigurationItem.Root.Installer.GameIdentifier;  // TODO: Will this be a problem if the game is already loaded
+                                        activeGame.InstallPath = PathHelpers.NormalizePath(installedTitle.InstallPath);
+                                        activeGame.RemoteHeaderImage = remoteImage;
+                                        return Task.CompletedTask;
+                                    }).ConfigureAwait(false);
+
+                                    loadedInstallIds.Add(configurationRecord.InstallId);
+
+                                    if (activeGame.IsInIgnoredPath())
+                                    {
+                                        continue;
+                                    }
+
+                                    if (Directory.Exists(activeGame.InstallPath) == false)
+                                    {
+                                        Logger.Warning($"{Name} library could not load game {activeGame.Title} ({activeGame.PlatformId}) because install path does not exist: {activeGame.InstallPath}");
+                                        continue;
+                                    }
+
+                                    await activeGame.SaveToDatabaseAsync();
+
+                                    // If the game is not from cache, force processing
+                                    if (cachedGame is null)
+                                    {
+                                        activeGame.NeedsProcessing = true;
+                                    }
+
+                                    if (activeGame.NeedsProcessing == true || forceNeedsProcessing == true)
+                                    {
+                                        activeGame.ProcessGame(forceNeedsProcessing: forceNeedsProcessing);
+                                    }
+
+                                    games.Add(activeGame);
+                                }
+                                catch (Exception err)
+                                {
+                                    Logger.Error(err, "Error loading UbisoftConnectConfigurationItem");
+                                }
                             }
-
-                            // This can be expected. If there is no installer item there is no game to install.
-                            if (ubisoftConnectConfigurationItem.Root.Installer is null)
-                            {
-                                continue;
-                            }
-
-                            if (ubisoftConnectConfigurationItem.Root.StartGame is null)
-                            {
-                                Logger.Info($"StartGameNode is null for {ubisoftConnectConfigurationItem.Root.Installer.GameIdentifier}. This is likely a region specific installer.");
-                                continue;
-                            }
-
-                            var remoteImage = DiscoveryMetadata.UbisoftThumbnail(
-                                ubisoftConnectConfigurationItem.Root.ThumbImage,
-                                ubisoftConnectConfigurationItem.Localizations);
-
-                            var cachedGame = GameManager.Instance.GetGame<UbisoftConnectGame>(configurationRecord.InstallId.ToString(CultureInfo.InvariantCulture));
-                            var activeGame = cachedGame ?? new UbisoftConnectGame(configurationRecord.InstallId.ToString(CultureInfo.InvariantCulture));
-                            // Cached games may already be bound to the visible game list.
-                            await App.CurrentApp.RunOnUIThreadAsync(() =>
-                            {
-                                activeGame.Title = ubisoftConnectConfigurationItem.Root.Installer.GameIdentifier;  // TODO: Will this be a problem if the game is already loaded
-                                activeGame.InstallPath = PathHelpers.NormalizePath(installedTitle.InstallPath);
-                                activeGame.RemoteHeaderImage = remoteImage;
-                                return Task.CompletedTask;
-                            }).ConfigureAwait(false);
-
-                            if (activeGame.IsInIgnoredPath())
-                            {
-                                continue;
-                            }
-
-                            if (Directory.Exists(activeGame.InstallPath) == false)
-                            {
-                                Logger.Warning($"{Name} library could not load game {activeGame.Title} ({activeGame.PlatformId}) because install path does not exist: {activeGame.InstallPath}");
-                                continue;
-                            }
-
-                            await activeGame.SaveToDatabaseAsync();
-
-                            // If the game is not from cache, force processing
-                            if (cachedGame is null)
-                            {
-                                activeGame.NeedsProcessing = true;
-                            }
-
-                            if (activeGame.NeedsProcessing == true || forceNeedsProcessing == true)
-                            {
-                                activeGame.ProcessGame(forceNeedsProcessing: forceNeedsProcessing);
-                            }
-
-                            games.Add(activeGame);
-                        }
-                        catch (Exception err)
-                        {
-                            Logger.Error(err, "Error loading UbisoftConnectConfigurationItem");
                         }
                     }
                 }
+            }
+            catch (Exception err)
+            {
+                Logger.Error(err, $"Error reading Ubisoft Connect configurations file: {configurationPath}");
+            }
+        }
+
+        // Fall back to uplay_install.state (or folder name) for installed titles missing from configurations (e.g. configurations.vdat).
+        foreach (var (installId, installedTitle) in installedTitles)
+        {
+            if (loadedInstallIds.Contains(installId))
+            {
+                continue;
+            }
+
+            try
+            {
+                var installPath = PathHelpers.NormalizePath(installedTitle.InstallPath);
+                if (Directory.Exists(installPath) == false)
+                {
+                    Logger.Warning($"{Name} library could not load game ({installId}) from install state fallback because install path does not exist: {installPath}");
+                    continue;
+                }
+
+                var stateFilePath = Path.Combine(installPath, "uplay_install.state");
+                var readTitle = UbisoftInstallStateReader.TryReadGameName(stateFilePath);
+                var title = string.IsNullOrWhiteSpace(readTitle)
+                    ? new DirectoryInfo(installPath).Name
+                    : readTitle;
+
+                var platformId = installId.ToString(CultureInfo.InvariantCulture);
+                var cachedGame = GameManager.Instance.GetGame<UbisoftConnectGame>(platformId);
+                var activeGame = cachedGame ?? new UbisoftConnectGame(platformId);
+
+                // Cached games may already be bound to the visible game list.
+                await App.CurrentApp.RunOnUIThreadAsync(() =>
+                {
+                    activeGame.Title = title;
+                    activeGame.InstallPath = installPath;
+                    activeGame.RemoteHeaderImage = string.Empty;
+                    return Task.CompletedTask;
+                }).ConfigureAwait(false);
+
+                if (activeGame.IsInIgnoredPath())
+                {
+                    continue;
+                }
+
+                if (Directory.Exists(activeGame.InstallPath) == false)
+                {
+                    continue;
+                }
+
+                await activeGame.SaveToDatabaseAsync();
+
+                if (cachedGame is null)
+                {
+                    activeGame.NeedsProcessing = true;
+                }
+
+                if (activeGame.NeedsProcessing == true || forceNeedsProcessing == true)
+                {
+                    activeGame.ProcessGame(forceNeedsProcessing: forceNeedsProcessing);
+                }
+
+                games.Add(activeGame);
+            }
+            catch (Exception err)
+            {
+                Logger.Error(err, $"Error loading Ubisoft Connect game {installId} from install state fallback.");
             }
         }
 

@@ -163,6 +163,8 @@ internal class Database
                 "write",
                 "utc",
                 "ticks",
+                "local",
+                "cache",
             };
 
             var hasIssues = false;

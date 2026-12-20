@@ -76,6 +76,11 @@ internal static class Program
                 return RunState(options, library);
             }
 
+            if (options.Command == "preset")
+            {
+                return RunPreset(options, library);
+            }
+
             using var cancellation = new CancellationTokenSource();
             Console.CancelKeyPress += (_, eventArgs) =>
             {
@@ -314,6 +319,130 @@ internal static class Program
         foreach (var directory in state.LegendaryConfigDirectories) Console.WriteLine($"  legendary-config\t{directory}");
         foreach (var directory in state.HeroicConfigDirectories) Console.WriteLine($"  heroic-config\t{directory}");
         Console.WriteLine($"Heroic executable: {state.HeroicExecutable ?? "heroic (PATH)"}");
+        foreach (var directory in state.LutrisDirectories) Console.WriteLine($"  lutris-dir\t{directory}");
+        foreach (var directory in state.BottlesDirectories) Console.WriteLine($"  bottles-dir\t{directory}");
+        Console.WriteLine($"Game DLSS preset overrides: {state.GameDlssPresets.Count}");
+    }
+
+    private static int RunPreset(CliOptions options, PersistentLibrary library)
+    {
+        var action = options.Operands[0].ToLowerInvariant();
+        var rawTarget = options.Operands[1].Trim();
+        if (string.IsNullOrWhiteSpace(rawTarget))
+        {
+            throw new UsageException("Preset target cannot be empty.");
+        }
+
+        var isGlobal = string.Equals(rawTarget, "global", StringComparison.OrdinalIgnoreCase);
+        var key = isGlobal
+            ? "global"
+            : Path.IsPathFullyQualified(rawTarget) || Directory.Exists(rawTarget)
+                ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawTarget))
+                : rawTarget;
+
+        switch (action)
+        {
+            case "show":
+                WritePresetSummary(key, isGlobal, library.State);
+                return 0;
+            case "set":
+            {
+                var hasSr = options.PresetSr is not null;
+                var hasRr = options.PresetRr is not null;
+                var hasFg = options.PresetFg is not null;
+                string? sr = null;
+                string? rr = null;
+                string? fg = null;
+                try
+                {
+                    if (hasSr) sr = LinuxDlssPresets.Normalize(options.PresetSr, DlssPresetFamily.SuperResolution);
+                    if (hasRr) rr = LinuxDlssPresets.Normalize(options.PresetRr, DlssPresetFamily.RayReconstruction);
+                    if (hasFg) fg = LinuxDlssPresets.Normalize(options.PresetFg, DlssPresetFamily.FrameGeneration);
+                }
+                catch (ArgumentException error)
+                {
+                    throw new UsageException(error.Message);
+                }
+
+                library.UpdateState(state =>
+                {
+                    if (isGlobal)
+                    {
+                        var global = state.GlobalDlssPresets ?? new DlssPresetSelection();
+                        if (hasSr) global.SuperResolution = sr;
+                        if (hasRr) global.RayReconstruction = rr;
+                        if (hasFg) global.FrameGeneration = fg;
+                        state.GlobalDlssPresets = global;
+                        return;
+                    }
+
+                    var selection = state.GameDlssPresets.TryGetValue(key, out var existing)
+                        ? existing.Clone()
+                        : new DlssPresetSelection();
+                    if (hasSr) selection.SuperResolution = sr;
+                    if (hasRr) selection.RayReconstruction = rr;
+                    if (hasFg) selection.FrameGeneration = fg;
+                    if (selection.IsEmpty && !(selection.AdditionalData?.Count > 0))
+                    {
+                        state.GameDlssPresets.Remove(key);
+                    }
+                    else
+                    {
+                        state.GameDlssPresets[key] = selection;
+                    }
+                });
+
+                WritePresetSummary(key, isGlobal, library.State);
+                return 0;
+            }
+            case "clear":
+                library.UpdateState(state =>
+                {
+                    if (isGlobal)
+                    {
+                        state.GlobalDlssPresets = new DlssPresetSelection();
+                    }
+                    else
+                    {
+                        state.GameDlssPresets.Remove(key);
+                    }
+                });
+                Console.WriteLine(isGlobal
+                    ? "Cleared global DLSS preset overrides."
+                    : $"Cleared DLSS preset overrides for {key}.");
+                return 0;
+            default:
+                throw new UsageException($"Unknown preset action '{action}'.");
+        }
+    }
+
+    private static void WritePresetSummary(string key, bool isGlobal, LinuxLibraryState state)
+    {
+        var global = state.GlobalDlssPresets;
+        if (isGlobal)
+        {
+            Console.WriteLine("DLSS presets (global):");
+            Console.WriteLine($"  SR: {global.SuperResolution ?? "default"}");
+            Console.WriteLine($"  RR: {global.RayReconstruction ?? "default"}");
+            Console.WriteLine($"  FG: {global.FrameGeneration ?? "default"}");
+            var drs = LinuxDlssPresets.BuildDrsSettingsValue(global);
+            Console.WriteLine($"  DXVK_NVAPI_DRS_SETTINGS: {drs ?? "(none)"}");
+            return;
+        }
+
+        var perGame = state.GameDlssPresets.GetValueOrDefault(key);
+        var effective = LinuxDlssPresets.ResolveEffective(perGame, global);
+        Console.WriteLine($"DLSS presets ({key}):");
+        Console.WriteLine($"  SR: {perGame?.SuperResolution ?? "inherit"} (effective: {effective.SuperResolution ?? "default"})");
+        Console.WriteLine($"  RR: {perGame?.RayReconstruction ?? "inherit"} (effective: {effective.RayReconstruction ?? "default"})");
+        Console.WriteLine($"  FG: {perGame?.FrameGeneration ?? "inherit"} (effective: {effective.FrameGeneration ?? "default"})");
+        var effectiveDrs = LinuxDlssPresets.BuildDrsSettingsValue(effective);
+        Console.WriteLine($"  DXVK_NVAPI_DRS_SETTINGS: {effectiveDrs ?? "(none)"}");
+        var steamOptions = LinuxDlssPresets.BuildSteamLaunchOptions(effective);
+        if (steamOptions.Length > 0)
+        {
+            Console.WriteLine($"  Steam launch options: {steamOptions}");
+        }
     }
 
     private static int RunFilesystems(
@@ -484,8 +613,12 @@ internal static class Program
     private static DllCatalog LoadCatalog(CliOptions options, PersistentLibrary library)
     {
         var savedCatalog = Path.Combine(library.StateDirectory, "manifest.json");
-        var catalog = DllCatalog.Load(options.ManifestPath is null && File.Exists(savedCatalog)
-            ? savedCatalog : ResolveManifestPath(options));
+        var isCustomManifest = options.ManifestPath is not null;
+        var catalog = DllCatalog.Load(
+            !isCustomManifest && File.Exists(savedCatalog)
+                ? savedCatalog
+                : ResolveManifestPath(options),
+            verifySignature: !isCustomManifest);
         foreach (var entry in library.State.ImportedDlls ?? []) catalog.AddImported(entry);
         // Keep CLI trust/debug defaults unchanged; GUI settings do not silently widen CLI eligibility.
         return catalog;

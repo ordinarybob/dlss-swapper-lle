@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace DlssSwapper.Shared;
 
 public sealed record UbisoftConfigurationRecord(uint InstallId, uint LaunchId, int Offset, int Length);
@@ -100,5 +102,156 @@ public static class UbisoftConfigurationReader
             if ((next & 128) == 0) return number;
         }
         throw new InvalidDataException("Invalid integer.");
+    }
+}
+
+public static class UbisoftInstallStateReader
+{
+    private const int MaxStateFileBytes = 4 * 1024 * 1024;
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    public static string? TryReadGameName(string stateFilePath)
+    {
+        if (string.IsNullOrWhiteSpace(stateFilePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var stream = new FileStream(stateFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var length = stream.Length;
+            if (length <= 0 || length > MaxStateFileBytes)
+            {
+                return null;
+            }
+
+            var buffer = new byte[length];
+            var offset = 0;
+            while (offset < buffer.Length)
+            {
+                var read = stream.Read(buffer, offset, buffer.Length - offset);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                offset += read;
+            }
+
+            return offset == 0 ? null : TryReadGameName(buffer.AsSpan(0, offset));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    public static string? TryReadGameName(ReadOnlySpan<byte> data)
+    {
+        if (data.IsEmpty)
+        {
+            return null;
+        }
+
+        var position = 0;
+        while (position < data.Length)
+        {
+            if (!TryReadVarint(data, ref position, out var tag))
+            {
+                return null;
+            }
+
+            var fieldNumber = tag >> 3;
+            var wireType = tag & 7;
+            if (fieldNumber == 0)
+            {
+                return null;
+            }
+
+            switch (wireType)
+            {
+                case 0:
+                    if (!TryReadVarint(data, ref position, out _))
+                    {
+                        return null;
+                    }
+
+                    break;
+                case 1:
+                    if (data.Length - position < 8)
+                    {
+                        return null;
+                    }
+
+                    position += 8;
+                    break;
+                case 2:
+                    if (!TryReadVarint(data, ref position, out var length))
+                    {
+                        return null;
+                    }
+
+                    if (length > (ulong)(data.Length - position))
+                    {
+                        return null;
+                    }
+
+                    var byteLength = (int)length;
+                    if (fieldNumber == 22)
+                    {
+                        try
+                        {
+                            var trimmed = StrictUtf8.GetString(data.Slice(position, byteLength)).Trim();
+                            return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
+                        }
+                        catch (DecoderFallbackException)
+                        {
+                            return null;
+                        }
+                    }
+
+                    position += byteLength;
+                    break;
+                case 5:
+                    if (data.Length - position < 4)
+                    {
+                        return null;
+                    }
+
+                    position += 4;
+                    break;
+                default:
+                    return null;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool TryReadVarint(ReadOnlySpan<byte> data, ref int position, out ulong value)
+    {
+        value = 0;
+        for (var shift = 0; shift < 70; shift += 7)
+        {
+            if (position >= data.Length)
+            {
+                return false;
+            }
+
+            var next = data[position++];
+            if (shift == 63 && next > 1)
+            {
+                return false;
+            }
+
+            value |= (ulong)(next & 0x7F) << shift;
+            if ((next & 0x80) == 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

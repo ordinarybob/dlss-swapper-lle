@@ -1,3 +1,4 @@
+using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
 using DLSS_Swapper.Helpers;
@@ -19,6 +20,21 @@ public partial class MainWindowModel : ObservableObject
 
     [ObservableProperty]
     public partial FlowDirection AppFlowDirection { get; set; } = FlowDirection.LeftToRight;
+
+    [ObservableProperty]
+    public partial bool IsUpdateBannerOpen { get; set; } = false;
+
+    [ObservableProperty]
+    public partial string UpdateBannerTitle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string UpdateBannerMessage { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial Uri? AvailableUpdateUri { get; set; }
+
+    [ObservableProperty]
+    public partial string? AvailableUpdateTag { get; set; }
 
     public MainWindowModelTranslationProperties TranslationProperties { get; } = new MainWindowModelTranslationProperties();
 

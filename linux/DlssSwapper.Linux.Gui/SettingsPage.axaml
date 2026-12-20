@@ -143,8 +143,24 @@
             <TextBox x:Name="HeroicDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" />
             <TextBlock Text="{DynamicResource Linux_Xaml_102}" TextWrapping="Wrap" />
             <TextBox x:Name="HeroicExecutableTextBox" PlaceholderText="{DynamicResource Linux_Xaml_103}" />
+            <TextBlock Text="Lutris directories (absolute paths, one per line)" TextWrapping="Wrap" />
+            <TextBox x:Name="LutrisDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" />
+            <TextBlock Text="Bottles directories (absolute paths, one per line)" TextWrapping="Wrap" />
+            <TextBox x:Name="BottlesDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" />
           </StackPanel>
         </Expander>
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Global DLSS Presets (dxvk-nvapi)" Classes="sectionTitle" />
+            <TextBlock Text="Applied automatically when launching Wine, Proton, or provider games from LLE unless overridden per game." TextWrapping="Wrap" Classes="muted" />
+            <TextBlock Text="DLSS Super Resolution" FontWeight="SemiBold" />
+            <ComboBox x:Name="GlobalPresetSrComboBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Global DLSS Super Resolution preset" />
+            <TextBlock Text="DLSS Ray Reconstruction" FontWeight="SemiBold" />
+            <ComboBox x:Name="GlobalPresetRrComboBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Global DLSS Ray Reconstruction preset" />
+            <TextBlock Text="DLSS Frame Generation" FontWeight="SemiBold" />
+            <ComboBox x:Name="GlobalPresetFgComboBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Global DLSS Frame Generation preset" />
+          </StackPanel>
+        </Border>
         <Border Classes="card">
           <StackPanel Spacing="8">
             <TextBlock Text="{DynamicResource SettingsPage_Language}" Classes="sectionTitle" />
@@ -169,10 +185,13 @@
           <StackPanel Spacing="8">
             <TextBlock Text="{DynamicResource SettingsPage_About}" Classes="sectionTitle" />
             <TextBlock x:Name="BuildIdentityText" TextWrapping="Wrap" />
+            <CheckBox x:Name="CheckForUpdatesCheckBox" Content="Check for LLE updates on startup" />
             <WrapPanel>
+              <Button x:Name="CheckForUpdatesButton" Content="Check for updates" Click="CheckForUpdates_Click" Margin="0,0,8,8" />
               <Button Content="{DynamicResource Linux_Acknowledgements}" Click="Acknowledgements_Click" Margin="0,0,8,8" />
               <Button Content="{DynamicResource Linux_CopyBuildIdentity}" Click="CopyBuildIdentity_Click" Margin="0,0,8,8" />
             </WrapPanel>
+            <TextBlock x:Name="UpdateCheckStatusText" Classes="muted" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
         <Border Classes="card">

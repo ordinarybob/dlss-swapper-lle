@@ -6,6 +6,8 @@
     <Content Include="../../src/Acknowledgements/FidelityFX-SDK/*" Link="Acknowledgements/FidelityFX-SDK/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../src/Acknowledgements/XeSS/*" Link="Acknowledgements/XeSS/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../src/Acknowledgements/YamlDotNet/*" Link="Acknowledgements/YamlDotNet/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../src/Acknowledgements/SQLite-net/*" Link="Acknowledgements/SQLite-net/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../src/Acknowledgements/SQLitePCLRaw/*" Link="Acknowledgements/SQLitePCLRaw/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../Acknowledgements/**/*" Link="Acknowledgements/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../LICENSE" Link="Acknowledgements/DLSS Swapper LLE/license.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
@@ -107,7 +109,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>dlss-swapper-linux-gui</AssemblyName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Product>DLSS Swapper LLE</Product>
     <Description>DLSS Swapper LLE Linux GUI checkpoint</Description>
     <RootNamespace>DlssSwapper.Linux.Gui</RootNamespace>

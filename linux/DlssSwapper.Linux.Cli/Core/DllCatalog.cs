@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DlssSwapper.Shared;
 
 namespace DlssSwapper.Linux.Cli.Core;
 
@@ -71,11 +72,34 @@ public sealed class DllCatalog
         _knownVersions = knownVersions;
     }
 
-    public static DllCatalog Load(string manifestPath)
+    public static DllCatalog Load(string manifestPath, bool verifySignature = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(manifestPath);
+        if (verifySignature)
+        {
+            var text = File.ReadAllText(manifestPath);
+            if (!ManifestSignatureVerifier.Verify(text))
+            {
+                throw new InvalidDataException("DLL catalog failed ECDSA signature verification.");
+            }
+
+            return LoadFromJson(text);
+        }
+
         using var stream = File.OpenRead(manifestPath);
         using var document = JsonDocument.Parse(stream);
+        return ParseDocument(document);
+    }
+
+    internal static DllCatalog LoadFromJson(string manifestJson)
+    {
+        ArgumentNullException.ThrowIfNull(manifestJson);
+        using var document = JsonDocument.Parse(manifestJson);
+        return ParseDocument(document);
+    }
+
+    private static DllCatalog ParseDocument(JsonDocument document)
+    {
         if (document.RootElement.ValueKind != JsonValueKind.Object)
         {
             throw new InvalidDataException("Manifest root must be a JSON object.");

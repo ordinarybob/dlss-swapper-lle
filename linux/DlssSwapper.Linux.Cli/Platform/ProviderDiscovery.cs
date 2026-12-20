@@ -24,8 +24,10 @@ public static class ProviderDiscovery
             .Where(directory => directory.Name == "legendary" && directory.Parent?.Name == "legendaryConfig"
                 && directory.Parent.Parent?.Name == "heroic").Select(directory => directory.Parent!.Parent!.FullName);
         var gog = Enabled("GOG") ? HeroicGogDiscovery.Discover(heroicDirectories, token) : empty;
-        return new(epic.Games.Concat(legendary.Games).Concat(gog.Games).Concat(gogPrefixes.Games).Concat(ubisoft.Games).Concat(ea.Games).Concat(battleNet.Games).ToArray(),
-            epic.Warnings.Concat(legendary.Warnings).Concat(gog.Warnings).Concat(gogPrefixes.Warnings).Concat(ubisoft.Warnings).Concat(ea.Warnings).Concat(battleNet.Warnings).ToArray())
-        { Sources = new[] { epic, legendary, gog, gogPrefixes, ubisoft, ea, battleNet }.SelectMany(result => result.Sources).ToArray() };
+        var lutris = Enabled("Lutris") ? LutrisDiscovery.Discover(state.LutrisDirectories, token, includeDefaults) : empty;
+        var bottles = Enabled("Bottles") ? BottlesDiscovery.Discover(state.BottlesDirectories, token, includeDefaults) : empty;
+        return new(epic.Games.Concat(legendary.Games).Concat(gog.Games).Concat(gogPrefixes.Games).Concat(ubisoft.Games).Concat(ea.Games).Concat(battleNet.Games).Concat(lutris.Games).Concat(bottles.Games).ToArray(),
+            epic.Warnings.Concat(legendary.Warnings).Concat(gog.Warnings).Concat(gogPrefixes.Warnings).Concat(ubisoft.Warnings).Concat(ea.Warnings).Concat(battleNet.Warnings).Concat(lutris.Warnings).Concat(bottles.Warnings).ToArray())
+        { Sources = new[] { epic, legendary, gog, gogPrefixes, ubisoft, ea, battleNet, lutris, bottles }.SelectMany(result => result.Sources).ToArray() };
     }
 }

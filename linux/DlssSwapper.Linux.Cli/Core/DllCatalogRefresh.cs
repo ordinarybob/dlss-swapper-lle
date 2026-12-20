@@ -1,3 +1,5 @@
+using DlssSwapper.Shared;
+
 namespace DlssSwapper.Linux.Cli.Core;
 
 public static class DllCatalogRefresh
@@ -6,7 +8,7 @@ public static class DllCatalogRefresh
     public static readonly Uri Source = new("https://beeradmoore.github.io/dlss-swapper/manifest.json");
 
     public static async Task<DllCatalog> FetchAsync(HttpClient http, string destination,
-        CancellationToken token)
+        CancellationToken token, bool verifySignature = true)
     {
         destination = Path.GetFullPath(destination);
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
@@ -37,7 +39,21 @@ public static class DllCatalogRefresh
                     await output.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
                 }
             }
-            var catalog = DllCatalog.Load(staged);
+            DllCatalog catalog;
+            if (verifySignature)
+            {
+                var content = await File.ReadAllTextAsync(staged, token).ConfigureAwait(false);
+                if (!ManifestSignatureVerifier.Verify(content))
+                {
+                    throw new InvalidDataException("Downloaded DLL catalog failed ECDSA signature verification.");
+                }
+
+                catalog = DllCatalog.LoadFromJson(content);
+            }
+            else
+            {
+                catalog = DllCatalog.Load(staged, verifySignature: false);
+            }
             token.ThrowIfCancellationRequested();
             File.Move(staged, destination, overwrite: true);
             return catalog;

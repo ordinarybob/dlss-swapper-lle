@@ -140,15 +140,15 @@ public sealed class CatalogTests
             Assert.Equal(DllCatalogRefresh.Source, request.RequestUri);
             return new(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(valid) };
         }));
-        var catalog = await DllCatalogRefresh.FetchAsync(http, destination, default);
+        var catalog = await DllCatalogRefresh.FetchAsync(http, destination, default, verifySignature: false);
         Assert.NotEmpty(catalog.GetEntries());
         Assert.Equal(valid, File.ReadAllBytes(destination));
         using var invalid = new HttpClient(new StubHttpMessageHandler(_ => new(System.Net.HttpStatusCode.OK) { Content = new StringContent("{}") }));
-        await Assert.ThrowsAsync<InvalidDataException>(() => DllCatalogRefresh.FetchAsync(invalid, destination, default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => DllCatalogRefresh.FetchAsync(invalid, destination, default, verifySignature: false));
         Assert.Equal(valid, File.ReadAllBytes(destination));
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => DllCatalogRefresh.FetchAsync(http, destination, cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => DllCatalogRefresh.FetchAsync(http, destination, cancelled.Token, verifySignature: false));
         Assert.Equal(valid, File.ReadAllBytes(destination));
         Assert.Empty(Directory.EnumerateFiles(temporary.Path, "*.refresh-*"));
     }

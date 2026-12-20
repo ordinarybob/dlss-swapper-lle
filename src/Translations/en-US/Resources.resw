@@ -1379,7 +1379,7 @@ Because of this we recommend using caution for multiplayer games.</value>
     <value>Deep Scan runs automatically after your first launch and learns path patterns for anything missed by Fast Scan. Run it again only if your library has changed and a game is missing.</value>
   </data>
   <data name="SettingsPage_LleCheckpointInfo" xml:space="preserve">
-    <value>This is a single checkpoint release. It has no updater, update channel, or in-app issue-reporting route.</value>
+    <value>Optional update notifications check ordinarybob/dlss-swapper-lle releases on GitHub and open the release page without auto-installing binaries.</value>
   </data>
   <data name="SettingsPage_LleRepositoryLabel" xml:space="preserve">
     <value>LLE repository: </value>
@@ -1539,5 +1539,32 @@ Because of this we recommend using caution for multiplayer games.</value>
   </data>
   <data name="GamePage_RestoreVisibilityFailed" xml:space="preserve">
     <value>Could not save restored visibility for these games. They remain excluded:&#xD;&#xA;&#xD;&#xA;{0}</value>
+  </data>
+  <data name="MainWindow_UpdateAvailable_Title" xml:space="preserve">
+    <value>Update available: {0}</value>
+  </data>
+  <data name="MainWindow_UpdateAvailable_Message" xml:space="preserve">
+    <value>A newer release of DLSS Swapper LLE is available on GitHub.</value>
+  </data>
+  <data name="MainWindow_UpdateAvailable_ViewRelease" xml:space="preserve">
+    <value>View release</value>
+  </data>
+  <data name="SettingsPage_CheckForUpdatesOnStartup" xml:space="preserve">
+    <value>Check for updates on startup</value>
+  </data>
+  <data name="SettingsPage_CheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="SettingsPage_CheckingForUpdates" xml:space="preserve">
+    <value>Checking for updates...</value>
+  </data>
+  <data name="SettingsPage_UpdateAvailable" xml:space="preserve">
+    <value>Update available: {0}</value>
+  </data>
+  <data name="SettingsPage_UpToDate" xml:space="preserve">
+    <value>You're up to date.</value>
+  </data>
+  <data name="SettingsPage_UpdateCheckFailed" xml:space="preserve">
+    <value>Could not check for updates.</value>
   </data>
 </root>

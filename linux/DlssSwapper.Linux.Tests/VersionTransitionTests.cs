@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using DlssSwapper.Linux.Cli.Core;
 using Xunit;
 
@@ -14,7 +13,7 @@ public sealed class VersionTransitionTests
         try
         {
             var library = new PersistentLibrary(new LibraryStateStore(root.FullName));
-            var catalog = JsonSerializer.Serialize(DllTypes.All.ToDictionary(type => type.ManifestKey, _ => Array.Empty<object>()));
+            var catalog = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Assets", "static_manifest.json"));
             var calls = 0;
             var response = catalog;
             using var http = new HttpClient(new Handler(() => { calls++; return response; }));
@@ -24,7 +23,7 @@ public sealed class VersionTransitionTests
             var prior = catalog + new string(' ', 100);
             await File.WriteAllTextAsync(path, prior);
             response = "invalid JSON";
-            await Assert.ThrowsAnyAsync<JsonException>(() => LibraryStartup.RefreshForVersionAsync(http, library, "2.0"));
+            await Assert.ThrowsAsync<InvalidDataException>(() => LibraryStartup.RefreshForVersionAsync(http, library, "2.0"));
             Assert.Equal(prior, await File.ReadAllTextAsync(path));
             Assert.Equal("1.0", library.State.LastLaunchVersion);
             response = catalog;
