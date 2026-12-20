@@ -12,3 +12,6 @@ The [Linux packaging script](../linux/Package-Portable.ps1) creates one archive
 containing the desktop application, CLI and shared runtime.
 
 See the [changelog](../CHANGELOG-LLE.md) and [GitHub Releases](https://github.com/ordinarybob/dlss-swapper-lle/releases).
+Pushing a matching `v<version>` tag automatically runs tests, builds, packaged-binary
+smoke tests, generates `SHA256SUMS.txt`, and publishes the GitHub Release directly
+from [`.github/workflows/build-lle.yml`](../.github/workflows/build-lle.yml).

@@ -3,6 +3,7 @@ name: Build DLSS Swapper LLE
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -17,6 +18,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Read package version
+        id: meta
+        shell: pwsh
+        run: |
+          $line = Get-Content -LiteralPath 'package/config.cmd' | Where-Object { $_ -match '^\s*set\s+app_version=(.+)$' } | Select-Object -First 1
+          if (-not $line) { throw 'Could not read app_version from package/config.cmd' }
+          $ver = ($line -replace '^\s*set\s+app_version=', '').Trim()
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
@@ -46,9 +56,11 @@ jobs:
 
       - name: Smoke-test Windows portable archive
         shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $zipPath = [IO.Path]::GetFullPath('package/Output/DLSS.Swapper-LLE-1.0.2-windows-x64-portable.zip')
+          $zipPath = [IO.Path]::GetFullPath("package/Output/DLSS.Swapper-LLE-$env:APP_VERSION-windows-x64-portable.zip")
           $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
           try {
             $names = $zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') }
@@ -71,9 +83,9 @@ jobs:
       - name: Upload Windows portable archive
         uses: actions/upload-artifact@v4
         with:
-          name: DLSS-Swapper-LLE-1.0.2-windows-x64
+          name: DLSS-Swapper-LLE-${{ steps.meta.outputs.version }}-windows-x64
           if-no-files-found: error
-          path: package/Output/DLSS.Swapper-LLE-1.0.2-windows-x64-portable.zip
+          path: package/Output/DLSS.Swapper-LLE-${{ steps.meta.outputs.version }}-windows-x64-portable.zip
 
   linux:
     name: Linux x64 portable release
@@ -82,6 +94,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Read package version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="$(grep -m1 -E '^set[[:space:]]+app_version=' package/config.cmd | tr -d '\r' | sed -E 's/^set[[:space:]]+app_version=//')"
+          if [[ -z "$ver" ]]; then
+            echo "Could not read app_version from package/config.cmd" >&2
+            exit 1
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
@@ -116,18 +140,21 @@ jobs:
         shell: pwsh
         env:
           SOURCE_REVISION_ID: ${{ github.sha }}
+          APP_VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          ./linux/Package-Portable.ps1 -Dotnet dotnet -SourceRevisionId $env:SOURCE_REVISION_ID -OutputPath DLSS.Swapper-LLE-1.0.2-linux-x64.tar.gz
+          ./linux/Package-Portable.ps1 -Dotnet dotnet -SourceRevisionId $env:SOURCE_REVISION_ID -OutputPath "DLSS.Swapper-LLE-$env:APP_VERSION-linux-x64.tar.gz"
 
       - name: Smoke-test Linux portable archive
         shell: bash
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
           ROOT="$(mktemp -d /tmp/lle-smoke-XXXXXX)"
           trap 'rm -rf "$ROOT"' EXIT
           mkdir -p "$ROOT/app" "$ROOT/cfg" "$ROOT/cache" "$ROOT/data" "$ROOT/run" "$ROOT/home" "$ROOT/fixtures"
           chmod 700 "$ROOT/run"
-          tar -xzf DLSS.Swapper-LLE-1.0.2-linux-x64.tar.gz -C "$ROOT/app"
+          tar -xzf "DLSS.Swapper-LLE-${APP_VERSION}-linux-x64.tar.gz" -C "$ROOT/app"
 
           for bin in "$ROOT/app/dlss-swapper-linux" "$ROOT/app/dlss-swapper-linux-gui" "$ROOT/app/libe_sqlite3.so" "$ROOT/app/libSkiaSharp.so"; do
             if ldd "$bin" | grep -q 'not found'; then
@@ -217,6 +244,86 @@ jobs:
       - name: Upload Linux portable archive
         uses: actions/upload-artifact@v4
         with:
-          name: DLSS-Swapper-LLE-1.0.2-linux-x64
+          name: DLSS-Swapper-LLE-${{ steps.meta.outputs.version }}-linux-x64
           if-no-files-found: error
-          path: DLSS.Swapper-LLE-1.0.2-linux-x64.tar.gz
+          path: DLSS.Swapper-LLE-${{ steps.meta.outputs.version }}-linux-x64.tar.gz
+
+  release:
+    name: Publish GitHub Release
+    needs: [windows, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read and validate tag version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="$(grep -m1 -E '^set[[:space:]]+app_version=' package/config.cmd | tr -d '\r' | sed -E 's/^set[[:space:]]+app_version=//')"
+          tag="${GITHUB_REF_NAME}"
+          if [[ -z "$ver" ]]; then
+            echo "Could not read app_version from package/config.cmd" >&2
+            exit 1
+          fi
+          if [[ "$tag" != "v${ver}" ]]; then
+            echo "Tag '$tag' does not match package/config.cmd app_version 'v${ver}'." >&2
+            exit 1
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Download built release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksum and publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          win_zip="DLSS.Swapper-LLE-${APP_VERSION}-windows-x64-portable.zip"
+          lin_tar="DLSS.Swapper-LLE-${APP_VERSION}-linux-x64.tar.gz"
+          (cd dist && sha256sum "$win_zip" "$lin_tar" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+          notes_file="dist/RELEASE_NOTES.md"
+          python3 - "$APP_VERSION" "$notes_file" <<'PY'
+          import re, sys
+          ver, out_path = sys.argv[1], sys.argv[2]
+          with open("CHANGELOG-LLE.md", encoding="utf-8") as f:
+              text = f.read()
+          pattern = re.compile(rf"^## V{re.escape(ver)}\s*$(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+          match = pattern.search(text)
+          body = match.group(1).strip() if match else ""
+          if body:
+              with open(out_path, "w", encoding="utf-8") as f:
+                  f.write(body + "\n")
+          PY
+
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "dist/$win_zip" "dist/$lin_tar" "dist/SHA256SUMS.txt" --clobber
+            if [[ -s "$notes_file" ]]; then
+              gh release edit "$RELEASE_TAG" --title "DLSS Swapper LLE V${APP_VERSION}" --notes-file "$notes_file"
+            else
+              gh release edit "$RELEASE_TAG" --title "DLSS Swapper LLE V${APP_VERSION}"
+            fi
+          else
+            if [[ -s "$notes_file" ]]; then
+              gh release create "$RELEASE_TAG" "dist/$win_zip" "dist/$lin_tar" "dist/SHA256SUMS.txt" \
+                --verify-tag --title "DLSS Swapper LLE V${APP_VERSION}" --notes-file "$notes_file"
+            else
+              gh release create "$RELEASE_TAG" "dist/$win_zip" "dist/$lin_tar" "dist/SHA256SUMS.txt" \
+                --verify-tag --title "DLSS Swapper LLE V${APP_VERSION}" --generate-notes
+            fi
+          fi
