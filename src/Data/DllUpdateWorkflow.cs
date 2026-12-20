@@ -1,9 +1,9 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using DlssSwapper.Shared;
 using DLSS_Swapper.Helpers;
 
 namespace DLSS_Swapper.Data;
@@ -47,7 +47,7 @@ internal static class DllUpdateWorkflow
     internal static List<DllUpdateSelection> GetLatestSelections(IEnumerable<Game> games)
     {
         var detectedTypes = games
-            .SelectMany(game => game.GameAssets)
+            .SelectMany(game => game.GetGameAssetsSnapshot())
             .Select(asset => asset.AssetType)
             .Distinct()
             .OrderBy(type => (int)type);
@@ -75,7 +75,8 @@ internal static class DllUpdateWorkflow
 
         foreach (var game in games)
         {
-            var detectedTypes = game.GameAssets
+            var gameAssets = game.GetGameAssetsSnapshot();
+            var detectedTypes = gameAssets
                 .Select(asset => asset.AssetType)
                 .Distinct()
                 .ToHashSet();
@@ -110,7 +111,7 @@ internal static class DllUpdateWorkflow
                     continue;
                 }
 
-                var targetAssets = game.GameAssets
+                var targetAssets = gameAssets
                     .Where(asset => asset.AssetType == selection.Type)
                     .ToList();
                 var versionsMatch = targetAssets.Count > 0
@@ -118,13 +119,22 @@ internal static class DllUpdateWorkflow
                         asset.Version,
                         selection.Record.Version,
                         StringComparison.OrdinalIgnoreCase));
+                if (versionsMatch && targetAssets.Any(asset => string.IsNullOrWhiteSpace(asset.Hash)))
+                {
+                    await game.EnsureAssetHashesAsync(targetAssets).ConfigureAwait(false);
+                    versionsMatch = targetAssets.All(asset => string.Equals(
+                        asset.Version,
+                        selection.Record.Version,
+                        StringComparison.OrdinalIgnoreCase));
+                }
                 var hasKnownDifferentBuild = targetAssets.Any(asset =>
                     string.IsNullOrWhiteSpace(asset.Hash) == false
                     && string.Equals(
                         asset.Hash,
                         selection.Record.MD5Hash,
                         StringComparison.OrdinalIgnoreCase) == false);
-                if (versionsMatch && hasKnownDifferentBuild == false)
+                var allHashesLoaded = targetAssets.All(asset => string.IsNullOrWhiteSpace(asset.Hash) == false);
+                if (versionsMatch && allHashesLoaded && hasKnownDifferentBuild == false)
                 {
                     completedResults.Add((
                         actionSequence,
@@ -189,22 +199,20 @@ internal static class DllUpdateWorkflow
                 }
             }
 
-            var appliedResults = new ConcurrentBag<(int Sequence, BatchSwapResult Result)>();
             var updatesByGame = readyUpdates.GroupBy(update => update.Game).ToList();
-            await Parallel.ForEachAsync(
+            var scheduledResults = await OverlappingRootScheduler.RunAsync(
                 updatesByGame,
-                new ParallelOptions
-                {
-                    MaxDegreeOfParallelism = Math.Max(1, Settings.Instance.BatchSwapConcurrency),
-                },
+                gameUpdates => gameUpdates.Key.InstallPath,
+                Math.Max(1, Settings.Instance.BatchSwapConcurrency),
                 async (gameUpdates, _) =>
                 {
+                    var gameResults = new List<(int Sequence, BatchSwapResult Result)>();
                     foreach (var update in gameUpdates)
                     {
                         try
                         {
-                            var outcome = await update.Game.UpdateDllAsync(update.Record, verifiedSources[update.Record]);
-                            appliedResults.Add((
+                            var outcome = await update.Game.UpdateDllAsync(update.Record, verifiedSources[update.Record]).ConfigureAwait(false);
+                            gameResults.Add((
                                 update.Sequence,
                                 CreateResult(
                                     update.Game,
@@ -220,7 +228,7 @@ internal static class DllUpdateWorkflow
                             Logger.Error(
                                 err,
                                 $"Could not update {update.Record.AssetType} for \"{update.Game.Title}\".");
-                            appliedResults.Add((
+                            gameResults.Add((
                                 update.Sequence,
                                 CreateResult(
                                     update.Game,
@@ -229,9 +237,14 @@ internal static class DllUpdateWorkflow
                                     errorMessage: err.Message)));
                         }
                     }
-                });
 
-            completedResults.AddRange(appliedResults);
+                    return gameResults;
+                }).ConfigureAwait(false);
+
+            foreach (var gameResults in scheduledResults)
+            {
+                completedResults.AddRange(gameResults);
+            }
             return completedResults
                 .OrderBy(item => item.Sequence)
                 .Select(item => item.Result)

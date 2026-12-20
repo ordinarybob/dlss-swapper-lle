@@ -1,10 +1,12 @@
 using DLSS_Swapper.Data.Streamline;
+using Xunit;
 
 namespace DlssSwapper.Linux.Tests;
 
-internal static class StreamlineSelectionTests
+public sealed class StreamlineSelectionTests
 {
-    internal static void Run()
+    [Fact]
+    public void Selection_TargetsFullPathsAndPreservesUnselectedComponents()
     {
         var fixture = Directory.CreateTempSubdirectory("lle-streamline-selection-");
         try
@@ -17,51 +19,52 @@ internal static class StreamlineSelectionTests
                 StreamlineSafetyTests.WriteDll(target, "original");
                 StreamlineSafetyTests.WriteDll(Path.Combine(package, Path.GetFileName(target)), "updated");
             }
+
             var preview = StreamlineDecisionPreview.Create(game, targets, package);
-            Check(!preview.SelectTargets([]).CanUpdate, "An empty selection cannot apply.");
+            Assert.False(preview.SelectTargets([]).CanUpdate);
             var selected = preview.SelectTargets([targets[0], targets[0]]);
-            Check(selected.Components.Count == 1 && selected.CanUpdate, "Selection deduplicates full paths.");
-            var rejected = false;
-            try { preview.SelectTargets([Path.Combine(game, "not-in-preview.dll")]); }
-            catch (InvalidOperationException) { rejected = true; }
-            Check(rejected, "Unknown selections must not silently apply another set.");
+            Assert.Single(selected.Components);
+            Assert.True(selected.CanUpdate);
+            Assert.Throws<InvalidOperationException>(() => preview.SelectTargets([Path.Combine(game, "not-in-preview.dll")]));
 
             StreamlineSafetyTests.WriteDll(targets[2], "changed outside selection");
             var result = StreamlineComponentSet.UpdateExisting(package,
                 selected.Components.Select(item => item.TargetPath).ToArray(), expectedPreview: selected);
-            Check(result.Success && result.ComponentCount == 1 && result.ChangedPaths!.Single() == targets[0], result.Message);
-            Check(StreamlineSafetyTests.ReadLabel(targets[0]) == "updated", "Selected file was not applied.");
-            Check(StreamlineSafetyTests.ReadLabel(targets[1]) == "original"
-                && StreamlineSafetyTests.ReadLabel(targets[2]) == "changed outside selection", "Unselected files changed.");
-            Check(!File.Exists(targets[1] + StreamlineComponentSet.BackupSuffix)
-                && !File.Exists(targets[2] + StreamlineComponentSet.BackupSuffix), "Unselected backups were created.");
+            Assert.True(result.Success, result.Message);
+            Assert.Equal(1, result.ComponentCount);
+            Assert.Equal(targets[0], Assert.Single(result.ChangedPaths!));
+            Assert.Equal("updated", StreamlineSafetyTests.ReadLabel(targets[0]));
+            Assert.Equal("original", StreamlineSafetyTests.ReadLabel(targets[1]));
+            Assert.Equal("changed outside selection", StreamlineSafetyTests.ReadLabel(targets[2]));
+            Assert.False(File.Exists(targets[1] + StreamlineComponentSet.BackupSuffix));
+            Assert.False(File.Exists(targets[2] + StreamlineComponentSet.BackupSuffix));
 
             var all = StreamlineDecisionPreview.Create(game, targets, package);
             var allResult = StreamlineComponentSet.UpdateExisting(package, targets, expectedPreview: all);
-            Check(allResult.Success && allResult.ComponentCount == 2, "Apply all must skip the already identical selected file.");
-            Check(targets.All(path => StreamlineSafetyTests.ReadLabel(path) == "updated"), "Apply all missed a component.");
-            Check(!StreamlineDecisionPreview.Create(game, targets, package).CanUpdate, "No-op apply all should be disabled.");
+            Assert.True(allResult.Success);
+            Assert.Equal(2, allResult.ComponentCount);
+            Assert.All(targets, path => Assert.Equal("updated", StreamlineSafetyTests.ReadLabel(path)));
+            Assert.False(StreamlineDecisionPreview.Create(game, targets, package).CanUpdate);
 
             var subfolder = Directory.CreateDirectory(Path.Combine(game, "other")).FullName;
             var duplicateName = Path.Combine(subfolder, Path.GetFileName(targets[0]));
             StreamlineSafetyTests.WriteDll(duplicateName, "nested original");
             var duplicatePreview = StreamlineDecisionPreview.Create(game, targets.Append(duplicateName), package).SelectTargets([duplicateName]);
-            Check(duplicatePreview.Components.Single().TargetPath == duplicateName, "Selection must identify paths, not basenames.");
+            Assert.Equal(duplicateName, Assert.Single(duplicatePreview.Components).TargetPath);
             var nestedResult = StreamlineComponentSet.UpdateExisting(package, [duplicateName], expectedPreview: duplicatePreview);
-            Check(nestedResult.Success && nestedResult.ComponentCount == 1, nestedResult.Message);
-            var restorePreview = StreamlineDecisionPreview.Create(game, targets.Append(duplicateName), package)
-                .SelectTargets([duplicateName]);
+            Assert.True(nestedResult.Success, nestedResult.Message);
+            Assert.Equal(1, nestedResult.ComponentCount);
+            var restorePreview = StreamlineDecisionPreview.Create(game, targets.Append(duplicateName), package).SelectTargets([duplicateName]);
             var restored = StreamlineComponentSet.RestoreOriginals([duplicateName], expectedPreview: restorePreview);
-            Check(restored.Success && restored.ComponentCount == 1, restored.Message);
-            Check(StreamlineSafetyTests.ReadLabel(duplicateName) == "nested original", "Selected restore missed its target.");
-            Check(targets.All(path => StreamlineSafetyTests.ReadLabel(path) == "updated"), "Selected restore changed unselected files.");
-            Check(StreamlineSafetyTests.ReadLabel(targets[0] + StreamlineComponentSet.BackupSuffix) == "original", "Other component's original was overwritten.");
+            Assert.True(restored.Success, restored.Message);
+            Assert.Equal(1, restored.ComponentCount);
+            Assert.Equal("nested original", StreamlineSafetyTests.ReadLabel(duplicateName));
+            Assert.All(targets, path => Assert.Equal("updated", StreamlineSafetyTests.ReadLabel(path)));
+            Assert.Equal("original", StreamlineSafetyTests.ReadLabel(targets[0] + StreamlineComponentSet.BackupSuffix));
         }
-        finally { fixture.Delete(recursive: true); }
-    }
-
-    static void Check(bool condition, string message)
-    {
-        if (!condition) throw new Exception(message);
+        finally
+        {
+            fixture.Delete(recursive: true);
+        }
     }
 }

@@ -17,6 +17,7 @@ internal sealed class VerifiedDllSource : IDisposable
     public VerifiedDllSource(string path, string expectedMd5, bool requireSignature, Func<string, bool> verifySignature)
     {
         _path = Path.GetFullPath(path);
+        RejectReparsePoint(_path);
         _source = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
@@ -42,5 +43,30 @@ internal sealed class VerifiedDllSource : IDisposable
     {
         _disposed = true;
         _source.Dispose();
+    }
+
+    static void RejectReparsePoint(string path)
+    {
+        FileSystemInfo? target = null;
+        try
+        {
+            target = File.ResolveLinkTarget(path, returnFinalTarget: false);
+        }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
+        if (target is not null)
+        {
+            throw new IOException($"Linked DLL source paths are not supported: {path}");
+        }
+
+        try
+        {
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new IOException($"Linked DLL source paths are not supported: {path}");
+            }
+        }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
     }
 }

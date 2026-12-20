@@ -657,9 +657,14 @@ public class Settings
     public bool DontShowManualLaunchPrompt { get; set; }
     public bool SetupManualLaunchOnImport { get; set; }
 
+    static readonly object SaveLock = new();
+
     internal bool SaveJson()
     {
-        return Storage.SaveSettingsJson(this);
+        lock (SaveLock)
+        {
+            return Storage.SaveSettingsJson(this);
+        }
     }
 
     internal void ApplyGameLibraryStorageProfile(GameLibraryStorageProfile profile)

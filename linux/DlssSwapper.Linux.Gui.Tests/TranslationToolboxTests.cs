@@ -4,12 +4,15 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class TranslationToolboxTests
+[Collection("Avalonia")]
+public sealed class TranslationToolboxTests(AvaloniaHeadlessFixture fixture)
 {
-    public static void Run(Window owner)
+    [Fact]
+    public void TranslationToolbox_LoadsEditsPreviewsDiscardsAndKeepsActionsVisible() => fixture.RunWithOwner((owner, _) =>
     {
         var window = new TranslationToolboxWindow("en-US");
         window.Show(owner); window.Width = window.MinWidth; window.Height = window.MinHeight;
@@ -53,7 +56,7 @@ internal static class TranslationToolboxTests
             }
             LanguageAppearance.Apply("en-US");
         }
-    }
+    });
 
     private static void Click(Window window, string text) => window.GetVisualDescendants().OfType<Button>()
         .Single(button => Equals(button.Content, text)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

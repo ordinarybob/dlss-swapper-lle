@@ -38,10 +38,15 @@ internal static class MainWindowParityChecks
         var wasGrid = vm.IsGridView;
         var width = window.Width;
         vm.IsGridView = false; vm.IsBatchMode = true;
+        var listViewport = window.FindControl<ListBox>("GameListViewport")!;
         foreach (var size in new[] { 620d, 720d, 800d, 1100d })
         {
             window.Width = size;
             TestUi.Flush();
+            Check(listViewport.IsVisible && listViewport.ItemsPanelRoot is VirtualizingStackPanel,
+                "GameListViewport must be visible and backed by VirtualizingStackPanel.");
+            Check(vm.GridRows.Count == 0 && vm.ListRows.Count > 0,
+                "Only ListRows should be populated while in list view.");
             var header = window.FindControl<Grid>("GameHeaderStatus")!;
             var headerRect = Bounds(header, window); var toolbarRect = Bounds(toolbar, window);
             Check(!headerRect.Intersects(toolbarRect), "Games title overlaps commands at width " + size);
@@ -49,7 +54,7 @@ internal static class MainWindowParityChecks
             var selection = window.FindControl<Border>("SelectionCommandsHost")!;
             Check(!Bounds(selection, window).Intersects(toolbarRect), "Selection commands overlap the toolbar at width " + size);
             foreach (var button in selection.GetVisualDescendants().OfType<Button>()) InWindow(button, window);
-            var row = window.GetVisualDescendants().OfType<Border>().First(control => control.Classes.Contains("row") && control.IsEffectivelyVisible);
+            var row = listViewport.GetVisualDescendants().OfType<Border>().First(control => control.Classes.Contains("row") && control.IsEffectivelyVisible);
             var checkbox = row.GetVisualDescendants().OfType<CheckBox>().Single();
             foreach (var text in row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Bounds.Width > 0))
                 Check(!Bounds(checkbox, row).Intersects(Bounds(text, row)), "Game selection checkbox overlaps game text.");

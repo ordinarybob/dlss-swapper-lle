@@ -1,25 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../shared/DlssSwapper.Shared/DlssSwapper.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="SourceGear.sqlite3" Version="3.50.4.5" />
+    <PackageReference Include="sqlite-net-e" Version="1.11.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="../../src/UserControls/GameControlModel.Reload.cs" Link="GameControlModel.Reload.cs" />
     <Compile Include="../../src/Data/GameAssetPathIndex.cs" Link="GameAssetPathIndex.cs" />
     <Compile Include="../../src/Data/GameAssetCandidatePathIndex.cs" Link="GameAssetCandidatePathIndex.cs" />
-    <Compile Include="../../shared/DlssSwapper.Shared/ScanPatternRules.cs" Link="ScanPatternRules.cs" />
+    <Compile Include="../../src/Data/GameDatabaseWriteBatch.cs" Link="GameDatabaseWriteBatch.cs" />
     <Compile Include="../../src/UserControls/GameControlModel.Metadata.cs" Link="GameControlModel.Metadata.cs" />
     <Compile Include="../../src/NetworkTesterWindowModel.Dns.cs" Link="NetworkTesterWindowModel.Dns.cs" />
-    <Compile Include="../../shared/DlssSwapper.Shared/WindowsIconReference.cs" Link="WindowsIconReference.cs" />
     <Compile Include="../../src/UserControls/ManualLaunchSetup.Preference.cs" Link="ManualLaunchSetup.Preference.cs" />
     <Compile Include="../../src/UserControls/ManualLaunchSetup.Bulk.cs" Link="ManualLaunchSetup.Bulk.cs" />
-    <Compile Include="../../shared/DlssSwapper.Shared/ManualLaunch/ManualLaunchManifest.cs" Link="ManualLaunchManifest.cs" />
-    <Compile Include="../../linux/DlssSwapper.Linux.Tests/ManualLaunchTests.cs" Link="ExistingManualLaunchTests.cs" />
     <Compile Include="../../src/UserControls/DLLPickerControlModel.Apply.cs" Link="DLLPickerControlModel.Apply.cs" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <Compile Include="../../src/Helpers/FileDownloader.cs" Link="FileDownloader.cs" />
     <Compile Include="../../src/Helpers/LibraryDownloadProgress.cs" Link="LibraryDownloadProgress.cs" />
     <Compile Include="../../src/ProxySettings.cs" Link="ProxySettings.cs" />

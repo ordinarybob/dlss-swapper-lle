@@ -5,12 +5,15 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class DiagnosticsTests
+[Collection("Avalonia")]
+public sealed class DiagnosticsTests(AvaloniaHeadlessFixture fixture)
 {
-    internal static void Run(Window owner, string root)
+    [Fact]
+    public void Diagnostics_CapturesPartialFieldsSnapshotExactCopyAndStartupFailure() => fixture.RunWithOwner((owner, root) =>
     {
         var english = new Translations("en-US");
         Check(english.Get("Linux_GuiRemainingResetWarning", "") == "SteamLibrary-adjacent artwork is preserved. This cannot be undone."
@@ -141,7 +144,7 @@ internal static class DiagnosticsTests
         Check(File.ReadAllBytes(Path.Combine(library.StateDirectory, "state.json")).SequenceEqual(before),
             "Opening report routes changed saved state");
         Console.WriteLine("PASS diagnostics partial fields/library snapshot/exact copy/failure/footer (not native Linux acceptance)");
-    }
+    });
     private static void Click(Window window, string text) => window.GetVisualDescendants().OfType<Button>()
         .Single(button => Equals(button.Content, text)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }

@@ -1,22 +1,24 @@
 using DLSS_Swapper.Data.Streamline;
+using Xunit;
 
 namespace DlssSwapper.Linux.Tests;
 
-internal static class StreamlineComponentDescriptionTests
+public sealed class StreamlineComponentDescriptionTests
 {
-    internal static void Run()
+    [Fact]
+    public void Descriptions_CoverAllSupportedComponentsCaseInsensitively()
     {
         var descriptions = new HashSet<string>(StringComparer.Ordinal);
         var fallback = StreamlineComponentDescriptions.GetDescription("unknown.dll");
         foreach (var fileName in StreamlineComponentSet.FileNames)
         {
             var description = StreamlineComponentDescriptions.GetDescription(fileName);
-            if (string.IsNullOrWhiteSpace(description) || description == fallback || !descriptions.Add(description))
-                throw new InvalidOperationException($"Missing or duplicate component description: {fileName}.");
-            if (StreamlineComponentDescriptions.GetDescription(fileName.ToUpperInvariant()) != description)
-                throw new InvalidOperationException($"Component description lookup is case-sensitive: {fileName}.");
+            Assert.False(string.IsNullOrWhiteSpace(description));
+            Assert.NotEqual(fallback, description);
+            Assert.True(descriptions.Add(description), $"Duplicate component description: {fileName}.");
+            Assert.Equal(description, StreamlineComponentDescriptions.GetDescription(fileName.ToUpperInvariant()));
         }
-        if (descriptions.Count != 11)
-            throw new InvalidOperationException("Expected descriptions for all 11 supported Streamline components.");
+
+        Assert.Equal(11, descriptions.Count);
     }
 }

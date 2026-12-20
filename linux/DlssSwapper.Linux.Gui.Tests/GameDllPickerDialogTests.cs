@@ -4,13 +4,17 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
+using System.Reflection;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class GameDllPickerDialogTests
+[Collection("Avalonia")]
+public sealed class GameDllPickerDialogTests(AvaloniaHeadlessFixture fixture)
 {
-    internal static void Run(Window owner, string fixtureRoot)
+    [Fact]
+    public void GameDllPicker_HandlesLabelsCancelApplyCurrentRestoreAndIdentity() => fixture.RunWithOwner((owner, fixtureRoot) =>
     {
         var root = Path.Combine(fixtureRoot, "picker-game"); Directory.CreateDirectory(root);
         var target = Path.Combine(root, DllTypes.Get(DllType.Fsr31Dx12).FileName);
@@ -40,7 +44,7 @@ internal static class GameDllPickerDialogTests
         using (var cache = new DownloadCache(cacheRoot: cacheRoot))
         { var path = cache.GetCachedPath(entry); Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllBytes(path, updated); }
         var game = new SelectedGame("Picker fixture", root, "preserved-id") { WinePrefix = "/fixture-prefix" };
-        var window = new GameDllPickerWindow(game, catalog, cacheRoot, downloadedOnly: true); var closed = window.ShowDialog(owner);
+        var window = new GameDllPickerWindow(game, catalog, cacheRoot, downloadedOnly: true, allowUntrusted: true); var closed = window.ShowDialog(owner);
         Button Action(Window dialog, string name) => dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name));
         void Click(Window dialog, string name) => Action(dialog, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         void Until(Func<bool> condition)
@@ -98,7 +102,85 @@ internal static class GameDllPickerDialogTests
         Check(window.Results.All(result => result.Success && result.Game == game), "Picker lost operation identity or failed");
         Click(window, "Close"); Check(closed.IsCompleted, "Picker failed to close");
         Console.WriteLine("PASS headless DLL picker labels/cancel/apply/current/restore/identity (not native Linux acceptance)");
-    }
+    });
+
+    [Fact]
+    public void GameDllPicker_RejectsUnsignedSyntheticDll_WhenAllowUntrustedFalse() => fixture.RunWithOwner((owner, fixtureRoot) =>
+    {
+        var root = Path.Combine(fixtureRoot, "picker-untrusted-game");
+        Directory.CreateDirectory(root);
+        var target = Path.Combine(root, DllTypes.Get(DllType.Fsr31Dx12).FileName);
+        var original = StreamlineMutationDialogTests.DllBytes("picker original");
+        var updated = StreamlineMutationDialogTests.DllBytes("picker updated");
+        File.WriteAllBytes(target, original);
+        var hash = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(updated)).ToLowerInvariant();
+        var entry = new DllCatalogEntry(DllType.Fsr31Dx12, "1.0.1.41314", 1, hash, "", null, updated.Length, 0, true, false, InternalName: "3.1.4", IsImported: true);
+        var catalog = DllCatalog.Empty();
+        catalog.AddImported(entry);
+        entry = catalog.GetEntries(DllType.Fsr31Dx12).Single();
+        var cacheRoot = Path.Combine(fixtureRoot, "picker-untrusted-cache");
+        using (var cache = new DownloadCache(cacheRoot: cacheRoot))
+        {
+            var path = cache.GetCachedPath(entry);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, updated);
+        }
+        var game = new SelectedGame("Untrusted picker fixture", root, "preserved-id");
+        var window = new GameDllPickerWindow(game, catalog, cacheRoot, downloadedOnly: true, allowUntrusted: false);
+        var closed = window.ShowDialog(owner);
+        Button Action(Window dialog, string name) => dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name));
+        void Click(Window dialog, string name) => Action(dialog, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Until(Func<bool> condition)
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            while (!condition() && timer.Elapsed < TimeSpan.FromSeconds(10)) { TestUi.Flush(); Thread.Sleep(1); }
+            Check(condition(), "Untrusted DLL picker timed out");
+        }
+        try
+        {
+            Until(() => Action(window, "Close").IsEnabled);
+            window.GetVisualDescendants().OfType<ListBox>().Single().SelectedIndex = 0;
+            Click(window, "Apply");
+            Until(() => window.OwnedWindows.OfType<ConfirmationDialog>().Any());
+            Click(window.OwnedWindows.OfType<ConfirmationDialog>().Single(), "Continue");
+            Until(() => Action(window, "Close").IsEnabled && window.Results.Count == 1);
+            Check(!window.Results[0].Success, "Unsigned synthetic DLL succeeded when allowUntrusted was false");
+            Check(window.Results[0].Message.Contains("signature", StringComparison.OrdinalIgnoreCase),
+                "Rejected unsigned DLL did not explain signature verification failure: " + window.Results[0].Message);
+            Check(File.ReadAllBytes(target).SequenceEqual(original) && !File.Exists(target + ".dlsss"),
+                "Rejected unsigned DLL changed target file or created backup");
+        }
+        finally
+        {
+            if (window.IsVisible) Click(window, "Close");
+            Until(() => closed.IsCompleted);
+        }
+    });
+
+    [Fact]
+    public void GameDllPicker_ClosingDuringStartup_CancelsCleanlyWithoutTrapping() => fixture.RunWithOwner((owner, fixtureRoot) =>
+    {
+        var root = Path.Combine(fixtureRoot, "picker-cancel-startup");
+        Directory.CreateDirectory(root);
+        for (var i = 0; i < 64; i++) Directory.CreateDirectory(Path.Combine(root, $"sub-{i:00}"));
+        var game = new SelectedGame("Cancel startup fixture", root, "cancel-id");
+        var window = new GameDllPickerWindow(game, DllCatalog.Empty(), Path.Combine(fixtureRoot, "picker-cancel-cache"));
+        window.Opened += (_, _) => window.Close();
+        var closed = window.ShowDialog(owner);
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (!closed.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(5))
+        { TestUi.Flush(); Thread.Sleep(1); }
+        Check(closed.IsCompleted && !window.IsVisible, "Closing GameDllPickerWindow during startup trapped the dialog open");
+        var startupField = typeof(GameDllPickerWindow).GetField("_startup", BindingFlags.Instance | BindingFlags.NonPublic);
+        var startupTask = startupField?.GetValue(window) as Task;
+        if (startupTask is not null)
+        {
+            timer.Restart();
+            while (!startupTask.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(5))
+            { TestUi.Flush(); Thread.Sleep(1); }
+            Check(startupTask.IsCompleted, "GameDllPickerWindow startup inspection did not stop after close");
+        }
+    });
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     private static void CheckActions(Window window)
     {

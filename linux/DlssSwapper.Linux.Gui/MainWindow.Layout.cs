@@ -59,15 +59,16 @@ public sealed partial class MainWindow
     private async void RestoreAllExcluded_Click(object? sender, RoutedEventArgs e)
     {
         if (_viewModel.IsBusy || !TryGetLibrary(out var library)) return;
-        if (!await new ConfirmationDialog(
-            LanguageAppearance.Get("GamesPage_Refresh_RestoreExcluded_Title", "Restore excluded launcher games?"),
-            LanguageAppearance.Get("GamesPage_Refresh_RestoreExcluded_Description", "Restore previously excluded launcher games and refresh the library. Manually removed games must be added again."),
-            "").ShowDialog<bool>(this)) return;
         try
         {
+            if (!await new ConfirmationDialog(
+                LanguageAppearance.Get("GamesPage_Refresh_RestoreExcluded_Title", "Restore excluded launcher games?"),
+                LanguageAppearance.Get("GamesPage_Refresh_RestoreExcluded_Description", "Restore previously excluded launcher games and refresh the library. Manually removed games must be added again."),
+                "").ShowDialog<bool>(this)) return;
             library.UpdateState(state => { state.ExcludedSteamAppIds.Clear(); state.ExcludedProviderGames.Clear(); });
             await RefreshLibraryAsync(runInitialDeepScan: false);
         }
-        catch (Exception error) { _viewModel.StatusText = error.Message; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error) { ReportActionError("Could not restore excluded games", error); }
     }
 }

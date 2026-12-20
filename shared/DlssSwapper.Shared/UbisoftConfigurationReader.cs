@@ -45,7 +45,7 @@ public static class UbisoftConfigurationReader
                             if (tag >> 3 == 0) throw new InvalidDataException("Invalid field number.");
                             switch (tag & 7)
                             {
-                                case 0: Number(record, ref position); break;
+                                case 0: SkipVarint(record, ref position); break;
                                 case 2: position = End(record, ref position); break;
                                 case 1: Skip(record, ref position, 8); break;
                                 case 5: Skip(record, ref position, 4); break;
@@ -74,6 +74,18 @@ public static class UbisoftConfigurationReader
     {
         if (data.Length - position < length) throw new InvalidDataException("Truncated field.");
         position += length;
+    }
+
+    private static void SkipVarint(ReadOnlySpan<byte> data, ref int position)
+    {
+        for (var shift = 0; shift < 70; shift += 7)
+        {
+            if (position == data.Length) throw new InvalidDataException("Truncated integer.");
+            var next = data[position++];
+            if (shift == 63 && next > 1) throw new InvalidDataException("Integer overflow.");
+            if ((next & 128) == 0) return;
+        }
+        throw new InvalidDataException("Invalid integer.");
     }
 
     private static uint Number(ReadOnlySpan<byte> data, ref int position)

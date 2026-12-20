@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using DlssSwapper.Shared;
 
 namespace DLSS_Swapper.Data.Streamline;
 
@@ -18,7 +19,7 @@ public static class StreamlinePackageCache
             return false;
         }
 
-        version = new Version(parsed.Major, parsed.Minor, Math.Max(0, parsed.Build), Math.Max(0, parsed.Revision));
+        version = SharedInternalHelpers.NormalizeFourPartVersion(parsed);
         return true;
     }
 

@@ -22,7 +22,19 @@ public static class DllFileReplacement
             if (!DllScanner.ComputeMd5(temporary).Equals(expectedMd5, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Staged DLL does not match the expected file. The destination was not changed.");
             if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(temporary, File.GetUnixFileMode(File.Exists(destination) ? destination : source));
+            {
+                try
+                {
+                    File.SetUnixFileMode(temporary, File.GetUnixFileMode(File.Exists(destination) ? destination : source));
+                }
+                catch (Exception error) when (error is UnauthorizedAccessException
+                    or IOException
+                    or PlatformNotSupportedException
+                    or NotSupportedException)
+                {
+                    // Game drives such as NTFS/vfat/FUSE may reject chmod(2); continue with the atomic move.
+                }
+            }
             token.ThrowIfCancellationRequested();
             validatePaths();
             File.Move(temporary, destination, overwrite);

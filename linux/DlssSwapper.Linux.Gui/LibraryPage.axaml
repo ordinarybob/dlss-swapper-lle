@@ -1,7 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DlssSwapper.Linux.Gui.ViewModels"
         x:Class="DlssSwapper.Linux.Gui.LibraryPage"
-        >
+        x:DataType="x:Object"
+        x:CompileBindings="True">
   <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="0,2,8,0" RowSpacing="12">
     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
       <TextBlock Text="{DynamicResource LibraryPage_Title}" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -57,7 +59,7 @@
                  AutomationProperties.Name="{DynamicResource Linux_Xaml_8}"
                  SelectionChanged="EntrySelection_Changed">
           <ListBox.ItemTemplate>
-            <DataTemplate>
+            <DataTemplate x:DataType="vm:DllLibraryEntryViewModel">
               <Border Classes="card" Width="280" Height="72" Margin="4" Padding="8" ToolTip.Tip="{Binding Details}">
                 <Grid ColumnDefinitions="*,Auto" RowDefinitions="26,22" ColumnSpacing="6">
                   <TextBlock Text="{Binding Version}" FontSize="18" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Version}" />

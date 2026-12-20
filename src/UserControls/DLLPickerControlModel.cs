@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using AsyncAwaitBestPractices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DLSS_Swapper.Data;
@@ -78,83 +76,19 @@ public partial class DLLPickerControlModel : ObservableObject
         parentDialog.PrimaryButtonCommand = SwapDllCommand;
         parentDialog.SecondaryButtonCommand = ResetDllCommand;
 
-        switch (GameAssetType)
+        var family = DllFamilyRegistry.Find(GameAssetType);
+        if (family is not null)
         {
-            case GameAssetType.DLSS:
-                DLLRecords = [.. DLLManager.Instance.DLSSRecords];
-                if (Settings.Instance.OnlyShowDownloadedDlls == true)
-                {
-                    _ = DLLRecords.RemoveAll(x => x.MD5Hash != Game.CurrentDLSS?.Hash && x.LocalRecord?.IsDownloaded is false);
-                }
-                break;
-
-            case GameAssetType.DLSS_G:
-                DLLRecords = [.. DLLManager.Instance.DLSSGRecords];
-                if (Settings.Instance.OnlyShowDownloadedDlls == true)
-                {
-                    _ = DLLRecords.RemoveAll(x => x.MD5Hash != Game.CurrentDLSS_G?.Hash && x.LocalRecord?.IsDownloaded is false);
-                }
-                break;
-
-            case GameAssetType.DLSS_D:
-                DLLRecords = [.. DLLManager.Instance.DLSSDRecords];
-                if (Settings.Instance.OnlyShowDownloadedDlls == true)
-                {
-                    _ = DLLRecords.RemoveAll(x => x.MD5Hash != Game.CurrentDLSS_D?.Hash && x.LocalRecord?.IsDownloaded is false);
-                }
-                break;
-
-            case GameAssetType.FSR_31_DX12:
-                DLLRecords = [.. DLLManager.Instance.FSR31DX12Records];
-                if (Settings.Instance.OnlyShowDownloadedDlls == true)
-                {
-                    _ = DLLRecords.RemoveAll(x => x.MD5Hash != Game.CurrentFSR_31_DX12?.Hash && x.LocalRecord?.IsDownloaded is false);
-                }
-                break;
-
-            case GameAssetType.FSR_31_VK:
-                DLLRecords = [.. DLLManager.Instance.FSR31VKRecords];
-                if (Settings.Instance.OnlyShowDownloadedDlls == true)
-                {
-                    _ = DLLRecords.RemoveAll(x => x.MD5Hash != Game.CurrentFSR_31_VK?.Hash && x.LocalRecord?.IsDownloaded is false);
-                }
-                break;
-
-            case GameAssetType.XeSS:
-                DLLRecords = [.. DLLManager.Instance.XeSSRecords];
-                if (Settings.Instance.OnlyShowDownloadedDlls == true)
-                {
-                    _ = DLLRecords.RemoveAll(x => x.MD5Hash != Game.CurrentXeSS?.Hash && x.LocalRecord?.IsDownloaded is false);
-                }
-                break;
-
-            case GameAssetType.XeSS_FG:
-                DLLRecords = [.. DLLManager.Instance.XeSSFGRecords];
-                if (Settings.Instance.OnlyShowDownloadedDlls == true)
-                {
-                    _ = DLLRecords.RemoveAll(x => x.MD5Hash != Game.CurrentXeSS_FG?.Hash && x.LocalRecord?.IsDownloaded is false);
-                }
-                break;
-
-            case GameAssetType.XeSS_DX11:
-                DLLRecords = [.. DLLManager.Instance.XeSSDX11Records];
-                if (Settings.Instance.OnlyShowDownloadedDlls == true)
-                {
-                    _ = DLLRecords.RemoveAll(x => x.MD5Hash != Game.CurrentXeSS_DX11?.Hash && x.LocalRecord?.IsDownloaded is false);
-                }
-                break;
-
-            case GameAssetType.XeLL:
-                DLLRecords = [.. DLLManager.Instance.XeLLRecords];
-                if (Settings.Instance.OnlyShowDownloadedDlls == true)
-                {
-                    _ = DLLRecords.RemoveAll(x => x.MD5Hash != Game.CurrentXeLL?.Hash && x.LocalRecord?.IsDownloaded is false);
-                }
-                break;
-
-            default:
-                DLLRecords = [];
-                break;
+            DLLRecords = [.. family.Records(DLLManager.Instance)];
+            if (Settings.Instance.OnlyShowDownloadedDlls == true)
+            {
+                var currentHash = GetCurrentAssetHash(Game, GameAssetType);
+                _ = DLLRecords.RemoveAll(x => x.MD5Hash != currentHash && x.LocalRecord?.IsDownloaded is false);
+            }
+        }
+        else
+        {
+            DLLRecords = [];
         }
 
         if (Settings.Instance.AllowDebugDlls == false)
@@ -170,7 +104,7 @@ public partial class DLLPickerControlModel : ObservableObject
         // Prevent DLSS 1.0 showing up with DLSS 2/3 and vice versa
         if (GameAssetType == GameAssetType.DLSS)
         {
-            var dlssRecords = Game.GameAssets.Where(x => x.AssetType == GameAssetType.DLSS).ToList();
+            var dlssRecords = Game.GetGameAssetsSnapshot().Where(x => x.AssetType == GameAssetType.DLSS).ToList();
             if (dlssRecords.Count > 0)
             {
                 if (dlssRecords[0].Version.StartsWith("1."))
@@ -324,13 +258,28 @@ public partial class DLLPickerControlModel : ObservableObject
         }
     }
 
+    static string? GetCurrentAssetHash(Game game, GameAssetType assetType) => assetType switch
+    {
+        GameAssetType.DLSS => game.CurrentDLSS?.Hash,
+        GameAssetType.DLSS_G => game.CurrentDLSS_G?.Hash,
+        GameAssetType.DLSS_D => game.CurrentDLSS_D?.Hash,
+        GameAssetType.FSR_31_DX12 => game.CurrentFSR_31_DX12?.Hash,
+        GameAssetType.FSR_31_VK => game.CurrentFSR_31_VK?.Hash,
+        GameAssetType.XeSS => game.CurrentXeSS?.Hash,
+        GameAssetType.XeSS_FG => game.CurrentXeSS_FG?.Hash,
+        GameAssetType.XeSS_DX11 => game.CurrentXeSS_DX11?.Hash,
+        GameAssetType.XeLL => game.CurrentXeLL?.Hash,
+        _ => null,
+    };
+
     void ResetSelection()
     {
         var backupRecordType = DLLManager.Instance.GetAssetBackupType(GameAssetType);
-        var existingBackupRecords = Game.GameAssets.Where(x => x.AssetType == backupRecordType).ToList();
+        var gameAssets = Game.GetGameAssetsSnapshot();
+        var existingBackupRecords = gameAssets.Where(x => x.AssetType == backupRecordType).ToList();
         BackupGameAsset = existingBackupRecords.FirstOrDefault();
 
-        var existingRecords = Game.GameAssets.Where(x => x.AssetType == GameAssetType).ToList();
+        var existingRecords = gameAssets.Where(x => x.AssetType == GameAssetType).ToList();
         CurrentGameAsset = existingRecords.FirstOrDefault();
 
         if (CurrentGameAsset is not null)

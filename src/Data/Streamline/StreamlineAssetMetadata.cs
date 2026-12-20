@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -24,6 +25,8 @@ internal static class StreamlineAssetMetadata
         new("sl.pcl.dll", GameAssetType.Streamline_PCL, "Streamline PCL"),
         new("sl.reflex.dll", GameAssetType.Streamline_Reflex, "Streamline Reflex"),
     ];
+
+    internal static IReadOnlyList<StreamlineAssetDefinition> All => Definitions;
 
     internal static StreamlineAssetDefinition? FindFile(string path) => Definitions.FirstOrDefault(
         item => item.FileName.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase));

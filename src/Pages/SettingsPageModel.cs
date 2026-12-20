@@ -821,6 +821,11 @@ public partial class SettingsPageModel : ObservableObject
     [RelayCommand]
     void CopyGitCommit()
     {
+        if (string.IsNullOrWhiteSpace(BuildInfo.GitCommit) || BuildInfo.GitCommit.Length < 7)
+        {
+            return;
+        }
+
         var package = new DataPackage();
         package.SetText(BuildInfo.GitCommitShort);
         Clipboard.SetContent(package);

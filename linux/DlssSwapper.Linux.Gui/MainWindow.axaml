@@ -1,6 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DlssSwapper.Linux.Gui.ViewModels"
         x:Class="DlssSwapper.Linux.Gui.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        x:CompileBindings="True"
         Title="{DynamicResource ApplicationTitle}"
         Icon="/Assets/icon_256.png"
         Width="800"
@@ -272,148 +275,165 @@
 
         <Border Grid.Row="0" BorderBrush="{DynamicResource LleCommandBorderBrush}" BorderThickness="0,0,0,1" />
 
-        <ScrollViewer Grid.Row="1"
-                      IsVisible="{Binding IsListView}"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
-          <ItemsControl ItemsSource="{Binding GameGroups}">
-            <ItemsControl.ItemTemplate><DataTemplate><StackPanel>
-              <TextBlock Text="{Binding Name}" IsVisible="{Binding HasHeader}" FontSize="20" FontWeight="SemiBold" Margin="0,12,0,8" />
-          <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,8,2">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Border Classes="row" Height="42" Focusable="True" PointerReleased="GameItem_PointerReleased" KeyDown="GameItem_KeyDown">
-                  <Border.ContextMenu>
-                    <ContextMenu>
-                      <MenuItem Header="{DynamicResource GamePage_Launch}" Tag="{Binding}" Click="GameLaunch_Click" />
-                      <MenuItem Header="{DynamicResource GamePage_Notes}" Tag="{Binding}" Click="GameNotes_Click" />
-                      <MenuItem Header="{DynamicResource GamePage_History}" Tag="{Binding}" Click="GameHistory_Click" />
-                      <MenuItem Header="{Binding FavoriteActionText}" Tag="{Binding}" Click="GameFavorite_Click" />
-                      <MenuItem Header="{DynamicResource General_Reload}" Tag="{Binding}" Click="GameReload_Click" />
-                      <MenuItem Header="{Binding HideActionText}" Tag="{Binding}" Click="GameHide_Click" />
-                      <MenuItem Header="{Binding CustomCoverActionText}" Tag="{Binding}" Click="GameCustomCover_Click" />
-                      <Separator />
-                      <MenuItem Header="{DynamicResource GamesPage_Batch_UpdateDetectedDllsToLatest}" Tag="{Binding}" Click="GameUpdateLatest_Click" />
-                      <Separator />
-                      <MenuItem Header="{DynamicResource General_Remove}" Tag="{Binding}" Click="GameRemove_Click" />
-                    </ContextMenu>
-                  </Border.ContextMenu>
-                  <Grid ColumnDefinitions="Auto,30,*,Auto" ColumnSpacing="6">
-                    <Border Grid.Column="1" Width="30" Height="40"
-                            Background="{DynamicResource LleArtworkPlaceholderBrush}" BorderBrush="{DynamicResource LleCommandBorderBrush}"
-                            BorderThickness="1" CornerRadius="3" ClipToBounds="True">
-                      <Image Source="{Binding CoverImage}" Stretch="UniformToFill" />
-                    </Border>
-                    <Grid Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="5">
-                      <TextBlock Text="{Binding FavoriteMarker}" Foreground="{DynamicResource LleFavoriteBrush}"
-                                 VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Text="{Binding Name}"
-                                 VerticalAlignment="Center"
-                                 TextTrimming="CharacterEllipsis"
-                                 TextWrapping="NoWrap" />
-                    </Grid>
-                    <TextBlock Grid.Column="3" Margin="0,0,8,0" MaxWidth="180" TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" Foreground="{DynamicResource LleMutedBrush}">
-                      <Run Text="{Binding CardDllLabel}" /><Run Text=":  " />
-                      <Run Text="{Binding CardDllVersion}" />
-                    </TextBlock>
-                    <CheckBox Grid.Column="0"
-                              IsChecked="{Binding IsSelected}"
-                              IsVisible="{Binding $parent[Window].DataContext.IsBatchMode}"
-                              HorizontalAlignment="Left" VerticalAlignment="Center"
-                              Margin="0,0,4,0" />
+        <ListBox Grid.Row="1"
+                 x:Name="GameListViewport"
+                 Classes="gamesList"
+                 IsVisible="{Binding IsListView}"
+                 ItemsSource="{Binding ListRows}"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ContainerPrepared="GameListViewport_ContainerPrepared"
+                 ContainerClearing="GameListViewport_ContainerClearing">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.DataTemplates>
+            <DataTemplate DataType="{x:Type vm:GameGroupHeaderViewModel}" x:DataType="vm:GameGroupHeaderViewModel">
+              <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" Margin="0,12,0,8" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:GameRowViewModel}" x:DataType="vm:GameRowViewModel">
+              <Border Classes="row" Height="42" Margin="0,0,8,3" Focusable="True" PointerReleased="GameItem_PointerReleased" KeyDown="GameItem_KeyDown">
+                <Border.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="{DynamicResource GamePage_Launch}" Tag="{Binding}" Click="GameLaunch_Click" />
+                    <MenuItem Header="{DynamicResource GamePage_Notes}" Tag="{Binding}" Click="GameNotes_Click" />
+                    <MenuItem Header="{DynamicResource GamePage_History}" Tag="{Binding}" Click="GameHistory_Click" />
+                    <MenuItem Header="{Binding FavoriteActionText}" Tag="{Binding}" Click="GameFavorite_Click" />
+                    <MenuItem Header="{DynamicResource General_Reload}" Tag="{Binding}" Click="GameReload_Click" />
+                    <MenuItem Header="{Binding HideActionText}" Tag="{Binding}" Click="GameHide_Click" />
+                    <MenuItem Header="{Binding CustomCoverActionText}" Tag="{Binding}" Click="GameCustomCover_Click" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource GamesPage_Batch_UpdateDetectedDllsToLatest}" Tag="{Binding}" Click="GameUpdateLatest_Click" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource General_Remove}" Tag="{Binding}" Click="GameRemove_Click" />
+                  </ContextMenu>
+                </Border.ContextMenu>
+                <Grid ColumnDefinitions="Auto,30,*,Auto" ColumnSpacing="6">
+                  <Border Grid.Column="1" Width="30" Height="40"
+                          Background="{DynamicResource LleArtworkPlaceholderBrush}" BorderBrush="{DynamicResource LleCommandBorderBrush}"
+                          BorderThickness="1" CornerRadius="3" ClipToBounds="True">
+                    <Image Source="{Binding CoverImage}" Stretch="UniformToFill" />
+                  </Border>
+                  <Grid Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="5">
+                    <TextBlock Text="{Binding FavoriteMarker}" Foreground="{DynamicResource LleFavoriteBrush}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap" />
                   </Grid>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-            </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
+                  <TextBlock Grid.Column="3" Margin="0,0,8,0" MaxWidth="180" TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center" Foreground="{DynamicResource LleMutedBrush}">
+                    <Run Text="{Binding CardDllLabel}" /><Run Text=":  " />
+                    <Run Text="{Binding CardDllVersion}" />
+                  </TextBlock>
+                  <CheckBox Grid.Column="0"
+                            IsChecked="{Binding IsSelected}"
+                            IsVisible="{Binding IsBatchMode}"
+                            HorizontalAlignment="Left" VerticalAlignment="Center"
+                            Margin="0,0,4,0" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.DataTemplates>
+        </ListBox>
 
-        <ScrollViewer Grid.Row="1"
-                      x:Name="GameGridViewport"
-                      IsVisible="{Binding IsGridView}"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
-                      PointerWheelChanged="GameGridViewport_PointerWheelChanged"
-                      SizeChanged="GameGridViewport_SizeChanged">
-          <ItemsControl ItemsSource="{Binding GameGroups}">
-            <ItemsControl.ItemTemplate><DataTemplate><StackPanel>
-              <TextBlock Text="{Binding Name}" IsVisible="{Binding HasHeader}" FontSize="20" FontWeight="SemiBold" Margin="0,12,0,8" />
-          <ItemsControl ItemsSource="{Binding Items}" Margin="-1,0,7,2">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <WrapPanel />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Border Classes="gameCard" Focusable="True" PointerReleased="GameItem_PointerReleased" KeyDown="GameItem_KeyDown"
-                        Width="{Binding CardWidth}"
-                        Height="{Binding CardHeight}">
-                  <Border.ContextMenu>
-                    <ContextMenu>
-                      <MenuItem Header="{DynamicResource GamePage_Launch}" Tag="{Binding}" Click="GameLaunch_Click" />
-                      <MenuItem Header="{DynamicResource GamePage_Notes}" Tag="{Binding}" Click="GameNotes_Click" />
-                      <MenuItem Header="{DynamicResource GamePage_History}" Tag="{Binding}" Click="GameHistory_Click" />
-                      <MenuItem Header="{Binding FavoriteActionText}" Tag="{Binding}" Click="GameFavorite_Click" />
-                      <MenuItem Header="{DynamicResource General_Reload}" Tag="{Binding}" Click="GameReload_Click" />
-                      <MenuItem Header="{Binding HideActionText}" Tag="{Binding}" Click="GameHide_Click" />
-                      <MenuItem Header="{Binding CustomCoverActionText}" Tag="{Binding}" Click="GameCustomCover_Click" />
-                      <Separator />
-                      <MenuItem Header="{DynamicResource GamesPage_Batch_UpdateDetectedDllsToLatest}" Tag="{Binding}" Click="GameUpdateLatest_Click" />
-                      <Separator />
-                      <MenuItem Header="{DynamicResource General_Remove}" Tag="{Binding}" Click="GameRemove_Click" />
-                    </ContextMenu>
-                  </Border.ContextMenu>
-                  <Grid Background="{DynamicResource LleArtworkPlaceholderBrush}" ClipToBounds="True">
-                    <Grid>
-                      <Image Source="/Assets/icon_256.png" Width="42" Height="42"
-                             Opacity="0.12" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                      <Image Source="{Binding CoverImage}" Stretch="UniformToFill" />
-                    </Grid>
-                    <Border Padding="5,3"
-                            VerticalAlignment="Bottom"
-                            Background="#C0000000">
-                      <Grid ColumnDefinitions="Auto,*"
-                            RowDefinitions="Auto,Auto"
-                            ColumnSpacing="5"
-                            RowSpacing="1">
-                        <TextBlock Grid.Row="0" Grid.ColumnSpan="2"
-                                   Text="{Binding Name}"
-                                   MaxLines="2"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Foreground="White"
-                                   TextTrimming="CharacterEllipsis"
-                                   TextWrapping="Wrap" />
-                        <TextBlock Grid.Row="1" Grid.Column="0"
-                                   Text="{Binding CardDllLabel}"
-                                   FontSize="10" FontWeight="SemiBold"
-                                   Foreground="White" />
-                        <TextBlock Grid.Row="1" Grid.Column="1"
-                                   Text="{Binding CardDllVersion}"
-                                   HorizontalAlignment="Right"
-                                   FontSize="10" Foreground="White"
-                                   TextTrimming="CharacterEllipsis" />
+        <ListBox Grid.Row="1"
+                 x:Name="GameGridViewport"
+                 Classes="gamesList"
+                 IsVisible="{Binding IsGridView}"
+                 ItemsSource="{Binding GridRows}"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 PointerWheelChanged="GameGridViewport_PointerWheelChanged"
+                 SizeChanged="GameGridViewport_SizeChanged"
+                 ContainerPrepared="GameGridViewport_ContainerPrepared"
+                 ContainerClearing="GameGridViewport_ContainerClearing">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.DataTemplates>
+            <DataTemplate DataType="{x:Type vm:GameGroupHeaderViewModel}" x:DataType="vm:GameGroupHeaderViewModel">
+              <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" Margin="0,12,0,8" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:GameGridRowViewModel}" x:DataType="vm:GameGridRowViewModel">
+              <ItemsControl ItemsSource="{Binding Items}" Margin="-1,0,7,0">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:GameRowViewModel">
+                    <Border Classes="gameCard" Focusable="True" PointerReleased="GameItem_PointerReleased" KeyDown="GameItem_KeyDown"
+                            Width="{Binding CardWidth}"
+                            Height="{Binding CardHeight}">
+                      <Border.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="{DynamicResource GamePage_Launch}" Tag="{Binding}" Click="GameLaunch_Click" />
+                          <MenuItem Header="{DynamicResource GamePage_Notes}" Tag="{Binding}" Click="GameNotes_Click" />
+                          <MenuItem Header="{DynamicResource GamePage_History}" Tag="{Binding}" Click="GameHistory_Click" />
+                          <MenuItem Header="{Binding FavoriteActionText}" Tag="{Binding}" Click="GameFavorite_Click" />
+                          <MenuItem Header="{DynamicResource General_Reload}" Tag="{Binding}" Click="GameReload_Click" />
+                          <MenuItem Header="{Binding HideActionText}" Tag="{Binding}" Click="GameHide_Click" />
+                          <MenuItem Header="{Binding CustomCoverActionText}" Tag="{Binding}" Click="GameCustomCover_Click" />
+                          <Separator />
+                          <MenuItem Header="{DynamicResource GamesPage_Batch_UpdateDetectedDllsToLatest}" Tag="{Binding}" Click="GameUpdateLatest_Click" />
+                          <Separator />
+                          <MenuItem Header="{DynamicResource General_Remove}" Tag="{Binding}" Click="GameRemove_Click" />
+                        </ContextMenu>
+                      </Border.ContextMenu>
+                      <Grid Background="{DynamicResource LleArtworkPlaceholderBrush}" ClipToBounds="True">
+                        <Grid>
+                          <Image Source="/Assets/icon_256.png" Width="42" Height="42"
+                                 Opacity="0.12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          <Image Source="{Binding CoverImage}" Stretch="UniformToFill" />
+                        </Grid>
+                        <Border Padding="5,3"
+                                VerticalAlignment="Bottom"
+                                Background="#C0000000">
+                          <Grid ColumnDefinitions="Auto,*"
+                                RowDefinitions="Auto,Auto"
+                                ColumnSpacing="5"
+                                RowSpacing="1">
+                            <TextBlock Grid.Row="0" Grid.ColumnSpan="2"
+                                       Text="{Binding Name}"
+                                       MaxLines="2"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="White"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="1" Grid.Column="0"
+                                       Text="{Binding CardDllLabel}"
+                                       FontSize="10" FontWeight="SemiBold"
+                                       Foreground="White" />
+                            <TextBlock Grid.Row="1" Grid.Column="1"
+                                       Text="{Binding CardDllVersion}"
+                                       HorizontalAlignment="Right"
+                                       FontSize="10" Foreground="White"
+                                       TextTrimming="CharacterEllipsis" />
+                          </Grid>
+                        </Border>
+                        <TextBlock Text="{Binding FavoriteMarker}" Foreground="{DynamicResource LleFavoriteBrush}"
+                                   FontSize="16" HorizontalAlignment="Left"
+                                   VerticalAlignment="Top" Margin="5" />
+                        <CheckBox IsChecked="{Binding IsSelected}"
+                                  IsVisible="{Binding IsBatchMode}"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Top" Margin="5" />
                       </Grid>
                     </Border>
-                    <TextBlock Text="{Binding FavoriteMarker}" Foreground="{DynamicResource LleFavoriteBrush}"
-                               FontSize="16" HorizontalAlignment="Left"
-                               VerticalAlignment="Top" Margin="5" />
-                    <CheckBox IsChecked="{Binding IsSelected}"
-                              IsVisible="{Binding $parent[Window].DataContext.IsBatchMode}"
-                              HorizontalAlignment="Right"
-                              VerticalAlignment="Top" Margin="5" />
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-            </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </DataTemplate>
+          </ListBox.DataTemplates>
+        </ListBox>
       </Grid>
     </Grid>
 
@@ -459,4 +479,33 @@
       </StackPanel>
     </Border>
   </Grid>
+  <Window.Styles>
+    <Style Selector="ListBox.gamesList">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.gamesList > ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="ListBox.gamesList > ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.gamesList > ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.gamesList > ListBoxItem:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.gamesList > ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </Window.Styles>
 </Window>

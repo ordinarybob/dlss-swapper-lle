@@ -127,7 +127,7 @@ internal sealed class ManualLaunchSetupDialog : EasyContentDialog
                     defaultPath: draft.Game.InstallPath);
                 if (!string.IsNullOrEmpty(path))
                 {
-                    if (ManualLaunchManifest.IsExcluded(path)) throw new IOException("That executable is excluded from game launching.");
+                    if (ManualLaunchManifest.IsExcluded(path, draft.Game.InstallPath)) throw new IOException("That executable is excluded from game launching.");
                     SelectPath(path);
                 }
             }

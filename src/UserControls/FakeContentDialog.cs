@@ -302,6 +302,10 @@ public class FakeContentDialog : Control
     void HideImplementation(ContentDialogResult contentDialogResult)
     {
         _ = VisualStateManager.GoToState(this, "DialogHidden", true);
+        if (Parent is Panel parentPanel)
+        {
+            parentPanel.Children.Remove(this);
+        }
         _ = taskCompletionSource.TrySetResult(contentDialogResult);
     }
 

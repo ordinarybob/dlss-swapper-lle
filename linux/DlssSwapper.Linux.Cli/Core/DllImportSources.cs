@@ -38,14 +38,29 @@ public static class DllImportSources
                     using var archive = ZipFile.OpenRead(path);
                     var files = archive.Entries.Where(entry => entry.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).ToArray();
                     if (files.Length == 0) throw new IOException(T("Linux_ImportZipEmpty", "The ZIP contains no DLL files."));
-                    if (files.Length > 1000 || files.Any(file => file.Length > MaximumDllBytes)
+                    if (files.Length > 1000 || files.Any(file => file.Length < 0 || file.Length > MaximumDllBytes)
                         || files.Sum(file => file.Length) > MaximumArchiveExpandedBytes)
                         throw new IOException(T("Linux_ImportZipTooLarge", "The ZIP exceeds the supported import size or entry limit."));
+                    var archiveBytesRead = 0L;
+                    var archiveLimitExceeded = false;
                     foreach (var file in files)
                     {
                         var source = $"{path}: {file.FullName}";
+                        if (archiveLimitExceeded)
+                        {
+                            results.Add(new(source, false, T("Linux_ImportZipTooLarge", "The ZIP exceeds the supported import size or entry limit.")));
+                            continue;
+                        }
                         if (token.IsCancellationRequested) { results.Add(new(source, false, T("Linux_ImportCancelled", "Not imported: cancelled."))); continue; }
-                        try { await using var stream = file.Open(); await ReadOne(file.Name, source, stream); }
+                        try { await using var stream = file.Open(); await ReadOne(file.Name, source, stream, count =>
+                        {
+                            if (archiveBytesRead > MaximumArchiveExpandedBytes - count)
+                            {
+                                archiveLimitExceeded = true;
+                                throw new IOException(T("Linux_ImportZipTooLarge", "The ZIP exceeds the supported import size or entry limit."));
+                            }
+                            archiveBytesRead += count;
+                        }); }
                         catch (Exception ex) when (ex is IOException or InvalidDataException) { results.Add(new(source, false, ex.Message)); }
                     }
                 }
@@ -56,17 +71,18 @@ public static class DllImportSources
         }
         return results;
 
-        async Task ReadOne(string name, string source, Stream stream)
+        async Task ReadOne(string name, string source, Stream stream, Action<int>? onChunkRead = null)
         {
             try
             {
-                // Copy with a hard streaming limit: ZIP metadata is not a trusted allocation size.
+                // Copy with hard per-entry and per-archive streaming limits: ZIP metadata is not a trusted size.
                 using var buffer = new MemoryStream();
                 var chunk = new byte[81920];
                 int read;
                 while ((read = await stream.ReadAsync(chunk, token).ConfigureAwait(false)) != 0)
                 {
                     if (buffer.Length + read > MaximumDllBytes) throw new IOException(T("Linux_ImportDllTooLarge", "DLL exceeds the supported size limit."));
+                    onChunkRead?.Invoke(read);
                     await buffer.WriteAsync(chunk.AsMemory(0, read), token).ConfigureAwait(false);
                 }
                 buffer.Position = 0;

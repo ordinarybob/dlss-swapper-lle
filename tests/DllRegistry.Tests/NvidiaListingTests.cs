@@ -1,54 +1,63 @@
-using DLSS_Swapper.Data.NVIDIA;
 using System.Text;
+using DLSS_Swapper.Data.NVIDIA;
+using Xunit;
 
-internal static class NvidiaListingTests
+namespace DllRegistry.Tests;
+
+public sealed class NvidiaListingTests
 {
-    public static async Task RunAsync()
+    const string RootUrl = "https://example.invalid";
+
+    static string Page(bool more, string key, string marker = "") =>
+        $"<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><IsTruncated>{more.ToString().ToLowerInvariant()}</IsTruncated><NextMarker>{marker}</NextMarker><Contents><Key>{key}</Key><Size>1</Size></Contents></ListBucketResult>";
+
+    [Fact]
+    public async Task ReadAllAsync_FollowsEscapedMarkersLastKeyFallbackRejectsLoopAndRespectsCancellation()
     {
-        const string root = "https://example.invalid";
-        static string Page(bool more, string key, string marker = "") =>
-            $"<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><IsTruncated>{more.ToString().ToLowerInvariant()}</IsTruncated><NextMarker>{marker}</NextMarker><Contents><Key>{key}</Key><Size>1</Size></Contents></ListBucketResult>";
-        void Check(bool value)
-        {
-            if (!value) throw new Exception("NVIDIA pagination contract failed.");
-        }
         var requests = new List<string>();
-        async Task Download(string url, Stream output, CancellationToken token)
-        {
-            requests.Add(url);
-            await output.WriteAsync(Encoding.UTF8.GetBytes(requests.Count == 1
-                ? Page(true, "first/key", "next/key") : Page(false, "second/key")), token);
-        }
-        var result = await ListBucketResult.ReadAllAsync(root, Download, default);
-        Check(result.Count == 2 && result[1].Key == "second/key");
-        Check(requests.SequenceEqual(new[] { root, root + "?marker=next%2Fkey" }));
+        var result = await ListBucketResult.ReadAllAsync(
+            RootUrl,
+            async (url, output, token) =>
+            {
+                requests.Add(url);
+                var xml = requests.Count == 1 ? Page(true, "first/key", "next/key") : Page(false, "second/key");
+                await output.WriteAsync(Encoding.UTF8.GetBytes(xml), token);
+            },
+            CancellationToken.None);
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal("second/key", result[1].Key);
+        Assert.Equal([RootUrl, RootUrl + "?marker=next%2Fkey"], requests);
+
         requests.Clear();
-        result = await ListBucketResult.ReadAllAsync(root, async (url, output, token) =>
-        {
-            requests.Add(url);
-            await output.WriteAsync(Encoding.UTF8.GetBytes(Page(requests.Count == 1, "last/key")), token);
-        }, default);
-        Check(requests[1] == root + "?marker=last%2Fkey");
-        try
-        {
-            await ListBucketResult.ReadAllAsync(root, async (_, output, token) =>
-                await output.WriteAsync(Encoding.UTF8.GetBytes(Page(true, "same")), token), default);
-            throw new Exception("Repeated marker was accepted.");
-        }
-        catch (InvalidDataException) { }
+        _ = await ListBucketResult.ReadAllAsync(
+            RootUrl,
+            async (url, output, token) =>
+            {
+                requests.Add(url);
+                await output.WriteAsync(Encoding.UTF8.GetBytes(Page(requests.Count == 1, "last/key")), token);
+            },
+            CancellationToken.None);
+        Assert.Equal(RootUrl + "?marker=last%2Fkey", requests[1]);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            ListBucketResult.ReadAllAsync(
+                RootUrl,
+                async (_, output, token) => await output.WriteAsync(Encoding.UTF8.GetBytes(Page(true, "same")), token),
+                CancellationToken.None));
+
         using var cancel = new CancellationTokenSource();
         var calls = 0;
-        try
-        {
-            await ListBucketResult.ReadAllAsync(root, async (_, output, token) =>
-            {
-                calls++;
-                await output.WriteAsync(Encoding.UTF8.GetBytes(Page(true, "first")), token);
-                cancel.Cancel();
-            }, cancel.Token);
-            throw new Exception("Cancellation was ignored.");
-        }
-        catch (OperationCanceledException) { Check(calls == 1); }
-        Console.WriteLine("NVIDIA listing: multiple pages, escaped markers, last-key fallback, repeated-marker rejection and cancellation passed.");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ListBucketResult.ReadAllAsync(
+                RootUrl,
+                async (_, output, token) =>
+                {
+                    calls++;
+                    await output.WriteAsync(Encoding.UTF8.GetBytes(Page(true, "first")), token);
+                    cancel.Cancel();
+                },
+                cancel.Token));
+        Assert.Equal(1, calls);
     }
 }

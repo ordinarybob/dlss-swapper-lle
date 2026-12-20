@@ -1,10 +1,12 @@
 using DlssSwapper.Linux.Cli.Core;
+using Xunit;
 
 namespace DlssSwapper.Linux.Tests;
 
-internal static class BatchHistoryTests
+public sealed class BatchHistoryTests
 {
-    internal static Task RunAsync()
+    [Fact]
+    public void BatchHistory_SavesTogetherOrPreservesPriorState()
     {
         var root = Path.Combine(Path.GetTempPath(), "lle-batch-history-" + Guid.NewGuid().ToString("N"));
         try
@@ -12,21 +14,31 @@ internal static class BatchHistoryTests
             var library = new PersistentLibrary(new LibraryStateStore(root));
             library.UpdateState(state => state.CardSize = 7);
             var results = Enumerable.Range(0, 3).Select(index => new OperationResult(
-                new SelectedGame(index.ToString(), Path.Combine(root, "game" + index), null), "DLSS", "nvngx_dlss.dll", index == 0,
-                index == 0 ? "Updated." : "Cancelled.", index == 0 ? OperationOutcome.Completed : OperationOutcome.Cancelled)).ToArray();
+                new SelectedGame(index.ToString(), Path.Combine(root, "game" + index), null),
+                "DLSS",
+                "nvngx_dlss.dll",
+                index == 0,
+                index == 0 ? "Updated." : "Cancelled.",
+                index == 0 ? OperationOutcome.Completed : OperationOutcome.Cancelled)).ToArray();
             using (var held = new FileStream(Path.Combine(root, ".state.write.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
-                try { library.RecordOperationHistory(results, "Batch update result"); throw new Exception("Locked history save succeeded"); }
-                catch (IOException) { }
-                if (library.State.GameHistory.Count != 0) throw new Exception("Failed batch history left partial in-memory records");
+                Assert.Throws<IOException>(() => library.RecordOperationHistory(results, "Batch update result"));
+                Assert.Empty(library.State.GameHistory);
             }
-            if (new PersistentLibrary(new LibraryStateStore(root)).State.GameHistory.Count != 0) throw new Exception("Failed history persisted records");
+
+            Assert.Empty(new PersistentLibrary(new LibraryStateStore(root)).State.GameHistory);
             library.RecordOperationHistory(results, "Batch update result");
             var saved = new PersistentLibrary(new LibraryStateStore(root)).State;
-            if (saved.GameHistory.Count != 3 || saved.CardSize != 7 || saved.GameHistory.Count(item => item.Version == "Cancelled.") != 2)
-                throw new Exception("Batch history lost results or unrelated settings");
+            Assert.Equal(3, saved.GameHistory.Count);
+            Assert.Equal(7, saved.CardSize);
+            Assert.Equal(2, saved.GameHistory.Count(item => item.Version == "Cancelled."));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
-        return Task.CompletedTask;
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
     }
 }

@@ -12,7 +12,6 @@ namespace DLSS_Swapper.Pages;
 public partial class AcknowledgementsPageModel : ObservableObject
 {
     public const string AcknowledgementsPrefix = "DLSS_Swapper.Acknowledgements.";
-    readonly WeakReference<AcknowledgementsPage> _weakPage;
 
     public List<Acknowledgement> Acknowlegements { get; } = new List<Acknowledgement>();
 
@@ -25,8 +24,6 @@ public partial class AcknowledgementsPageModel : ObservableObject
 
     public AcknowledgementsPageModel(AcknowledgementsPage page)
     {
-        _weakPage = new WeakReference<AcknowledgementsPage>(page);
-
         var nameOrder = new string[]
         {
             "You",

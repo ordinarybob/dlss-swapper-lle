@@ -27,9 +27,9 @@ internal class ProxySettings
                     var proxyEncodedDetails = proxySettings.Password.Split('|');
                     if (proxyEncodedDetails.Length == 3)
                     {
-                        Settings.ProxySettings.Server = Encoding.UTF8.GetString(Convert.FromBase64String(proxyEncodedDetails[0]));
-                        Settings.ProxySettings.Username = Encoding.UTF8.GetString(Convert.FromBase64String(proxyEncodedDetails[1]));
-                        Settings.ProxySettings.Password = Encoding.UTF8.GetString(Convert.FromBase64String(proxyEncodedDetails[2]));
+                        Server = Encoding.UTF8.GetString(Convert.FromBase64String(proxyEncodedDetails[0]));
+                        Username = Encoding.UTF8.GetString(Convert.FromBase64String(proxyEncodedDetails[1]));
+                        Password = Encoding.UTF8.GetString(Convert.FromBase64String(proxyEncodedDetails[2]));
                     }
                 }
             }
@@ -53,7 +53,9 @@ internal class ProxySettings
                 || string.IsNullOrWhiteSpace(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo)
                 || uri.AbsolutePath != "/" || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment)))
                 return false;
-            if (!string.IsNullOrEmpty(password) && string.IsNullOrWhiteSpace(username)) return false;
+            if ((!string.IsNullOrEmpty(password) && string.IsNullOrWhiteSpace(username))
+                || (!string.IsNullOrEmpty(username) && string.IsNullOrWhiteSpace(username)))
+                return false;
             var vault = new Windows.Security.Credentials.PasswordVault();
 
             if (server is not null)
@@ -65,9 +67,9 @@ internal class ProxySettings
 
                 vault.Add(new Windows.Security.Credentials.PasswordCredential("DLSS Swapper", "proxy", $"{proxyServer}|{proxyUsername}|{proxyPassword}"));
 
-                Settings.ProxySettings.Server = server;
-                Settings.ProxySettings.Username = username ?? string.Empty;
-                Settings.ProxySettings.Password = password ?? string.Empty;
+                Server = server;
+                Username = username ?? string.Empty;
+                Password = password ?? string.Empty;
             }
             else
             {
@@ -80,9 +82,9 @@ internal class ProxySettings
                     vault.Remove(proxyCredentails);
                 }
 
-                Settings.ProxySettings.Server = string.Empty;
-                Settings.ProxySettings.Username = string.Empty;
-                Settings.ProxySettings.Password = string.Empty;
+                Server = string.Empty;
+                Username = string.Empty;
+                Password = string.Empty;
             }
             return true;
         }

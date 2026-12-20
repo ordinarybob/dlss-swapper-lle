@@ -11,7 +11,7 @@ public static class LibraryStartup
         string version, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
-        if (library.State.LastLaunchVersion == version) return null;
+        if (library.ReadState(state => state.LastLaunchVersion) == version) return null;
         var path = Path.Combine(library.StateDirectory, "manifest.json");
         // A fresh installation already loaded its bundled catalog. Existing installations
         // refresh from the catalog source, never by comparing embedded/cached byte lengths.

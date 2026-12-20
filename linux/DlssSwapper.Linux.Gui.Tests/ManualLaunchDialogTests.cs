@@ -5,13 +5,17 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class ManualLaunchDialogTests
+[Collection("Avalonia")]
+public sealed class ManualLaunchDialogTests(AvaloniaHeadlessFixture fixture)
 {
-    internal static void Run(Window owner, string fixtureRoot, string? screenshot = null)
+    [Fact]
+    public void ManualLaunchSetup_SupportsRankingOptionsApplyPartialSaveAndCancellation() => fixture.RunWithOwner((owner, fixtureRoot) =>
     {
+        string? screenshot = null;
         var root = Path.Combine(fixtureRoot, "Citron"); Directory.CreateDirectory(root);
         foreach (var name in new[] { "citron.exe", "citron-cmd.exe", "GameHelper.exe", "setup.exe" })
             File.WriteAllBytes(Path.Combine(root, name), [1,2,3]);
@@ -165,7 +169,34 @@ internal static class ManualLaunchDialogTests
         Click(setup, "Skip and close"); Until(() => cancelled.IsCompleted);
         Dispatcher.UIThread.RunJobs();
         Console.WriteLine("PASS headless 45-game launch list: bounded layout, ranking, options, Apply, unselected-row warning and close, discard, save failure/retry, partial save and scan cancellation");
-    }
+    });
+
+    [Fact]
+    public void ManualLaunchOptions_TrailingNewlines_DoNotProduceEmptyArguments() => fixture.RunWithOwner((owner, root) =>
+    {
+        var cases = new (string Input, string[] Expected)[]
+        {
+            ("--flag\nvalue\n", ["--flag", "value"]),
+            ("--flag\r\nvalue\r\n\r\n", ["--flag", "value"]),
+            ("\n\n", []),
+            ("a\n\nb\n", ["a", "", "b"]),
+        };
+
+        foreach (var (input, expected) in cases)
+        {
+            var draft = new ManualGameLaunch("/bin/true", root, [], ManualLaunchKind.Native);
+            var window = new ManualLaunchOptionsWindow("Fixture", draft);
+            var result = window.ShowDialog<ManualGameLaunch?>(owner);
+            TestUi.Flush();
+            window.GetVisualDescendants().OfType<TextBox>().Single(field => field.Name == "LaunchArguments").Text = input;
+            Click(window, "Done");
+            Until(() => result.IsCompleted);
+            var launch = result.GetAwaiter().GetResult();
+            Check(launch is not null && launch.Arguments.SequenceEqual(expected),
+                $"Arguments mismatch for input '{input.Replace("\r", "\\r").Replace("\n", "\\n")}': got [{string.Join(", ", (launch?.Arguments ?? []).Select(arg => $"\"{arg}\""))}]");
+        }
+    });
+
     private static ComboBox Choice(Window window, string root) => window.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "LaunchChoice" && Equals(control.Tag, root));
     private static Button Button(Window window, string name) => window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name));
     private static void CheckActionsAtMinimum(Window window, params string[] names)

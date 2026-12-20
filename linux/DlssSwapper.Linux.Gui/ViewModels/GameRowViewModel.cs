@@ -1,11 +1,14 @@
-using DlssSwapper.Linux.Cli.Core;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using DlssSwapper.Linux.Cli.Core;
 
 namespace DlssSwapper.Linux.Gui.ViewModels;
 
 public sealed class GameRowViewModel : ObservableObject
 {
     private bool _isSelected;
+    private bool _isBatchMode;
+    private int _realizedCount;
     private string _scanSummary = LanguageAppearance.Get("Linux_NotScanned", "Not scanned");
     private string _scanDetail = LanguageAppearance.Get("Linux_ScanHint", "Select this game, then scan it.");
     private bool _hasCustomCover;
@@ -24,6 +27,19 @@ public sealed class GameRowViewModel : ObservableObject
     }
 
     public SelectedGame Game { get; private set; }
+
+    internal bool IsRealized => Volatile.Read(ref _realizedCount) > 0;
+
+    public void UpdateGame(SelectedGame game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        Game = game;
+        if (ScanResult is not null) ScanResult = ScanResult with { Game = Game };
+        OnPropertyChanged(nameof(Game));
+        OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(Source));
+        OnPropertyChanged(nameof(ScanResult));
+    }
 
     public void SetTitle(string title)
     {
@@ -48,6 +64,12 @@ public sealed class GameRowViewModel : ObservableObject
     {
         get => _isSelected;
         set => SetProperty(ref _isSelected, value);
+    }
+
+    public bool IsBatchMode
+    {
+        get => _isBatchMode;
+        set => SetProperty(ref _isBatchMode, value);
     }
 
     public string ScanSummary
@@ -154,6 +176,16 @@ public sealed class GameRowViewModel : ObservableObject
         OnPropertyChanged(nameof(CustomCoverActionText));
     }
 
+    public void SetArtworkPath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArtworkPath = path;
+        if (IsRealized || CoverBitmapCache.Shared.HasCapacity)
+        {
+            EnsureArtworkLoaded();
+        }
+    }
+
     public void SetArtwork(string path, Action? beforeApply = null)
     {
         var next = new Bitmap(path);
@@ -162,15 +194,96 @@ public sealed class GameRowViewModel : ObservableObject
         var previous = CoverImage;
         ArtworkPath = path;
         CoverImage = next;
-        previous?.Dispose();
+        CoverBitmapCache.Shared.Touch(this);
+        DisposeBitmapDeferred(previous);
     }
 
-    public void ClearArtwork()
+    internal void OnContainerPrepared()
     {
+        Interlocked.Increment(ref _realizedCount);
+        if (CoverImage is not null)
+        {
+            CoverBitmapCache.Shared.Touch(this);
+        }
+        else if (ArtworkPath is not null)
+        {
+            EnsureArtworkLoaded();
+        }
+    }
+
+    internal void OnContainerClearing()
+    {
+        while (true)
+        {
+            var current = Volatile.Read(ref _realizedCount);
+            if (current <= 0) return;
+            if (Interlocked.CompareExchange(ref _realizedCount, current - 1, current) == current) return;
+        }
+    }
+
+    internal void EnsureArtworkLoaded()
+    {
+        var path = ArtworkPath;
+        if (CoverImage is not null || string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        if (!File.Exists(path))
+        {
+            ArtworkPath = null;
+            return;
+        }
+
+        try
+        {
+            var next = new Bitmap(path);
+            CoverImage = next;
+            CoverBitmapCache.Shared.Touch(this);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+        {
+            AppLog.Write(ApplicationLogLevel.Warning, $"Could not reload cached artwork for {Name}: {error.Message}");
+            ArtworkPath = null;
+        }
+    }
+
+    internal void EvictArtwork()
+    {
+        var previous = CoverImage;
+        if (previous is null)
+        {
+            return;
+        }
+
+        CoverImage = null;
+        DisposeBitmapDeferred(previous);
+    }
+
+    public void ClearArtwork(bool disposeImmediately = false)
+    {
+        CoverBitmapCache.Shared.Remove(this);
         var previous = CoverImage;
         ArtworkPath = null;
         CoverImage = null;
-        previous?.Dispose();
+        if (disposeImmediately)
+        {
+            previous?.Dispose();
+        }
+        else
+        {
+            DisposeBitmapDeferred(previous);
+        }
+    }
+
+    private static void DisposeBitmapDeferred(Bitmap? bitmap)
+    {
+        if (bitmap is null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(bitmap.Dispose, DispatcherPriority.Background);
     }
 
     public void SetScanResult(ScanResult scan)

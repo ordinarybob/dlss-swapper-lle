@@ -106,16 +106,15 @@ internal partial class SteamGame : Game
     async Task<bool> DownloadDirectCoverAsync(string url)
     {
         var directCoverImage = GetDirectCoverDestination();
-        var temporaryPath = directCoverImage + ".download";
         try
         {
-            using (var fileStream = File.Create(temporaryPath))
+            using (var staged = new StagedOutputFile(directCoverImage))
             {
                 var fileDownloader = new FileDownloader(url, 0);
-                await fileDownloader.DownloadFileToStreamAsync(fileStream).ConfigureAwait(false);
+                await fileDownloader.DownloadFileToStreamAsync(staged.Stream).ConfigureAwait(false);
+                staged.Commit(overwrite: true);
             }
 
-            File.Move(temporaryPath, directCoverImage, true);
             ClearMissingArtworkMarker();
             UseLocalCoverImage(directCoverImage);
             return true;
@@ -123,13 +122,6 @@ internal partial class SteamGame : Game
         catch
         {
             return false;
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
         }
     }
 
@@ -302,6 +294,12 @@ internal partial class SteamGame : Game
 
         try
         {
+            var installVolumeRoot = Path.GetPathRoot(installPath);
+            if (string.IsNullOrWhiteSpace(installVolumeRoot) || IsSystemDriveRoot(installVolumeRoot))
+            {
+                return null;
+            }
+
             DirectoryInfo? currentDirectory = new DirectoryInfo(installPath);
             while (currentDirectory is not null
                 && currentDirectory.Name.Equals("steamapps", StringComparison.OrdinalIgnoreCase) == false)
@@ -324,12 +322,6 @@ internal partial class SteamGame : Game
             // volume. Reuse the established sibling cache when that volume has
             // a root-level SteamLibrary, without creating root folders on an
             // unrelated drive.
-            var installVolumeRoot = Path.GetPathRoot(installPath);
-            if (string.IsNullOrWhiteSpace(installVolumeRoot))
-            {
-                return null;
-            }
-
             var rootSteamLibrary = new DirectoryInfo(
                 Path.Combine(installVolumeRoot, "SteamLibrary"));
             var existingSharedCache = Path.Combine(
@@ -346,11 +338,21 @@ internal partial class SteamGame : Game
         }
     }
 
+    static bool IsSystemDriveRoot(string volumeRoot)
+    {
+        var systemRoot = Path.GetPathRoot(Environment.SystemDirectory);
+        return string.IsNullOrWhiteSpace(systemRoot) == false
+            && Path.TrimEndingDirectorySeparator(volumeRoot).Equals(
+                Path.TrimEndingDirectorySeparator(systemRoot),
+                StringComparison.OrdinalIgnoreCase);
+    }
+
     static string? GetRootLevelSharedArtworkCacheDirectory(DirectoryInfo libraryDirectory)
     {
         var volumeRoot = Path.GetPathRoot(libraryDirectory.FullName);
         var libraryParent = libraryDirectory.Parent?.FullName;
         if (string.IsNullOrWhiteSpace(volumeRoot)
+            || IsSystemDriveRoot(volumeRoot)
             || string.IsNullOrWhiteSpace(libraryParent)
             || Path.TrimEndingDirectorySeparator(volumeRoot).Equals(
                 Path.TrimEndingDirectorySeparator(libraryParent),

@@ -122,7 +122,7 @@ public partial class BatchDllPickerControlModel : ObservableObject
         parentDialog.IsPrimaryButtonEnabled = false;
 
         var detectedTypes = games
-            .SelectMany(game => game.GameAssets)
+            .SelectMany(game => game.GetGameAssetsSnapshot())
             .Select(asset => asset.AssetType)
             .Distinct()
             .OrderBy(type => (int)type);
@@ -164,7 +164,7 @@ public partial class BatchDllPickerControlModel : ObservableObject
         }
 
         var detectedTypes = games
-            .SelectMany(game => game.GameAssets)
+            .SelectMany(game => game.GetGameAssetsSnapshot())
             .Select(asset => asset.AssetType)
             .ToHashSet();
 

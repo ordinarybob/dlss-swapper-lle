@@ -29,6 +29,14 @@ public sealed partial class SettingsPage : UserControl
     private readonly TextBlock _validation;
 
     public bool WasReset { get; private set; }
+    public bool DiscoverySettingsChanged { get; private set; }
+
+    public bool ConsumeDiscoverySettingsChanged()
+    {
+        var changed = DiscoverySettingsChanged;
+        DiscoverySettingsChanged = false;
+        return changed;
+    }
 
     public SettingsPage()
     {
@@ -56,9 +64,10 @@ public sealed partial class SettingsPage : UserControl
         languages.SelectedIndex = Array.IndexOf(Translations.Languages.ToArray(), library.State.Language);
         if (languages.SelectedIndex < 0) languages.SelectedIndex = 7;
 
-        _hddMode.IsChecked = library.State.HddMode;
-        FindRequired<NumericUpDown>("ScanConcurrencyInput").Value = library.State.Performance.ScanConcurrency;
-        FindRequired<NumericUpDown>("ArtworkConcurrencyInput").Value = library.State.Performance.ArtworkConcurrency;
+        _hddMode.IsChecked = library.GetHddModeSnapshot();
+        var performance = library.GetPerformanceSnapshot();
+        FindRequired<NumericUpDown>("ScanConcurrencyInput").Value = performance.ScanConcurrency;
+        FindRequired<NumericUpDown>("ArtworkConcurrencyInput").Value = performance.ArtworkConcurrency;
         FindRequired<NumericUpDown>("BatchConcurrencyInput").Value = Math.Clamp(library.State.BatchSwapConcurrency, 1, 26);
         FindRequired<NumericUpDown>("UiBatchInput").Value = library.State.UiCollectionBatchSize;
         FindRequired<CheckBox>("AllowDebugCheckBox").IsChecked = library.State.AllowDebugDlls;
@@ -72,8 +81,8 @@ public sealed partial class SettingsPage : UserControl
             FastScanPatternIndex.BuiltInPatterns.Select(DisplayPattern));
         _customPatterns.Text = string.Join(
             Environment.NewLine,
-            library.State.CustomScanPatterns.Select(DisplayPattern));
-        FindRequired<TextBox>("IgnoredPathsTextBox").Text = string.Join(Environment.NewLine, library.State.IgnoredPaths);
+            library.GetCustomScanPatternsSnapshot().Select(DisplayPattern));
+        FindRequired<TextBox>("IgnoredPathsTextBox").Text = string.Join(Environment.NewLine, library.GetIgnoredPathsSnapshot());
         var logLevel = FindRequired<ComboBox>("ApplicationLogLevelComboBox");
         logLevel.ItemsSource = Enum.GetNames<ApplicationLogLevel>();
         logLevel.ItemTemplate = new FuncDataTemplate<string>((level, _) => new TextBlock
@@ -98,6 +107,7 @@ public sealed partial class SettingsPage : UserControl
         _mediaWikiEndpoint.Text = LinuxLibraryState.DefaultMediaWikiApiEndpoint;
         _mediaWikiHost.Text = LinuxLibraryState.DefaultMediaWikiImageHost;
         _validation.Text = string.Empty;
+        SaveLive(allowHidden: true);
     }
 
     private void ResetPerformanceDefaults_Click(object? sender, RoutedEventArgs e)
@@ -181,8 +191,12 @@ public sealed partial class SettingsPage : UserControl
 
         try
         {
+        var additionalSteamRoots = ParseLines(_additionalSteamRoots.Text);
+        if (additionalSteamRoots.Any(path => !System.IO.Path.IsPathFullyQualified(path)))
+            throw new System.IO.IOException(LanguageAppearance.Get("Linux_SettingsSteamRootsInvalid", "Additional Steam folders must be absolute paths, one per line."));
         var prefixes = ParseLines(FindRequired<TextBox>("ProviderPrefixesTextBox").Text);
         var ignoredPaths = GameViewPolicy.NormalizeIgnoredPaths(ParseLines(FindRequired<TextBox>("IgnoredPathsTextBox").Text));
+        var customScanPatterns = ParseLines(_customPatterns.Text);
         var directories = ParseLines(FindRequired<TextBox>("LegendaryDirectoriesTextBox").Text);
         var heroicDirectories = ParseLines(FindRequired<TextBox>("HeroicDirectoriesTextBox").Text);
         if (heroicDirectories.Any(path => !System.IO.Path.IsPathFullyQualified(path) || new System.IO.DirectoryInfo(path).Name != "heroic"))
@@ -192,8 +206,16 @@ public sealed partial class SettingsPage : UserControl
             throw new System.IO.IOException(LanguageAppearance.Get("Linux_SettingsHeroicExeInvalid", "The Heroic executable path must be absolute, or blank to use PATH."));
         if (prefixes.Concat(directories).Any(path => !System.IO.Path.IsPathFullyQualified(path)))
             throw new System.IO.IOException(LanguageAppearance.Get("Linux_SettingsProviderFoldersInvalid", "Provider folders must be absolute paths, one per line. Missing or disconnected folders can remain saved."));
+        var discoveryChanged = false;
         _library.UpdateState(state =>
         {
+            discoveryChanged =
+                !state.AdditionalSteamRoots.SequenceEqual(additionalSteamRoots, PathComparers.FileSystemPath)
+                || !state.ProviderWinePrefixes.SequenceEqual(prefixes, PathComparers.FileSystemPath)
+                || !state.LegendaryConfigDirectories.SequenceEqual(directories, PathComparers.FileSystemPath)
+                || !state.HeroicConfigDirectories.SequenceEqual(heroicDirectories, PathComparers.FileSystemPath)
+                || !state.CustomScanPatterns.SequenceEqual(customScanPatterns, StringComparer.Ordinal)
+                || !state.IgnoredPaths.SequenceEqual(ignoredPaths, PathComparers.FileSystemPath);
             state.HddMode = _hddMode.IsChecked == true;
             state.Language = Translations.Languages[Math.Max(0, FindRequired<ComboBox>("LanguageComboBox").SelectedIndex)];
             state.HasSelectedStorageProfile = true;
@@ -208,15 +230,19 @@ public sealed partial class SettingsPage : UserControl
                 _gridCardSize.Value ?? ResponsiveGridLayout.DefaultCardSize);
             state.MediaWikiApiEndpoint = endpoint;
             state.MediaWikiImageHost = host;
-            state.CustomScanPatterns = ParseLines(_customPatterns.Text).ToList();
+            state.CustomScanPatterns = customScanPatterns.ToList();
             state.IgnoredPaths = ignoredPaths;
             state.ApplicationLoggingLevel = FindRequired<ComboBox>("ApplicationLogLevelComboBox").SelectedItem as string ?? "Error";
-            state.AdditionalSteamRoots = ParseLines(_additionalSteamRoots.Text).ToList();
+            state.AdditionalSteamRoots = additionalSteamRoots.ToList();
             state.ProviderWinePrefixes = prefixes.ToList();
             state.LegendaryConfigDirectories = directories.ToList();
             state.HeroicConfigDirectories = heroicDirectories.ToList();
             state.HeroicExecutable = string.IsNullOrEmpty(heroicExecutable) ? null : heroicExecutable;
         });
+        if (discoveryChanged)
+        {
+            DiscoverySettingsChanged = true;
+        }
         if (!string.Equals(LanguageAppearance.Current?.Language, _library.State.Language, StringComparison.OrdinalIgnoreCase))
             LanguageAppearance.Apply(_library.State.Language);
         AppLog.ChangeLevel(_library.State.ApplicationLoggingLevel);
@@ -230,15 +256,28 @@ public sealed partial class SettingsPage : UserControl
         this.FindControl<T>(name)
         ?? throw new InvalidOperationException($"Required settings control '{name}' is missing.");
 
-    private async void AddIgnoredPath_Click(object? sender, RoutedEventArgs e)
+    private async void AddIgnoredPath_Click(object? sender, RoutedEventArgs e) =>
+        await AddIgnoredPathsAsync(async () =>
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = true });
+            return folders.Select(folder => folder.TryGetLocalPath()
+                ?? throw new IOException(LanguageAppearance.Get("Linux_GuiRemainingLocalFolder", "Choose a local folder."))).ToArray();
+        });
+
+    internal async Task AddIgnoredPathsAsync(Func<Task<IReadOnlyList<string>>> pickFolders)
     {
         try
         {
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = true });
+            var paths = await pickFolders();
+            if (paths.Count == 0)
+            {
+                return;
+            }
             var input = FindRequired<TextBox>("IgnoredPathsTextBox");
             input.Text = string.Join(Environment.NewLine, ParseLines(input.Text)
-                .Concat(folders.Select(folder => folder.TryGetLocalPath() ?? throw new IOException(LanguageAppearance.Get("Linux_GuiRemainingLocalFolder", "Choose a local folder."))))
+                .Concat(paths)
                 .Distinct(PathComparers.FileSystemPath));
+            SaveLive(allowHidden: true);
         }
         catch (Exception error) { AppLog.Write(ApplicationLogLevel.Error, error.Message); _validation.Text = error.Message; }
     }

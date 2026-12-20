@@ -35,7 +35,7 @@ internal static class WinTrust
     internal static extern WinVerifyTrustResult WinVerifyTrust(
         [In] IntPtr hwnd,
         [In][MarshalAs(UnmanagedType.LPStruct)] Guid pgActionID,
-        [In] WinTrustData pWVTData
+        ref WinTrustData pWVTData
     );
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -217,7 +217,7 @@ internal static class WinTrust
 
             };
 
-            lStatus = WinVerifyTrust(IntPtr.Zero, policyGuid, winTrustData);
+            lStatus = WinVerifyTrust(IntPtr.Zero, policyGuid, ref winTrustData);
             trustStateOpened = true;
 
             switch (lStatus)
@@ -275,7 +275,7 @@ internal static class WinTrust
             {
                 // Any hWVTStateData must be released by a call with close.
                 winTrustData.dwStateAction = WinTrustDataStateAction.Close;
-                _ = WinVerifyTrust(IntPtr.Zero, policyGuid, winTrustData);
+                _ = WinVerifyTrust(IntPtr.Zero, policyGuid, ref winTrustData);
             }
 
             winTrustData.Dispose();

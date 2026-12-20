@@ -5,12 +5,15 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class DllRestoreDialogTests
+[Collection("Avalonia")]
+public sealed class DllRestoreDialogTests(AvaloniaHeadlessFixture fixture)
 {
-    internal static void Run(Window owner, string fixtureRoot)
+    [Fact]
+    public void DllRestoreDialog_RestoresOriginalCancelsAndRescansOffline() => fixture.RunWithOwner((owner, fixtureRoot) =>
     {
         var root = Path.Combine(fixtureRoot, "offline-restore"); Directory.CreateDirectory(root);
         var target = Path.Combine(root, "nvngx_dlss.dll");
@@ -48,7 +51,7 @@ internal static class DllRestoreDialogTests
         Check(scan.Dlls.Count == 1 && scan.Dlls[0].Md5 == DllScanner.ComputeMd5(target), "Catalog-free rescan failed");
         Click(window, "Close"); Check(closed.IsCompleted, "Restore failed to close");
         Console.WriteLine("PASS headless catalog-free original restore/cancel/rescan (not native Linux acceptance)");
-    }
+    });
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     private static void CheckActions(Window window)
     {

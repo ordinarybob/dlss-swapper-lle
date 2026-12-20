@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using DLSS_Swapper.Helpers;
 using DLSS_Swapper.UserControls;
+using NvAPIWrapper.Native.General;
 
 namespace DLSS_Swapper.Data;
 
@@ -15,88 +16,104 @@ internal static class BatchPresetUpdateWorkflow
         ArgumentNullException.ThrowIfNull(games);
         ArgumentNullException.ThrowIfNull(selections);
 
-        var results = new List<BatchSwapResult>();
-        foreach (var game in games)
+        return await Task.Run(() =>
         {
-            await Task.Yield();
-            bool profileChecked = false, hasProfile = false;
-            foreach (var selection in selections)
+            var results = new List<BatchSwapResult>();
+            foreach (var game in games)
             {
-                if (HasMatchingDll(game, selection.Kind) == false)
+                bool profileChecked = false, hasProfile = false;
+                foreach (var selection in selections)
                 {
-                    continue;
-                }
-
-                var actionLabel = ResourceHelper.GetFormattedResourceTemplate(
-                    "GamesPage_Batch_DllLabelTemplate",
-                    GetPresetName(selection.Kind),
-                    selection.DisplayName);
-
-                try
-                {
-                    if (!profileChecked)
+                    if (HasMatchingDll(game, selection.Kind) == false)
                     {
-                        hasProfile = NVAPIHelper.Instance.FindGameProfile(game) is not null;
-                        profileChecked = true;
-                    }
-                    if (!hasProfile)
-                    {
-                        results.Add(CreateResult(
-                            game,
-                            BatchSwapStatus.Skipped,
-                            actionLabel,
-                            "GamesPage_Batch_Skipped_NoNvidiaProfile"));
                         continue;
                     }
 
-                    var current = GetCurrentPreset(game, selection.Kind);
-                    if (current.Success == false)
+                    var actionLabel = ResourceHelper.GetFormattedResourceTemplate(
+                        "GamesPage_Batch_DllLabelTemplate",
+                        GetPresetName(selection.Kind),
+                        selection.DisplayName);
+
+                    try
                     {
+                        if (!profileChecked)
+                        {
+                            hasProfile = NVAPIHelper.Instance.FindGameProfile(game) is not null;
+                            profileChecked = true;
+                        }
+                        if (!hasProfile)
+                        {
+                            results.Add(CreateResult(
+                                game,
+                                BatchSwapStatus.Skipped,
+                                actionLabel,
+                                "GamesPage_Batch_Skipped_NoNvidiaProfile"));
+                            continue;
+                        }
+
+                        var current = GetCurrentPreset(game, selection.Kind);
+                        if (current.Success == false)
+                        {
+                            results.Add(CreateResult(
+                                game,
+                                BatchSwapStatus.Error,
+                                actionLabel,
+                                errorMessage: ResourceHelper.GetString(
+                                    "GamesPage_Batch_Error_NvidiaPreset"),
+                                promptToRelaunchAsAdmin: current.Status == Status.InvalidUserPrivilege));
+                            continue;
+                        }
+
+                        if (current.Result == selection.Value)
+                        {
+                            results.Add(CreateResult(
+                                game,
+                                BatchSwapStatus.AlreadyCurrent,
+                                actionLabel));
+                            continue;
+                        }
+
+                        var update = SetPreset(game, selection.Kind, selection.Value);
+                        results.Add(CreateResult(
+                            game,
+                            update.Success
+                                ? BatchSwapStatus.PresetApplied
+                                : BatchSwapStatus.Error,
+                            actionLabel,
+                            errorMessage: update.Success
+                                ? string.Empty
+                                : ResourceHelper.GetString(
+                                    "GamesPage_Batch_Error_NvidiaPreset"),
+                            promptToRelaunchAsAdmin: update.Success == false && update.Status == Status.InvalidUserPrivilege));
+                    }
+                    catch (NVIDIAApiException err)
+                    {
+                        Logger.Error(
+                            err,
+                            $"Could not update {selection.Kind} preset for \"{game.Title}\".");
                         results.Add(CreateResult(
                             game,
                             BatchSwapStatus.Error,
                             actionLabel,
-                            errorMessage: ResourceHelper.GetString(
-                                "GamesPage_Batch_Error_NvidiaPreset")));
-                        continue;
+                            errorMessage: err.Message,
+                            promptToRelaunchAsAdmin: err.Status == Status.InvalidUserPrivilege));
                     }
-
-                    if (current.Result == selection.Value)
+                    catch (Exception err)
                     {
+                        Logger.Error(
+                            err,
+                            $"Could not update {selection.Kind} preset for \"{game.Title}\".");
                         results.Add(CreateResult(
                             game,
-                            BatchSwapStatus.AlreadyCurrent,
-                            actionLabel));
-                        continue;
+                            BatchSwapStatus.Error,
+                            actionLabel,
+                            errorMessage: err.Message));
                     }
-
-                    var update = SetPreset(game, selection.Kind, selection.Value);
-                    results.Add(CreateResult(
-                        game,
-                        update.Success
-                            ? BatchSwapStatus.PresetApplied
-                            : BatchSwapStatus.Error,
-                        actionLabel,
-                        errorMessage: update.Success
-                            ? string.Empty
-                            : ResourceHelper.GetString(
-                                "GamesPage_Batch_Error_NvidiaPreset")));
-                }
-                catch (Exception err)
-                {
-                    Logger.Error(
-                        err,
-                        $"Could not update {selection.Kind} preset for \"{game.Title}\".");
-                    results.Add(CreateResult(
-                        game,
-                        BatchSwapStatus.Error,
-                        actionLabel,
-                        errorMessage: err.Message));
                 }
             }
-        }
 
-        return results;
+            return results;
+        }).ConfigureAwait(false);
     }
 
     static bool HasMatchingDll(Game game, BatchPresetKind kind) => kind switch
@@ -140,7 +157,8 @@ internal static class BatchPresetUpdateWorkflow
         BatchSwapStatus status,
         string actionLabel,
         string reasonKey = "",
-        string errorMessage = "") => new()
+        string errorMessage = "",
+        bool promptToRelaunchAsAdmin = false) => new()
     {
         GameIdentity = game.ID,
         GameTitle = game.Title,
@@ -148,6 +166,6 @@ internal static class BatchPresetUpdateWorkflow
         ActionLabel = actionLabel,
         ReasonKey = reasonKey,
         ErrorMessage = errorMessage,
-        PromptToRelaunchAsAdmin = NVAPIHelper.Instance.PermissionIssue,
+        PromptToRelaunchAsAdmin = promptToRelaunchAsAdmin,
     };
 }

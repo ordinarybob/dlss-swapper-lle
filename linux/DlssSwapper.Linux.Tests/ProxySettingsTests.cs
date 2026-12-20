@@ -1,38 +1,38 @@
-using System.Net;
 using System.Text.Json;
 using DlssSwapper.Linux.Cli.Core;
+using Xunit;
 
 namespace DlssSwapper.Linux.Tests;
 
-internal static class ProxySettingsTests
+public sealed class ProxySettingsTests
 {
-    public static Task RunAsync()
+    [Fact]
+    public void ProxySettings_ValidationCredentialsPersistenceAndReset()
     {
         var settings = new ProxySettings("http://localhost:8181", "fixture-user", "fixture-id");
         var proxy = settings.CreateProxy("fixture-password");
-        if (proxy.GetProxy(new Uri("https://ngx.download.nvidia.com/")) != settings.Address()
-            || proxy.Credentials?.GetCredential(settings.Address(), "Basic")?.Password != "fixture-password")
-            throw new Exception("Proxy routing or credentials were lost.");
+        Assert.Equal(settings.Address(), proxy.GetProxy(new Uri("https://ngx.download.nvidia.com/")));
+        Assert.Equal("fixture-password", proxy.Credentials?.GetCredential(settings.Address(), "Basic")?.Password);
         foreach (var invalid in new[] { "", "localhost:8181", "file:///tmp/proxy", "http://user:pass@localhost:8181", "http://localhost/path", "http://localhost/?query" })
         {
-            try { _ = new ProxySettings(invalid).Address(); throw new Exception("Invalid proxy accepted."); }
-            catch (IOException) { }
+            Assert.Throws<IOException>(() => _ = new ProxySettings(invalid).Address());
         }
-        try { settings.CreateProxy(null); throw new Exception("Missing saved password was silently ignored."); }
-        catch (IOException) { }
+
+        Assert.Throws<IOException>(() => settings.CreateProxy(null));
         var root = Directory.CreateTempSubdirectory("lle-proxy-fixture-");
         try
         {
             var library = new PersistentLibrary(new LibraryStateStore(root.FullName));
             library.UpdateState(state => state.Proxy = settings);
             var reopened = new PersistentLibrary(new LibraryStateStore(root.FullName));
-            if (reopened.State.Proxy != settings || JsonSerializer.Serialize(reopened.State).Contains("fixture-password"))
-                throw new Exception("Proxy persistence lost settings or exposed a password.");
+            Assert.Equal(settings, reopened.State.Proxy);
+            Assert.DoesNotContain("fixture-password", JsonSerializer.Serialize(reopened.State), StringComparison.Ordinal);
             reopened.UpdateState(state => state.Proxy = null);
-            if (new PersistentLibrary(new LibraryStateStore(root.FullName)).State.Proxy is not null)
-                throw new Exception("Cleared proxy persisted after reopening.");
+            Assert.Null(new PersistentLibrary(new LibraryStateStore(root.FullName)).State.Proxy);
         }
-        finally { root.Delete(true); }
-        return Task.CompletedTask;
+        finally
+        {
+            root.Delete(true);
+        }
     }
 }

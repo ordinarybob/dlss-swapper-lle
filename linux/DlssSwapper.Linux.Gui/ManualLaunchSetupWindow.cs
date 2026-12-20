@@ -23,6 +23,9 @@ public sealed class ManualLaunchSetupWindow : Window
         internal string Error { get; set; } = "";
     }
 
+    private static readonly StringComparer PathComparer = OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
     private readonly PersistentLibrary _library;
     private readonly Row[] _rows;
     private readonly StackPanel _list = new() { Spacing = 8 };
@@ -30,7 +33,7 @@ public sealed class ManualLaunchSetupWindow : Window
     private readonly Button _apply = new() { Content = "Apply", HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
     private readonly Button _saveClose = new() { Content = "Save and close", HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
     private readonly CancellationTokenSource _scan = new();
-    private bool _closed, _saving, _scanFinished;
+    private bool _closed, _saving, _scanFinished, _prepareStarted, _scanDisposed;
 
     public static async Task OfferAsync(Window owner, PersistentLibrary library, IReadOnlyList<ManualGameState> games)
     {
@@ -101,8 +104,25 @@ public sealed class ManualLaunchSetupWindow : Window
         Grid.SetColumn(skip, 2); actions.Children.Add(skip); footer.Children.Add(actions);
         Grid.SetRow(footer, 3); layout.Children.Add(footer); Content = layout;
         Closing += (_, e) => e.Cancel = _saving;
-        Closed += (_, _) => { _closed = true; if (!_scanFinished) _scan.Cancel(); };
-        Opened += async (_, _) => await PrepareAsync();
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            if (!_scanFinished && !_scanDisposed)
+            {
+                _scan.Cancel();
+            }
+            if (!_prepareStarted && !_scanDisposed)
+            {
+                _scanDisposed = true;
+                _scan.Dispose();
+            }
+        };
+        Opened += async (_, _) =>
+        {
+            if (_closed || _scanDisposed) return;
+            _prepareStarted = true;
+            await PrepareAsync();
+        };
     }
 
     private static Grid MakeRow() => new() { ColumnDefinitions = new("2*,3*,90"), ColumnSpacing = 12 };
@@ -137,7 +157,7 @@ public sealed class ManualLaunchSetupWindow : Window
         {
             try
             {
-                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose the game executable", AllowMultiple = false });
+                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = LanguageAppearance.Get("Linux_ManualLaunchSetupWindow_114", "Choose the game executable"), AllowMultiple = false });
                 if (!_closed && files.Count > 0)
                 {
                     var path = files[0].Path.LocalPath;
@@ -162,7 +182,7 @@ public sealed class ManualLaunchSetupWindow : Window
 
     private static void SelectPath(Row row, string path)
     {
-        var selected = row.Candidates.FirstOrDefault(item => item.Path == path);
+        var selected = row.Candidates.FirstOrDefault(item => PathComparer.Equals(item.Path, path));
         if (selected is null && !string.IsNullOrWhiteSpace(path))
         {
             selected = new(path, Path.GetFileName(path));
@@ -176,11 +196,12 @@ public sealed class ManualLaunchSetupWindow : Window
 
     private async Task PrepareAsync()
     {
+        if (_closed || _scanDisposed) return;
         _list.IsEnabled = false;
         var token = _scan.Token;
         try
         {
-            var patterns = _library.State.CustomScanPatterns.ToArray();
+            var patterns = _library.GetCustomScanPatternsSnapshot();
             var results = new (List<ManualLaunchManifest.Candidate> Candidates, string Error)[_rows.Length];
             var completed = 0;
             var progress = new Progress<int>(count => { if (!_closed && !_scanFinished) _status.Text = $"Scanning game executables: {count}/{_rows.Length}"; });
@@ -210,7 +231,7 @@ public sealed class ManualLaunchSetupWindow : Window
                     path = row.Candidates.FirstOrDefault()?.Path ?? "";
                 SelectPath(row, path);
             }
-            _status.Text = "";
+            ShowErrors();
             _list.IsEnabled = _apply.IsEnabled = _saveClose.IsEnabled = true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -218,7 +239,15 @@ public sealed class ManualLaunchSetupWindow : Window
         {
             if (!_closed) { _status.Text = ex.Message; _list.IsEnabled = _apply.IsEnabled = _saveClose.IsEnabled = true; }
         }
-        finally { _scanFinished = true; _scan.Dispose(); }
+        finally
+        {
+            _scanFinished = true;
+            if (!_scanDisposed)
+            {
+                _scanDisposed = true;
+                _scan.Dispose();
+            }
+        }
     }
 
     private void Save(bool close)
@@ -227,6 +256,7 @@ public sealed class ManualLaunchSetupWindow : Window
         _saving = true;
         try
         {
+            var pendingSaves = new List<(Row Row, ManualGameLaunch Launch)>();
             foreach (var row in _rows)
             {
                 if (close && string.IsNullOrWhiteSpace(row.Draft.Executable))
@@ -237,15 +267,45 @@ public sealed class ManualLaunchSetupWindow : Window
                 try
                 {
                     var validated = row.Draft.Validate();
-                    var current = _library.State.ManualGames.Single(game => game.RootPath == row.Game.RootPath).Launch;
+                    var existing = _library.State.ManualGames.SingleOrDefault(game => PathComparer.Equals(game.RootPath, row.Game.RootPath));
+                    if (existing is null)
+                    {
+                        row.Error = "This game is no longer in the manual library.";
+                        continue;
+                    }
+                    var current = existing.Launch;
                     if (current is null || current.Executable != validated.Executable || current.WorkingDirectory != validated.WorkingDirectory
                         || !current.Arguments.SequenceEqual(validated.Arguments) || current.Kind != validated.Kind
                         || current.Runner != validated.Runner || current.WinePrefix != validated.WinePrefix)
-                        ManualLaunchSetupWorkflow.Save(_library, row.Game.RootPath, validated);
+                    {
+                        pendingSaves.Add((row, validated));
+                    }
                     row.Draft = validated;
                     row.Error = "";
                 }
                 catch (Exception ex) { row.Error = ex.Message; }
+            }
+            if (pendingSaves.Count > 0)
+            {
+                try
+                {
+                    _library.UpdateState(state =>
+                    {
+                        foreach (var (row, launch) in pendingSaves)
+                        {
+                            var game = state.ManualGames.SingleOrDefault(item => PathComparer.Equals(item.RootPath, row.Game.RootPath))
+                                ?? throw new IOException($"Game is no longer in the manual library: {row.Game.Name}");
+                            game.Launch = launch;
+                        }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    foreach (var (row, _) in pendingSaves)
+                    {
+                        row.Error = ex.Message;
+                    }
+                }
             }
             ShowErrors();
         }
@@ -268,5 +328,5 @@ public sealed class ManualLaunchSetupWindow : Window
         }
     }
 
-    private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+    private static TextBlock Text(string text) => DialogUi.Text(text);
 }

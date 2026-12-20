@@ -5,12 +5,15 @@ using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
 using DlssSwapper.Linux.Gui.ViewModels;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class StartupNoticeTests
+[Collection("Avalonia")]
+public sealed class StartupNoticeTests(AvaloniaHeadlessFixture fixture)
 {
-    public static void Run(string root)
+    [Fact]
+    public void StartupNotice_HandlesDismissalExplicitChoiceAndReopen() => fixture.Run(root =>
     {
         var library = new PersistentLibrary(new LibraryStateStore(Path.Combine(root, "startup-notice")));
         library.UpdateState(state => state.HasCompletedInitialDeepScan = true);
@@ -48,7 +51,7 @@ internal static class StartupNoticeTests
         }
         finally { window.Close(); Dispatcher.UIThread.RunJobs(); }
         Console.WriteLine("PASS startup notice dismissal, explicit choice and reopen (not native Linux acceptance)");
-    }
+    });
 
     private static void Until(Func<bool> condition)
     {

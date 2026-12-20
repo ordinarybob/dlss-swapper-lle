@@ -6,55 +6,132 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class BatchDialogTests
+[Collection("Avalonia")]
+public sealed class BatchDialogTests(AvaloniaHeadlessFixture fixture)
 {
-    internal static void Run(Window owner, string root)
+    [Fact]
+    public void BatchDialog_ShowsDetectedComponentsVersionLabelsAndFooter() => fixture.RunWithOwner((owner, root) =>
+    {
+        var catalog = CreateCatalogWithFsr(root);
+        var game = new SelectedGame("Fixture", root, null);
+        var scan = new ScanResult(game, [new(DllType.Fsr31Dx12, Path.Combine(root, "fixture.dll"), "fixture.dll", "", "1")], [])
+        { StreamlineFiles = [Path.Combine(root, "sl.common.dll"), Path.Combine(root, "sl.reflex.dll")] };
+        var network = new Offline();
+        LanguageAppearance.Apply("en-US", new Dictionary<string, string> { ["Linux_StreamlineDescription_common"] = "Fixture common services" });
+        try
+        {
+            var window = new BatchUpdateWindow(catalog, [scan], network);
+            var closed = window.ShowDialog(owner);
+            window.Width = window.MinWidth; window.Height = window.MinHeight;
+            var include = window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Content?.ToString()?.StartsWith("Include Streamline") == true);
+            include.IsChecked = true; TestUi.Flush();
+            var components = Components(window);
+            Check(components.Length == 2 && components.All(box => box.IsChecked == true), "Batch lists absent components or omits detected components");
+            Check(Equals(ToolTip.GetTip(components.Single(box => Equals(box.Content, "sl.common.dll"))), "Fixture common services"),
+                "Batch component tooltip ignored translation");
+            var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText != "Streamline SDK version");
+            Check(picker.Items.Cast<object>().Any(item => item.ToString() == "v3.1.4 (v1.0.1.41314)"), "Batch omitted public FSR version");
+            foreach (var name in new[] { "Apply", "Cancel", "View / save report", "Components…" })
+            {
+                var button = window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name));
+                var point = button.TranslatePoint(default, window)!.Value;
+                Check(point.Y >= 0 && point.Y + button.Bounds.Height <= window.ClientSize.Height + 1
+                    && point.X >= 0 && point.X + button.Bounds.Width <= window.ClientSize.Width + 1, "Batch action clipped: " + name);
+                Check(!button.GetVisualAncestors().OfType<ScrollViewer>().Any(), "Batch action inside scroll: " + name);
+            }
+            include.IsChecked = false; include.IsChecked = true;
+            Check(components.All(box => box.IsChecked == true), "Toggling Streamline lost selection");
+            window.Close(); Check(closed.IsCompleted, "Batch failed to close");
+        }
+        finally { LanguageAppearance.Apply("en-US"); }
+        var emptyWindow = new BatchUpdateWindow(catalog, [scan with { StreamlineFiles = [] }], new Offline(), dllCacheRoot: Path.Combine(root, "empty-cache"), downloadedOnly: true);
+        var emptyClosed = emptyWindow.ShowDialog(owner);
+        Check(!emptyWindow.GetVisualDescendants().OfType<CheckBox>().Single().IsEnabled, "Empty batch enables Streamline");
+        Check(emptyWindow.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText != "Streamline SDK version").Items.Count == 1, "Downloaded-only batch retained an uncached release");
+        emptyWindow.Close(); Check(emptyClosed.IsCompleted, "Empty batch failed to close");
+        Console.WriteLine("PASS headless batch detected components/version labels/footer (not native Linux acceptance)");
+    });
+
+    [Fact]
+    public void BatchDialog_AcquiresConfirmsCancelsExecutesAndHandlesDownloadedOnly() => fixture.RunWithOwner((owner, root) =>
+    {
+        var catalog = CreateCatalogWithFsr(root);
+        VerifyExecution(owner, root, catalog);
+    });
+
+    [Fact]
+    public void BatchDialog_RejectsUnsignedSyntheticDlls_WhenAllowUntrustedFalse() => fixture.RunWithOwner((owner, root) =>
+    {
+        var catalog = CreateCatalogWithFsr(root);
+        var (dllCacheRoot, _, scans) = SetupSyntheticBatchFixture(root, catalog);
+        var network = new StreamlineMutationDialogTests.PackageHandler();
+        var window = new BatchUpdateWindow(catalog, scans, network, Path.Combine(root, "batch-untrusted-sdk"), dllCacheRoot, allowUntrusted: false);
+        var closed = window.ShowDialog(owner);
+        TestUi.Flush();
+        Button Action(string name) => window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name));
+        void Click(string name) => Action(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Until(Func<bool> condition)
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            while (!condition() && timer.Elapsed < TimeSpan.FromSeconds(10)) { TestUi.Flush(); Thread.Sleep(1); }
+            Check(condition(), "Timed out waiting for untrusted batch rejection");
+        }
+        try
+        {
+            window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Content?.ToString()?.StartsWith("Include Streamline") == true).IsChecked = true;
+            Until(() => window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText == "Streamline SDK version").Items.Count > 0);
+            Click("Apply");
+            Until(() => Action("Apply").IsEnabled && window.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text.Text?.Contains("signature", StringComparison.OrdinalIgnoreCase) == true));
+            Check(window.OwnedWindows.Count == 0, "Untrusted Streamline-only batch should fail signature verification before confirmation");
+            Check(window.Results.Count == 0, "Untrusted Streamline-only batch reported applied results");
+            Check(scans.All(scan => File.ReadAllBytes(Path.Combine(scan.Game.RootPath, "nvngx_dlss.dll")).SequenceEqual(StreamlineMutationDialogTests.DllBytes("old:DLSS"))
+                && scan.StreamlineFiles.All(path => File.ReadAllBytes(path).SequenceEqual(StreamlineMutationDialogTests.DllBytes("old:" + Path.GetFileName(path))))
+                && Directory.GetFiles(scan.Game.RootPath).Length == 3),
+                "Rejected unsigned Streamline batch modified game files or created backups");
+
+            window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText != "Streamline SDK version").SelectedIndex = 1;
+            Click("Apply");
+            Until(() => window.OwnedWindows.OfType<ConfirmationDialog>().Any());
+            var confirmation = window.OwnedWindows.OfType<ConfirmationDialog>().Single();
+            confirmation.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Continue")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Until(() => Action("View / save report").IsEnabled);
+            Check(window.Results.Count > 0 && window.Results.All(result => !result.Success && result.Message.Contains("signature", StringComparison.OrdinalIgnoreCase)),
+                "Expected all mixed untrusted batch results to fail signature verification: "
+                + string.Join("; ", window.Results.Select(result => $"{result.Family}: {result.Success} {result.Message}")));
+            Check(scans.All(scan => File.ReadAllBytes(Path.Combine(scan.Game.RootPath, "nvngx_dlss.dll")).SequenceEqual(StreamlineMutationDialogTests.DllBytes("old:DLSS"))
+                && scan.StreamlineFiles.All(path => File.ReadAllBytes(path).SequenceEqual(StreamlineMutationDialogTests.DllBytes("old:" + Path.GetFileName(path))))
+                && Directory.GetFiles(scan.Game.RootPath).Length == 3),
+                "Rejected unsigned mixed batch modified game files or created backups");
+        }
+        finally
+        {
+            if (window.IsVisible)
+            {
+                var closeOrCancel = window.GetVisualDescendants().OfType<Button>()
+                    .FirstOrDefault(button => Equals(button.Content, "Close") || Equals(button.Content, "Cancel"));
+                if (closeOrCancel is not null) closeOrCancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                else window.Close();
+            }
+            Until(() => closed.IsCompleted);
+        }
+    });
+
+    private static DllCatalog CreateCatalogWithFsr(string root)
     {
         var manifest = Path.Combine(root, "batch-manifest.json");
         File.WriteAllText(manifest, JsonSerializer.Serialize(DllTypes.All.ToDictionary(family => family.ManifestKey, _ => Array.Empty<object>())));
         var catalog = DllCatalog.Load(manifest);
         var entry = new DllCatalogEntry(DllType.Fsr31Dx12, "1.0.1.41314", 1, new string('a', 32), "", null, 1, 0, true, false, InternalName: "3.1.4", IsImported: true);
         catalog.AddImported(entry);
-        var game = new SelectedGame("Fixture", root, null);
-        var scan = new ScanResult(game, [new(DllType.Fsr31Dx12, Path.Combine(root, "fixture.dll"), "fixture.dll", "", "1")], [])
-        { StreamlineFiles = [Path.Combine(root, "sl.common.dll"), Path.Combine(root, "sl.reflex.dll")] };
-        var network = new Offline();
-        LanguageAppearance.Apply("en-US", new Dictionary<string, string> { ["Linux_StreamlineDescription_common"] = "Fixture common services" });
-        var window = new BatchUpdateWindow(catalog, [scan], network);
-        var closed = window.ShowDialog(owner);
-        window.Width = window.MinWidth; window.Height = window.MinHeight;
-        var include = window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Content?.ToString()?.StartsWith("Include Streamline") == true);
-        include.IsChecked = true; TestUi.Flush();
-        var components = Components(window);
-        Check(components.Length == 2 && components.All(box => box.IsChecked == true), "Batch lists absent components or omits detected components");
-        Check(Equals(ToolTip.GetTip(components.Single(box => Equals(box.Content, "sl.common.dll"))), "Fixture common services"),
-            "Batch component tooltip ignored translation");
-        var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText != "Streamline SDK version");
-        Check(picker.Items.Cast<object>().Any(item => item.ToString() == "v3.1.4 (v1.0.1.41314)"), "Batch omitted public FSR version");
-        foreach (var name in new[] { "Apply", "Cancel", "View / save report", "Components…" })
-        {
-            var button = window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name));
-            var point = button.TranslatePoint(default, window)!.Value;
-            Check(point.Y >= 0 && point.Y + button.Bounds.Height <= window.ClientSize.Height + 1
-                && point.X >= 0 && point.X + button.Bounds.Width <= window.ClientSize.Width + 1, "Batch action clipped: " + name);
-            Check(!button.GetVisualAncestors().OfType<ScrollViewer>().Any(), "Batch action inside scroll: " + name);
-        }
-        include.IsChecked = false; include.IsChecked = true;
-        Check(components.All(box => box.IsChecked == true), "Toggling Streamline lost selection");
-        window.Close(); Check(closed.IsCompleted, "Batch failed to close");
-        LanguageAppearance.Apply("en-US");
-        window = new BatchUpdateWindow(catalog, [scan with { StreamlineFiles = [] }], new Offline(), dllCacheRoot: Path.Combine(root, "empty-cache"), downloadedOnly: true);
-        closed = window.ShowDialog(owner);
-        Check(!window.GetVisualDescendants().OfType<CheckBox>().Single().IsEnabled, "Empty batch enables Streamline");
-        Check(window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.PlaceholderText != "Streamline SDK version").Items.Count == 1, "Downloaded-only batch retained an uncached release");
-        window.Close(); Check(closed.IsCompleted, "Empty batch failed to close");
-        Console.WriteLine("PASS headless batch detected components/version labels/footer (not native Linux acceptance)");
-        VerifyExecution(owner, root, catalog);
+        return catalog;
     }
-    private static void VerifyExecution(Window owner, string root, DllCatalog catalog)
+
+    private static (string DllCacheRoot, byte[] DllBytes, ScanResult[] Scans) SetupSyntheticBatchFixture(string root, DllCatalog catalog)
     {
         var dllBytes = StreamlineMutationDialogTests.DllBytes("new:DLSS");
         var dllHash = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(dllBytes)).ToLowerInvariant();
@@ -78,8 +155,14 @@ internal static class BatchDialogTests
             return new ScanResult(new SelectedGame("Batch fixture " + index, folder, null),
                 [new(DllType.Dlss, dll, "nvngx_dlss.dll", DllScanner.ComputeMd5(dll), "2.0")], []) { StreamlineFiles = paths };
         }).ToArray();
+        return (dllCacheRoot, dllBytes, scans);
+    }
+
+    private static void VerifyExecution(Window owner, string root, DllCatalog catalog)
+    {
+        var (dllCacheRoot, dllBytes, scans) = SetupSyntheticBatchFixture(root, catalog);
         var network = new StreamlineMutationDialogTests.PackageHandler();
-        var window = new BatchUpdateWindow(catalog, scans, network, Path.Combine(root, "batch-sdk"), dllCacheRoot);
+        var window = new BatchUpdateWindow(catalog, scans, network, Path.Combine(root, "batch-sdk"), dllCacheRoot, allowUntrusted: true);
         var closed = window.ShowDialog(owner);
         TestUi.Flush();
         Button Action(Window dialog, string name) => dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name));
@@ -127,7 +210,7 @@ internal static class BatchDialogTests
         var unchanged = scans.SelectMany(scan => Directory.GetFiles(scan.Game.RootPath)).ToDictionary(path => path,
             path => (Bytes: File.ReadAllBytes(path), Modified: File.GetLastWriteTimeUtc(path)));
         var cachedNetwork = new StreamlineMutationDialogTests.PackageHandler();
-        window = new BatchUpdateWindow(catalog, scans, cachedNetwork, Path.Combine(root, "batch-sdk"), dllCacheRoot, downloadedOnly: true);
+        window = new BatchUpdateWindow(catalog, scans, cachedNetwork, Path.Combine(root, "batch-sdk"), dllCacheRoot, downloadedOnly: true, allowUntrusted: true);
         closed = window.ShowDialog(owner);
         window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Content?.ToString()?.StartsWith("Include Streamline") == true).IsChecked = true;
         Components(window).Single(box => Equals(box.Content, "sl.reflex.dll")).IsChecked = false;

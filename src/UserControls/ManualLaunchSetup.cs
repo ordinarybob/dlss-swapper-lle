@@ -48,7 +48,11 @@ internal static partial class ManualLaunchSetup
     static Task<List<ManualLaunchManifest.Candidate>> FindCandidatesAsync(ManuallyAddedGame game) =>
         Task.Run(() => ManualLaunchManifest.FindCandidates(game.InstallPath, game.Title,
             Data.GameAssetCandidatePathIndex.EnumerateCandidateDirectories(game.InstallPath),
-            Data.Steam.SteamArtworkLookup.NormalizeTitle));
+            NormalizeTitleForLaunch));
+
+    static string NormalizeTitleForLaunch(string title) =>
+        DlssSwapper.Shared.TitleNormalizer.Normalize(
+            title.Replace("Δ", "delta", StringComparison.Ordinal).Replace("δ", "delta", StringComparison.Ordinal));
 
     static async Task<IReadOnlyList<LaunchScanEntry>?> ScanAllAsync(XamlRoot root, IReadOnlyList<ManuallyAddedGame> games)
     {

@@ -1,10 +1,12 @@
 using DlssSwapper.Linux.Cli.Core;
+using Xunit;
 
 namespace DlssSwapper.Linux.Tests;
 
-internal static class FilterStateTests
+public sealed class FilterStateTests
 {
-    public static Task RunAsync()
+    [Fact]
+    public void SwappableFilter_MigratesPersistsAndRollsBackFailedSaves()
     {
         var root = Path.Combine(Path.GetTempPath(), "filter-state-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -13,22 +15,22 @@ internal static class FilterStateTests
             var store = new LibraryStateStore(root);
             File.WriteAllText(store.StatePath, "{\"SchemaVersion\":2}");
             var library = new PersistentLibrary(store);
-            if (!library.State.HideNonSwappableGames) throw new Exception("Legacy state lost default filtering.");
-            if (!library.State.GroupGameLibrariesTogether) throw new Exception("Legacy state lost grouping default.");
+            Assert.True(library.State.HideNonSwappableGames);
+            Assert.True(library.State.GroupGameLibrariesTogether);
             library.UpdateState(state => state.GroupGameLibrariesTogether = false);
-            if (new LibraryStateStore(root).Load().GroupGameLibrariesTogether) throw new Exception("Grouping not persisted.");
+            Assert.False(new LibraryStateStore(root).Load().GroupGameLibrariesTogether);
             library.UpdateState(state => state.HideNonSwappableGames = false);
-            if (new LibraryStateStore(root).Load().HideNonSwappableGames) throw new Exception("Filter not persisted.");
+            Assert.False(new LibraryStateStore(root).Load().HideNonSwappableGames);
             using var held = new FileStream(Path.Combine(root, ".state.write.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-            var rejected = false;
-            try { library.UpdateState(state => state.GroupGameLibrariesTogether = true); } catch (IOException) { rejected = true; }
-            if (!rejected || library.State.GroupGameLibrariesTogether) throw new Exception("Failed grouping save changed choice.");
-            rejected = false;
-            try { library.UpdateState(state => state.HideNonSwappableGames = true); } catch (IOException) { rejected = true; }
-            if (!rejected || library.State.HideNonSwappableGames || new LibraryStateStore(root).Load().HideNonSwappableGames)
-                throw new Exception("Failed filter save changed committed choice.");
+            Assert.Throws<IOException>(() => library.UpdateState(state => state.GroupGameLibrariesTogether = true));
+            Assert.False(library.State.GroupGameLibrariesTogether);
+            Assert.Throws<IOException>(() => library.UpdateState(state => state.HideNonSwappableGames = true));
+            Assert.False(library.State.HideNonSwappableGames);
+            Assert.False(new LibraryStateStore(root).Load().HideNonSwappableGames);
         }
-        finally { Directory.Delete(root, true); }
-        return Task.CompletedTask;
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 }

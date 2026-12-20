@@ -1,18 +1,21 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using DlssSwapper.Shared;
 using DLSS_Swapper.Data.Steam;
 
 namespace DLSS_Swapper.Data.ManuallyAdded;
 
 internal static class WikipediaArtworkLookup
 {
-    const long MaximumCoverBytes = 15 * 1024 * 1024;
+    internal const long MaximumCoverBytes = 15 * 1024 * 1024;
     static readonly TimeSpan MissingLookupRetryInterval = TimeSpan.FromDays(7);
     static readonly TimeSpan MinimumApiRequestInterval = TimeSpan.FromMilliseconds(500);
     static readonly SemaphoreSlim LookupGate = new(1, 1);
@@ -139,10 +142,51 @@ internal static class WikipediaArtworkLookup
             return null;
         }
 
+        if (response.Content.Headers.ContentLength is > MaximumCoverBytes)
+        {
+            Logger.Warning($"Fallback cover art lookup response exceeded {MaximumCoverBytes} bytes.");
+            return null;
+        }
+
         await using var responseStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        await using var boundedStream = await ReadBoundedStreamAsync(responseStream, MaximumCoverBytes).ConfigureAwait(false);
+        if (boundedStream is null)
+        {
+            Logger.Warning($"Fallback cover art lookup response exceeded {MaximumCoverBytes} bytes.");
+            return null;
+        }
+
         return await JsonSerializer.DeserializeAsync(
-            responseStream,
+            boundedStream,
             SourceGenerationContext.Default.WikipediaResponse).ConfigureAwait(false);
+    }
+
+    internal static async Task<MemoryStream?> ReadBoundedStreamAsync(
+        Stream source,
+        long maxBytes,
+        CancellationToken cancellationToken = default)
+    {
+        var buffer = new byte[81920];
+        var result = new MemoryStream();
+        long totalRead = 0;
+        while (true)
+        {
+            var bytesRead = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            if (bytesRead == 0)
+            {
+                result.Position = 0;
+                return result;
+            }
+
+            totalRead += bytesRead;
+            if (totalRead > maxBytes)
+            {
+                await result.DisposeAsync().ConfigureAwait(false);
+                return null;
+            }
+
+            result.Write(buffer, 0, bytesRead);
+        }
     }
 
     static WikipediaPage? FindExactPage(WikipediaResponse response, string title)
@@ -175,22 +219,31 @@ internal static class WikipediaArtworkLookup
 
     static string NormalizeArticleTitle(string title)
     {
-        var withoutDisambiguator = RemoveVideoGameDisambiguator(title);
+        var withoutDisambiguator = RemoveVideoGameDisambiguator(title).TrimStart();
         var normalizedNumerals = Regex.Replace(
             withoutDisambiguator,
             @"\b(VIII|VII|VI|IV|IX|III|II|X|V)\b",
-            match => match.Value.ToUpperInvariant() switch
+            match =>
             {
-                "II" => "2",
-                "III" => "3",
-                "IV" => "4",
-                "V" => "5",
-                "VI" => "6",
-                "VII" => "7",
-                "VIII" => "8",
-                "IX" => "9",
-                "X" => "10",
-                _ => match.Value,
+                var upper = match.Value.ToUpperInvariant();
+                if (upper is "V" or "X" && match.Index == 0)
+                {
+                    return match.Value;
+                }
+
+                return upper switch
+                {
+                    "II" => "2",
+                    "III" => "3",
+                    "IV" => "4",
+                    "V" => "5",
+                    "VI" => "6",
+                    "VII" => "7",
+                    "VIII" => "8",
+                    "IX" => "9",
+                    "X" => "10",
+                    _ => match.Value,
+                };
             },
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         normalizedNumerals = Regex.Replace(
@@ -211,7 +264,7 @@ internal static class WikipediaArtworkLookup
 
     static bool IsCoverImageName(string imageTitle)
     {
-        var normalized = SteamArtworkLookup.NormalizeTitle(imageTitle);
+        var normalized = TitleNormalizer.Normalize(imageTitle);
         return normalized.Contains("cover", StringComparison.Ordinal)
             || normalized.Contains("boxart", StringComparison.Ordinal)
             || normalized.Contains("poster", StringComparison.Ordinal)
@@ -220,7 +273,7 @@ internal static class WikipediaArtworkLookup
 
     static int GetCoverImageNameScore(string imageTitle)
     {
-        var normalized = SteamArtworkLookup.NormalizeTitle(imageTitle);
+        var normalized = TitleNormalizer.Normalize(imageTitle);
         if (normalized.Contains("cover", StringComparison.Ordinal))
         {
             return 0;
@@ -252,7 +305,8 @@ internal static class WikipediaArtworkLookup
         }
 
         return imageUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
-            && imageUri.Host.Equals(allowedImageHost, StringComparison.OrdinalIgnoreCase);
+            && imageUri.Host.Equals(allowedImageHost, StringComparison.OrdinalIgnoreCase)
+            && IsDisallowedHost(imageUri.Host) == false;
     }
 
     internal static bool TryValidateSource(
@@ -276,16 +330,78 @@ internal static class WikipediaArtworkLookup
             return false;
         }
 
+        if (IsDisallowedHost(parsedApiEndpoint.Host))
+        {
+            error = "Enter a public MediaWiki API host name.";
+            return false;
+        }
+
         if (normalizedImageHost.Length == 0
             || normalizedImageHost.Contains('/')
             || normalizedImageHost.Contains(':')
-            || Uri.CheckHostName(normalizedImageHost) != UriHostNameType.Dns)
+            || Uri.CheckHostName(normalizedImageHost) != UriHostNameType.Dns
+            || IsDisallowedHost(normalizedImageHost))
         {
-            error = "Enter one DNS host name for cover images, without a scheme or path.";
+            error = "Enter one public DNS host name for cover images, without a scheme or path.";
             return false;
         }
 
         apiEndpoint = parsedApiEndpoint;
+        return true;
+    }
+
+    static bool IsDisallowedHost(string host)
+    {
+        var normalized = host.Trim().Trim('[', ']').TrimEnd('.');
+        if (normalized.Length == 0
+            || normalized.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || normalized.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            || normalized.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (IPAddress.TryParse(normalized, out var ipAddress) == false)
+        {
+            return false;
+        }
+
+        if (ipAddress.IsIPv4MappedToIPv6)
+        {
+            ipAddress = ipAddress.MapToIPv4();
+        }
+
+        if (IPAddress.IsLoopback(ipAddress)
+            || ipAddress.Equals(IPAddress.Any)
+            || ipAddress.Equals(IPAddress.Broadcast)
+            || ipAddress.Equals(IPAddress.IPv6Any)
+            || ipAddress.Equals(IPAddress.IPv6None))
+        {
+            return true;
+        }
+
+        if (ipAddress.AddressFamily == AddressFamily.InterNetwork)
+        {
+            var bytes = ipAddress.GetAddressBytes();
+            return bytes[0] == 0
+                || bytes[0] == 10
+                || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
+                || bytes[0] == 127
+                || (bytes[0] == 169 && bytes[1] == 254)
+                || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                || (bytes[0] == 192 && bytes[1] == 168)
+                || bytes[0] >= 224;
+        }
+
+        if (ipAddress.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            var bytes = ipAddress.GetAddressBytes();
+            return ipAddress.IsIPv6LinkLocal
+                || ipAddress.IsIPv6Multicast
+                || ipAddress.IsIPv6SiteLocal
+                || (bytes[0] & 0xFE) == 0xFC;
+        }
+
         return true;
     }
 

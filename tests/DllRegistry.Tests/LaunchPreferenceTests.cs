@@ -1,31 +1,50 @@
 using DLSS_Swapper;
 using DLSS_Swapper.UserControls;
+using Xunit;
 
-internal static class LaunchPreferenceTests
+namespace DllRegistry.Tests;
+
+[Collection("StaticState")]
+public sealed class LaunchPreferenceTests
 {
-    public static void Run()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TryRememberChoice_RollsBackOnSaveFailureAndCommitsOnRetry(bool choice)
     {
         var settings = Settings.Instance;
-        void Check(bool value)
-        {
-            if (!value) throw new Exception("Remembered launch preference contract failed.");
-        }
-        foreach (var choice in new[] { false, true })
+        var prevDontShow = settings.DontShowManualLaunchPrompt;
+        var prevSetup = settings.SetupManualLaunchOnImport;
+        var prevSaveResult = settings.SaveResult;
+        var prevSaveCalls = settings.SaveCalls;
+        try
         {
             settings.DontShowManualLaunchPrompt = false;
             settings.SetupManualLaunchOnImport = !choice;
             settings.SaveResult = false;
             settings.SaveCalls = 0;
-            Check(!ManualLaunchSetup.TryRememberChoice(choice, true));
-            Check(!settings.DontShowManualLaunchPrompt && settings.SetupManualLaunchOnImport == !choice);
-            Check(settings.SaveCalls == 1);
-            Check(ManualLaunchSetup.TryRememberChoice(choice, false));
-            Check(settings.SaveCalls == 1 && !settings.DontShowManualLaunchPrompt);
+
+            Assert.False(ManualLaunchSetup.TryRememberChoice(choice, true));
+            Assert.False(settings.DontShowManualLaunchPrompt);
+            Assert.Equal(!choice, settings.SetupManualLaunchOnImport);
+            Assert.Equal(1, settings.SaveCalls);
+
+            Assert.True(ManualLaunchSetup.TryRememberChoice(choice, false));
+            Assert.Equal(1, settings.SaveCalls);
+            Assert.False(settings.DontShowManualLaunchPrompt);
+
             settings.SaveResult = true;
-            Check(ManualLaunchSetup.TryRememberChoice(choice, true));
-            Check(settings.DontShowManualLaunchPrompt && settings.SetupManualLaunchOnImport == choice);
-            Check(settings.SaveCalls == 2);
+            Assert.True(ManualLaunchSetup.TryRememberChoice(choice, true));
+            Assert.True(settings.DontShowManualLaunchPrompt);
+            Assert.Equal(choice, settings.SetupManualLaunchOnImport);
+            Assert.Equal(2, settings.SaveCalls);
         }
-        Console.WriteLine("Launch preference: Yes/No save failure rollback, continue without remembering and successful retry passed.");
+        finally
+        {
+            settings.DontShowManualLaunchPrompt = prevDontShow;
+            settings.SetupManualLaunchOnImport = prevSetup;
+            settings.SaveResult = prevSaveResult;
+            settings.SaveCalls = prevSaveCalls;
+        }
     }
 }

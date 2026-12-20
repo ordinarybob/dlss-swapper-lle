@@ -508,7 +508,7 @@ public partial class GameControlModel : ObservableObject
     {
         if (TryGetGameControl(out var gameControl))
         {
-            var currentAssets = Game.GameAssets
+            var currentAssets = Game.GetGameAssetsSnapshot()
                 .Where(asset => asset.AssetType == gameAssetType)
                 .ToList();
             await Game.EnsureAssetHashesAsync(currentAssets);

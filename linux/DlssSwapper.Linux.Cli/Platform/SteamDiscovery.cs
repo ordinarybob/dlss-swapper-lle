@@ -5,7 +5,11 @@ public sealed record SteamGame(
     string Name,
     string InstallDirectory,
     string LibraryRoot,
-    string ManifestPath);
+    string ManifestPath)
+{
+    public bool IsRedistributable =>
+        string.Equals(AppId, SteamDiscovery.SteamworksCommonRedistributablesAppId, StringComparison.Ordinal);
+}
 
 public sealed record SteamDiscoveryResult(
     IReadOnlyList<SteamGame> Games,
@@ -18,12 +22,14 @@ public sealed record SteamDiscoveryOptions
 {
     public IReadOnlyList<string> AdditionalRoots { get; init; } = [];
     public bool IncludeDefaultRoots { get; init; } = true;
+    public bool IncludeRedistributables { get; init; }
     public string? HomeDirectory { get; init; }
     public string? XdgDataHome { get; init; }
 }
 
 public sealed class SteamDiscovery
 {
+    public const string SteamworksCommonRedistributablesAppId = "228980";
     private const long MaximumMetadataBytes = 4L * 1024 * 1024;
 
     private static readonly StringComparer PathComparer = OperatingSystem.IsWindows()
@@ -63,7 +69,7 @@ public sealed class SteamDiscovery
         var gamePaths = new HashSet<string>(PathComparer);
         foreach (var library in libraries)
         {
-            sources.Add(AddGames(library, games, gamePaths, warnings));
+            sources.Add(AddGames(library, games, gamePaths, warnings, options.IncludeRedistributables));
         }
 
         games.Sort((left, right) =>
@@ -119,6 +125,14 @@ public sealed class SteamDiscovery
             "com.valvesoftware.Steam",
             "data",
             "Steam");
+        yield return Path.Combine(
+            home,
+            "snap",
+            "steam",
+            "common",
+            ".local",
+            "share",
+            "Steam");
     }
 
     private static void TryAddSteamRoot(
@@ -134,7 +148,7 @@ public sealed class SteamDiscovery
         try
         {
             var normalized = NormalizeRootInput(candidate);
-            if (Directory.Exists(Path.Combine(normalized, "steamapps")))
+            if (FindChildDirectoryIgnoreCase(normalized, "steamapps") is not null)
             {
                 roots.Add(CanonicalizeDirectory(normalized));
             }
@@ -205,7 +219,7 @@ public sealed class SteamDiscovery
         try
         {
             var canonical = CanonicalizeDirectory(libraryRoot);
-            if (Directory.Exists(Path.Combine(canonical, "steamapps")))
+            if (FindChildDirectoryIgnoreCase(canonical, "steamapps") is not null)
             {
                 libraries.Add(canonical);
             }
@@ -225,14 +239,20 @@ public sealed class SteamDiscovery
         HashSet<string> libraries,
         List<string> warnings, List<DiscoverySourceOutcome> sources)
     {
-        var vdfPath = Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf");
-        if (!File.Exists(vdfPath))
-        {
-            return;
-        }
-
         try
         {
+            var steamApps = FindChildDirectoryIgnoreCase(steamRoot, "steamapps");
+            var vdfPath = steamApps is null ? null : FindChildFileIgnoreCase(steamApps, "libraryfolders.vdf");
+            if (vdfPath is null)
+            {
+                var configDir = FindChildDirectoryIgnoreCase(steamRoot, "config");
+                vdfPath = configDir is null ? null : FindChildFileIgnoreCase(configDir, "libraryfolders.vdf");
+            }
+            if (vdfPath is null)
+            {
+                return;
+            }
+
             var root = ReadKeyValues(vdfPath);
             var libraryFolders = root.GetObject("libraryfolders");
             if (libraryFolders is null)
@@ -255,7 +275,7 @@ public sealed class SteamDiscovery
             or InvalidDataException
             or FormatException)
         {
-            warnings.Add($"Could not read Steam library list '{vdfPath}': {exception.Message}");
+            warnings.Add($"Could not read Steam library list in '{steamRoot}': {exception.Message}");
         }
     }
 
@@ -263,20 +283,31 @@ public sealed class SteamDiscovery
         string libraryRoot,
         List<SteamGame> games,
         HashSet<string> gamePaths,
-        List<string> warnings)
+        List<string> warnings,
+        bool includeRedistributables)
     {
-        var steamApps = Path.Combine(libraryRoot, "steamapps");
+        string? steamApps;
         string[] manifests;
         try
         {
+            steamApps = FindChildDirectoryIgnoreCase(libraryRoot, "steamapps");
+            if (steamApps is null)
+            {
+                return new("SteamLibrary", libraryRoot, DiscoverySourceState.Unavailable, "steamapps is missing or inaccessible.");
+            }
+
             manifests = Directory.EnumerateFiles(
                 steamApps,
                 "appmanifest_*.acf",
-                SearchOption.TopDirectoryOnly).ToArray();
+                new EnumerationOptions
+                {
+                    RecurseSubdirectories = false,
+                    MatchCasing = MatchCasing.CaseInsensitive,
+                }).ToArray();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            warnings.Add($"Could not enumerate Steam manifests in '{steamApps}': {exception.Message}");
+            warnings.Add($"Could not enumerate Steam manifests in '{libraryRoot}': {exception.Message}");
             return new("SteamLibrary", libraryRoot, DiscoverySourceState.Unavailable, exception.Message);
         }
 
@@ -310,13 +341,27 @@ public sealed class SteamDiscovery
                     continue;
                 }
 
+                if (!includeRedistributables
+                    && string.Equals(appId, SteamworksCommonRedistributablesAppId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 if (ulong.TryParse(stateFlags, out var parsedStateFlags)
                     && (parsedStateFlags & 4UL) == 0)
                 {
                     continue;
                 }
 
-                var commonRoot = CanonicalizeDirectory(Path.Combine(steamApps, "common"));
+                var commonDir = FindChildDirectoryIgnoreCase(steamApps, "common");
+                if (commonDir is null)
+                {
+                    complete = false;
+                    warnings.Add($"Steam common directory is unavailable in '{steamApps}'.");
+                    continue;
+                }
+
+                var commonRoot = CanonicalizeDirectory(commonDir);
                 var requestedInstallDirectory = Path.GetFullPath(
                     Path.Combine(commonRoot, installDirName));
                 if (!TryCanonicalizeUnderRoot(
@@ -357,6 +402,40 @@ public sealed class SteamDiscovery
             }
         }
         return new("SteamLibrary", libraryRoot, complete ? DiscoverySourceState.Complete : DiscoverySourceState.Partial);
+    }
+
+    private static string? FindChildDirectoryIgnoreCase(string parent, string expectedName)
+    {
+        var exact = Path.Combine(parent, expectedName);
+        if (Directory.Exists(exact))
+        {
+            return exact;
+        }
+
+        if (!Directory.Exists(parent))
+        {
+            return null;
+        }
+
+        return Directory.EnumerateDirectories(parent)
+            .FirstOrDefault(path => string.Equals(Path.GetFileName(path), expectedName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string? FindChildFileIgnoreCase(string parent, string expectedName)
+    {
+        var exact = Path.Combine(parent, expectedName);
+        if (File.Exists(exact))
+        {
+            return exact;
+        }
+
+        if (!Directory.Exists(parent))
+        {
+            return null;
+        }
+
+        return Directory.EnumerateFiles(parent)
+            .FirstOrDefault(path => string.Equals(Path.GetFileName(path), expectedName, StringComparison.OrdinalIgnoreCase));
     }
 
     private static ValveKeyValueObject ReadKeyValues(string path)

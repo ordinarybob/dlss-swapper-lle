@@ -13,11 +13,18 @@ echo Compiling app
 echo ################################
 echo.
 
+set "source_revision_id="
+set "source_revision_arg="
+if exist "%~dp0..\.git" (
+    for /f "delims=" %%i in ('git -C "%~dp0.." rev-parse HEAD 2^>nul') do set "source_revision_id=%%i"
+)
+if defined source_revision_id set "source_revision_arg=-p:SourceRevisionId=%source_revision_id%"
+
 dotnet publish "%csproj_file%" ^
 	--runtime win-x64 ^
     --self-contained ^
     --configuration Release_Portable ^
-    -p:PublishDir=bin\publish\portable\ || goto :error
+    -p:PublishDir=bin\publish\portable\ %source_revision_arg% || goto :error
 
 goto :end
 

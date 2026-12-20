@@ -1,11 +1,13 @@
 using System.IO.Compression;
 using DlssSwapper.Linux.Cli.Core;
+using Xunit;
 
 namespace DlssSwapper.Linux.Tests;
 
-internal static class TranslationDocumentTests
+public sealed class TranslationDocumentTests
 {
-    public static async Task RunAsync()
+    [Fact]
+    public async Task TranslationDocument_RoundTripZipExportAndFailedLoadPreservation()
     {
         var root = Directory.CreateTempSubdirectory("lle-translation-document-");
         try
@@ -21,39 +23,38 @@ internal static class TranslationDocumentTests
                 await document.SaveAsync(path);
                 var loaded = new TranslationDocument(source);
                 loaded.Load(path);
-                if (loaded.Edits().Count != 1 || loaded.Edits()[key] != translated
-                    || loaded.Rows[key].SourceTranslation != source.Get(key, ""))
-                    throw new Exception("Translation round-trip lost multiline text, source or edits.");
+                Assert.Single(loaded.Edits());
+                Assert.Equal(translated, loaded.Edits()[key]);
+                Assert.Equal(source.Get(key, ""), loaded.Rows[key].SourceTranslation);
             }
+
             var bad = Path.Combine(root.FullName, "bad.csv");
             await File.WriteAllTextAsync(bad, "key,NewTranslations\nOnly-one-field");
-            try { document.Load(bad); throw new Exception("Invalid CSV accepted."); }
-            catch (IOException) { }
-            if (document.Edits()[key] != translated) throw new Exception("Failed load erased unsaved edits.");
+            Assert.Throws<IOException>(() => document.Load(bad));
+            Assert.Equal(translated, document.Edits()[key]);
             var zipPath = Path.Combine(root.FullName, "translations.zip");
             await document.PublishAsync(zipPath);
             using (var zip = ZipFile.OpenRead(zipPath))
             {
-                if (zip.Entries.Count != 1 || zip.Entries[0].FullName != "Resources.resw") throw new Exception("Wrong export format.");
+                Assert.Equal("Resources.resw", Assert.Single(zip.Entries).FullName);
                 var xmlPath = Path.Combine(root.FullName, "Resources.resw");
                 zip.Entries[0].ExtractToFile(xmlPath);
-                if (Translations.Read(xmlPath)[key] != translated) throw new Exception("Export lost translation.");
+                Assert.Equal(translated, Translations.Read(xmlPath)[key]);
             }
+
             var before = await File.ReadAllBytesAsync(zipPath);
             document.Rows[key] = document.Rows[key] with { NewTranslation = "\0" };
-            try { await document.PublishAsync(zipPath); throw new Exception("Invalid XML character accepted."); }
-            catch (ArgumentException) { }
-            var failedExport = await File.ReadAllBytesAsync(zipPath);
-            if (!before.SequenceEqual(failedExport)) throw new Exception("Failed serialization replaced previous export.");
-            try { await document.SaveAsync(zipPath); throw new Exception("Unsupported draft format accepted."); }
-            catch (IOException) { }
+            await Assert.ThrowsAsync<ArgumentException>(() => document.PublishAsync(zipPath));
+            Assert.Equal(before, await File.ReadAllBytesAsync(zipPath));
+            await Assert.ThrowsAsync<IOException>(() => document.SaveAsync(zipPath));
             document.Rows[key] = document.Rows[key] with { NewTranslation = "" };
-            try { await document.PublishAsync(zipPath); throw new Exception("Empty export accepted."); }
-            catch (IOException) { }
-            var after = await File.ReadAllBytesAsync(zipPath);
-            if (!before.SequenceEqual(after)) throw new Exception("Failed export replaced previous file.");
-            if (Directory.GetFiles(root.FullName, "*.tmp").Length != 0) throw new Exception("Temporary exports remain.");
+            await Assert.ThrowsAsync<IOException>(() => document.PublishAsync(zipPath));
+            Assert.Equal(before, await File.ReadAllBytesAsync(zipPath));
+            Assert.Empty(Directory.GetFiles(root.FullName, "*.tmp"));
         }
-        finally { root.Delete(true); }
+        finally
+        {
+            root.Delete(true);
+        }
     }
 }

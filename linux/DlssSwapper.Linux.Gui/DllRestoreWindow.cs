@@ -2,7 +2,6 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using DlssSwapper.Linux.Cli.Core;
 
 namespace DlssSwapper.Linux.Gui;
@@ -37,7 +36,7 @@ public sealed class DllRestoreWindow : Window
         Opened += async (_, _) => await LoadAsync();
         _restore.Click += async (_, _) => await RestoreAsync();
     }
-    private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+    private static TextBlock Text(string text) => DialogUi.Text(text);
     private async Task LoadAsync()
     {
         try

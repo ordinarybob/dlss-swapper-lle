@@ -27,6 +27,7 @@ public sealed class LocalDataResetService
             // Check for an existing writer before removal. The coordination lease
             // remains held after releasing this file handle and through both deletes.
             using (_store.AcquireWriteLock()) { }
+            RemoveStateFiles(_store);
         }
         DeleteOwnedDirectory(_store.StateDirectory);
         if (!PathComparers.FileSystemPath.Equals(
@@ -34,6 +35,27 @@ public sealed class LocalDataResetService
             _cacheDirectory))
         {
             DeleteOwnedDirectory(_cacheDirectory);
+        }
+    }
+
+    private static void RemoveStateFiles(LibraryStateStore store)
+    {
+        string[] stateFiles = [store.StatePath, store.DiscoveryCachePath, store.HistoryPath];
+        foreach (var file in stateFiles)
+        {
+            if (File.Exists(file))
+            {
+                File.Delete(file);
+            }
+
+            var tempPattern = $".{Path.GetFileName(file)}.*.tmp";
+            foreach (var tempFile in Directory.EnumerateFiles(store.StateDirectory, tempPattern, SearchOption.TopDirectoryOnly))
+            {
+                if (File.Exists(tempFile))
+                {
+                    File.Delete(tempFile);
+                }
+            }
         }
     }
 

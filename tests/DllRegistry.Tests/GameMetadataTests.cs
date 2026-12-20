@@ -1,61 +1,53 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using DLSS_Swapper.Data;
 using DLSS_Swapper.UserControls;
+using Xunit;
 
-internal static class GameMetadataTests
+namespace DllRegistry.Tests;
+
+public sealed class GameMetadataTests
 {
-    public static async Task RunAsync()
+    [Fact]
+    public async Task MetadataCommands_RollbackOnFailureAndPersistOnRetry()
     {
-        void Check(bool value)
-        {
-            if (!value) throw new Exception("Game metadata rollback contract failed.");
-        }
         var model = new GameControlModel { GameTitle = "Draft title" };
         var game = model.Game;
         game.Title = "Saved title";
+
         await model.SaveTitleCommand.ExecuteAsync(null);
-        Check(game.Title == "Saved title" && model.GameTitle == "Draft title" && model.GameTitleHasChanged);
-        Check(game.LastBypassBatch == true && model.Errors.Count == 1);
+        Assert.Equal("Saved title", game.Title);
+        Assert.Equal("Draft title", model.GameTitle);
+        Assert.True(model.GameTitleHasChanged);
+        Assert.True(game.LastBypassBatch);
+        Assert.Single(model.Errors);
+
         game.SaveResult = true;
         await model.SaveTitleCommand.ExecuteAsync(null);
-        Check(game.Title == "Draft title" && !model.GameTitleHasChanged);
+        Assert.Equal("Draft title", game.Title);
+        Assert.False(model.GameTitleHasChanged);
+
         foreach (var favourite in new[] { true, false })
         {
             game.IsFavourite = favourite;
             game.SaveResult = false;
             await model.FavouriteCommand.ExecuteAsync(null);
-            Check(game.IsFavourite == favourite && game.LastBypassBatch == true);
+            Assert.Equal(favourite, game.IsFavourite);
+            Assert.True(game.LastBypassBatch);
+
             game.SaveResult = true;
             await model.FavouriteCommand.ExecuteAsync(null);
-            Check(game.IsFavourite == !favourite);
+            Assert.Equal(!favourite, game.IsFavourite);
         }
+
         foreach (bool? hidden in new bool?[] { null, false, true })
         {
             game.IsHidden = hidden;
             game.SaveResult = false;
             await model.ShowHideGameCommand.ExecuteAsync(null);
-            Check(game.IsHidden == hidden && game.LastBypassBatch == true);
+            Assert.Equal(hidden, game.IsHidden);
+            Assert.True(game.LastBypassBatch);
+
             game.SaveResult = true;
             await model.ShowHideGameCommand.ExecuteAsync(null);
-            Check(game.IsHidden == (hidden is null ? true : !hidden.Value));
+            Assert.Equal(hidden is null ? true : !hidden.Value, game.IsHidden);
         }
-        Console.WriteLine("Game metadata commands: title draft preservation, favourite/nullable visibility rollback, immediate saves and successful retries passed.");
-    }
-}
-
-namespace DLSS_Swapper.UserControls
-{
-    public partial class GameControlModel : ObservableObject
-    {
-        internal Game Game { get; } = new("metadata-fixture", () => Task.CompletedTask);
-        public string GameTitle { get; set; } = "";
-        public bool GameTitleHasChanged => GameTitle != Game.Title;
-        public List<string> Errors { get; } = [];
-        public bool IsManuallyAdded { get; set; } = true;
-        internal FakeGameControl Control { get; } = new();
-        void Close() => Control.Hide();
-        bool TryGetActionHost(out FakeGameControl host) { host = Control; return true; }
-        bool TryGetGameControl(out FakeGameControl control) { control = Control; return true; }
-        Task ShowPersistenceErrorAsync(string key) { Errors.Add(key); return Task.CompletedTask; }
     }
 }

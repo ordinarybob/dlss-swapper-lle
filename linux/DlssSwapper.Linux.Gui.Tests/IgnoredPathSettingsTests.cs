@@ -4,12 +4,15 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class IgnoredPathSettingsTests
+[Collection("Avalonia")]
+public sealed class IgnoredPathSettingsTests(AvaloniaHeadlessFixture fixture)
 {
-    public static void Run(Window owner, string root)
+    [Fact]
+    public void IgnoredPathSettings_ValidatesSavesCancelsReopensAndRemoves() => fixture.RunWithOwner((owner, root) =>
     {
         var library = new PersistentLibrary(new LibraryStateStore(Path.Combine(root, "ignored-settings")));
         var path = Path.Combine(root, "excluded-games");
@@ -52,7 +55,47 @@ internal static class IgnoredPathSettingsTests
         Click(window, "Save"); Dispatcher.UIThread.RunJobs();
         if (library.State.IgnoredPaths.Count != 0) throw new Exception("Removing ignored path failed.");
         Console.WriteLine("PASS ignored-path settings validation/save/cancel/reopen/removal (not native picker acceptance)");
-    }
+    });
+
+    [Fact]
+    public void IgnoredPathSettings_AddIgnoredPathsAsync_MergesDeduplicatesAndPersistsImmediately() => fixture.Run(root =>
+    {
+        var store = new LibraryStateStore(Path.Combine(root, "ignored-picker-state"));
+        var library = new PersistentLibrary(store);
+        var existing = Path.Combine(root, "existing-excluded");
+        var added = Path.Combine(root, "added-excluded");
+        library.UpdateState(state => state.IgnoredPaths = [existing]);
+        var page = new SettingsPage(library);
+        page.EnableImmediateSettings();
+        var host = new Window { Content = page, Width = 820, Height = 760 };
+        host.Show();
+        try
+        {
+            TestUi.Flush();
+            page.AddIgnoredPathsAsync(() => Task.FromResult<IReadOnlyList<string>>([existing, added, added]))
+                .GetAwaiter().GetResult();
+            TestUi.Flush();
+            var expected = new[] { existing, added };
+            var input = page.FindControl<TextBox>("IgnoredPathsTextBox")!;
+            Assert.Equal(string.Join(Environment.NewLine, expected), input.Text);
+            var reloaded = new PersistentLibrary(new LibraryStateStore(store.StateDirectory)).State;
+            Assert.True(reloaded.IgnoredPaths.SequenceEqual(expected, PathComparers.FileSystemPath),
+                "AddIgnoredPathsAsync did not merge, deduplicate, and immediately persist to state.json.");
+            page.AddIgnoredPathsAsync(() => Task.FromResult<IReadOnlyList<string>>([]))
+                .GetAwaiter().GetResult();
+            TestUi.Flush();
+            Assert.Equal(string.Join(Environment.NewLine, expected), input.Text);
+            reloaded = new PersistentLibrary(new LibraryStateStore(store.StateDirectory)).State;
+            Assert.True(reloaded.IgnoredPaths.SequenceEqual(expected, PathComparers.FileSystemPath),
+                "Empty picker selection modified persisted ignored paths.");
+        }
+        finally
+        {
+            host.Close();
+            TestUi.Flush();
+        }
+    });
+
     private static void Click(Window window, string label) => window.GetVisualDescendants().OfType<Button>()
         .Single(button => Equals(button.Content, label)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 }

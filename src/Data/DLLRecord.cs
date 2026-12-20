@@ -252,7 +252,9 @@ public class DLLRecord : IComparable<DLLRecord>, INotifyPropertyChanged
 
     internal async Task<(bool Success, string Message, bool Cancelled)> DownloadAsync()
     {
-        if (string.IsNullOrEmpty(DownloadUrl))
+        if (string.IsNullOrWhiteSpace(DownloadUrl) ||
+            !Uri.TryCreate(DownloadUrl, UriKind.Absolute, out var downloadUri) ||
+            !string.Equals(downloadUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
         {
             return (false, "Invalid download URL.", false);
         }
@@ -277,19 +279,22 @@ public class DLLRecord : IComparable<DLLRecord>, INotifyPropertyChanged
 
         try
         {
-            LocalRecord.FileDownloader = fileDownloader;
-            NotifyPropertyChanged(nameof(LocalRecord));
+            App.CurrentApp.RunOnUIThread(() =>
+            {
+                LocalRecord.FileDownloader = fileDownloader;
+                NotifyPropertyChanged(nameof(LocalRecord));
+            });
 
             using (var fileStream = new FileStream(tempZipFile, FileMode.Create, FileAccess.ReadWrite, FileShare.None, FileDownloader.BufferSize, true))
             {
-                var didDownload = await LocalRecord.FileDownloader.DownloadFileToStreamAsync(fileStream, cancellationToken).ConfigureAwait(false);
+                var didDownload = await fileDownloader.DownloadFileToStreamAsync(fileStream, cancellationToken).ConfigureAwait(false);
 
                 if (didDownload == false)
                 {
                     throw new Exception("Could not download file.");
                 }
 
-                if (ZipMD5Hash != fileStream.GetMD5Hash())
+                if (!string.Equals(ZipMD5Hash, fileStream.GetMD5Hash(), StringComparison.OrdinalIgnoreCase))
                 {
                     throw new Exception("Downloaded file was invalid.");
                 }
@@ -360,22 +365,8 @@ public class DLLRecord : IComparable<DLLRecord>, INotifyPropertyChanged
         }
     }
 
-    internal string GetRecordSimpleType()
-    {
-        return AssetType switch
-        {
-            GameAssetType.DLSS => "dlss",
-            GameAssetType.DLSS_G => "dlss_g",
-            GameAssetType.DLSS_D => "dlss_d",
-            GameAssetType.FSR_31_DX12 => "fsr_31_dx12",
-            GameAssetType.FSR_31_VK => "fsr_31_vk",
-            GameAssetType.XeSS => "xess",
-            GameAssetType.XeLL => "xell",
-            GameAssetType.XeSS_DX11 => "xess_dx11",
-            GameAssetType.XeSS_FG => "xess_fg",
-            _ => string.Empty,
-        };
-    }
+    internal string GetRecordSimpleType() =>
+        DllFamilyRegistry.Find(AssetType)?.SimpleType ?? string.Empty;
 
     internal void CopyFrom(DLLRecord newDllRecord)
     {

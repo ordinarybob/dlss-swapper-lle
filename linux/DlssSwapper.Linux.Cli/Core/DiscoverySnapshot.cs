@@ -16,37 +16,48 @@ public sealed class DiscoverySnapshot
 
     public static void Save(PersistentLibrary library, SteamDiscoveryResult steam, ProviderDiscoveryResult providers)
     {
-        library.UpdateState(state =>
+        ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(steam);
+        ArgumentNullException.ThrowIfNull(providers);
+        library.UpdateDiscoverySnapshot(current =>
         {
-            var snapshot = state.DiscoverySnapshot ??= new DiscoverySnapshot();
+            var snapshot = current ?? new DiscoverySnapshot();
             var mergedSteam = DiscoveryCacheReconciliation.Steam(snapshot.SteamGames ?? [], steam);
             var mergedProviders = DiscoveryCacheReconciliation.Providers(snapshot.ProviderGames ?? [], providers);
             snapshot.SteamGames = mergedSteam.Games.ToList();
             snapshot.ProviderGames = mergedProviders.Games.ToList();
             snapshot.SavedAtUtc = DateTimeOffset.UtcNow;
+            return snapshot;
         });
     }
 
     public static void SaveScans(PersistentLibrary library, IReadOnlyList<ScanResult> scans)
     {
-        library.UpdateState(state =>
+        ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(scans);
+        library.UpdateDiscoverySnapshot(current =>
         {
-            var snapshot = state.DiscoverySnapshot ??= new DiscoverySnapshot();
+            var snapshot = current ?? new DiscoverySnapshot();
             var saved = (snapshot.Scans ?? []).ToDictionary(item => item.Result.Game.RootPath, PathComparers.FileSystemPath);
             foreach (var scan in scans.Where(scan => scan.CachedAtUtc is null && scan.Warnings.Count == 0))
                 saved[scan.Game.RootPath] = new(scan, DateTimeOffset.UtcNow);
             snapshot.Scans = saved.Values.ToList();
+            return snapshot;
         });
     }
 
     public static IReadOnlyList<ScanResult> ReadScans(PersistentLibrary library)
     {
-        if (library.State.DiscoverySnapshot is not { } snapshot) return [];
-        var saved = (snapshot.Scans ?? []).ToDictionary(item => item.Result.Game.RootPath, PathComparers.FileSystemPath);
-        return library.Merge(new(snapshot.SteamGames ?? [], []), snapshot.ProviderGames ?? [])
-            .Where(game => LibrarySelection.Includes(library.State, game))
-            .Where(game => saved.ContainsKey(game.RootPath))
-            .Select(game => saved[game.RootPath].Result with { Game = game, CachedAtUtc = saved[game.RootPath].ObservedAtUtc }).ToArray();
+        ArgumentNullException.ThrowIfNull(library);
+        return library.ReadState<IReadOnlyList<ScanResult>>(state =>
+        {
+            if (state.DiscoverySnapshot is not { } snapshot) return [];
+            var saved = (snapshot.Scans ?? []).ToDictionary(item => item.Result.Game.RootPath, PathComparers.FileSystemPath);
+            return library.Merge(new(snapshot.SteamGames ?? [], []), snapshot.ProviderGames ?? [])
+                .Where(game => LibrarySelection.Includes(state, game))
+                .Where(game => saved.ContainsKey(game.RootPath))
+                .Select(game => saved[game.RootPath].Result with { Game = game, CachedAtUtc = saved[game.RootPath].ObservedAtUtc }).ToArray();
+        });
     }
 
     public static IReadOnlyList<ScanResult> ReconcileScans(

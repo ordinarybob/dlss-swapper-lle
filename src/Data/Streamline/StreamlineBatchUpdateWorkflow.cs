@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using DlssSwapper.Shared;
 
 namespace DLSS_Swapper.Data.Streamline;
 
@@ -23,7 +24,8 @@ internal static class StreamlineBatchUpdateWorkflow
             return count > 0 && count < game.Paths.Count; });
 
     internal static async Task<List<BatchSwapResult>> ApplyAsync(IReadOnlyList<StreamlineBatchGame> games,
-        IReadOnlyList<string> names, bool partialApproved, StreamlineRelease? selectedRelease = null)
+        IReadOnlyList<string> names, bool partialApproved, StreamlineRelease? selectedRelease = null,
+        CancellationToken cancellationToken = default)
     {
         var results = new List<BatchSwapResult>();
         if (names.Count == 0) return results;
@@ -37,18 +39,21 @@ internal static class StreamlineBatchUpdateWorkflow
             try
             {
                 package = Settings.Instance.OnlyShowDownloadedDlls
-                    ? await Task.Run(() => selectedRelease is null ? StreamlineReleaseManager.FindNewestCached() : StreamlineReleaseManager.FindCached(selectedRelease.Tag))
-                    : selectedRelease is null ? await StreamlineReleaseManager.PrepareLatestAsync() : await StreamlineReleaseManager.PrepareAsync(selectedRelease);
+                    ? await Task.Run(() => selectedRelease is null ? StreamlineReleaseManager.FindNewestCached() : StreamlineReleaseManager.FindCached(selectedRelease.Tag), cancellationToken)
+                    : selectedRelease is null
+                        ? await StreamlineReleaseManager.PrepareLatestAsync(cancellationToken: cancellationToken)
+                        : await StreamlineReleaseManager.PrepareAsync(selectedRelease, cancellationToken: cancellationToken);
                 if (package is null) packageError = "No cached Streamline SDK is available. Disable downloaded-only filtering to allow a download.";
                 else
                     await Task.Run(() => sources.Prepare(package.DirectoryPath,
                         eligible.SelectMany(game => StreamlineBatchSelection.SelectPaths(game.Paths, names))
                             .Select(Path.GetFileName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase),
-                        !Settings.Instance.AllowUntrusted));
+                        !Settings.Instance.AllowUntrusted), cancellationToken);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception exception) { packageError = exception.Message; }
         }
-        async Task<BatchSwapResult> ApplyGame(StreamlineBatchGame entry)
+        async Task<BatchSwapResult> ApplyGame(StreamlineBatchGame entry, CancellationToken ct)
         {
             var label = "Streamline" + (package is null ? string.Empty : $" {package.Tag}");
             if (entry.Error is not null) return Result(entry.Game, BatchSwapStatus.Error, label, entry.Error);
@@ -60,6 +65,7 @@ internal static class StreamlineBatchUpdateWorkflow
                 // Each game's selected set retains its own locks and rollback transaction.
                 var outcome = await Task.Run(() =>
                 {
+                    ct.ThrowIfCancellationRequested();
                     var installed = StreamlineComponentSet.FindInstalled(entry.Game.InstallPath);
                     var targets = StreamlineBatchSelection.SelectPaths(installed, names);
                     if (targets.Count == 0) return new StreamlineComponentOperationResult(false, 0, "Selected components are no longer installed.");
@@ -73,41 +79,26 @@ internal static class StreamlineBatchUpdateWorkflow
                     if (StreamlineComponentSet.HasPendingRecovery(entry.Game.InstallPath))
                         return new(false, 0, "Recover the interrupted Streamline operation from the game's Streamline window first.");
                     var preview = StreamlineDecisionPreview.Create(entry.Game.InstallPath, targets, package!.DirectoryPath, sources.Snapshots);
-                    return StreamlineComponentSet.UpdateExisting(package.DirectoryPath, targets, expectedPreview: preview);
-                });
+                    ct.ThrowIfCancellationRequested();
+                    return StreamlineComponentSet.UpdateExisting(package.DirectoryPath, targets, expectedPreview: preview, boundaryRoot: entry.Game.InstallPath);
+                }, ct);
                 var historyWarning = await StreamlineHistory.TryRecordAsync(entry.Game, outcome, false);
                 return Result(entry.Game, !outcome.Success ? BatchSwapStatus.Error
                     : outcome.ComponentCount == 0 ? BatchSwapStatus.AlreadyCurrent : BatchSwapStatus.Swapped,
                     label, historyWarning is null ? outcome.Message : outcome.Message + " " + historyWarning);
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception exception) { return Result(entry.Game, BatchSwapStatus.Error, label, exception.Message); }
         }
 
-        using var workers = new SemaphoreSlim(Math.Max(1, Settings.Instance.BatchSwapConcurrency));
-        var roots = games.Select(entry => entry.Error is not null || StreamlineBatchSelection.SelectPaths(entry.Paths, names).Count == 0
-            ? null : Path.GetFullPath(entry.Game.InstallPath)
-            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar).ToArray();
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        var tasks = new List<Task<BatchSwapResult>>();
-        async Task<BatchSwapResult> RunGame(StreamlineBatchGame entry, Task[] predecessors)
-        {
-            // Wait before taking a worker slot so overlapping queued games cannot
-            // occupy the slots needed by independent games or their predecessors.
-            await Task.WhenAll(predecessors).ConfigureAwait(false);
-            await workers.WaitAsync().ConfigureAwait(false);
-            try { return await ApplyGame(entry).ConfigureAwait(false); }
-            finally { workers.Release(); }
-        }
-        for (var index = 0; index < games.Count; index++)
-        {
-            var predecessors = Enumerable.Range(0, index).Where(previous =>
-                roots[index] is { } current && roots[previous] is { } previousRoot &&
-                (current.StartsWith(previousRoot, comparison) || previousRoot.StartsWith(current, comparison)))
-                .Select(previous => (Task)tasks[previous]).ToArray();
-            var entry = games[index];
-            tasks.Add(Task.Run(() => RunGame(entry, predecessors)));
-        }
-        return (await Task.WhenAll(tasks).ConfigureAwait(false)).ToList();
+        return await OverlappingRootScheduler.RunAsync(
+            games,
+            entry => entry.Error is not null || StreamlineBatchSelection.SelectPaths(entry.Paths, names).Count == 0
+                ? null
+                : entry.Game.InstallPath,
+            Math.Max(1, Settings.Instance.BatchSwapConcurrency),
+            ApplyGame,
+            cancellationToken).ConfigureAwait(false);
     }
 
     // One signature check/snapshot per selected SDK component, not per game.
@@ -129,7 +120,7 @@ internal static class StreamlineBatchUpdateWorkflow
                 try
                 {
                     handle = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-                    var snapshot = StreamlineDecisionPreview.ReadFile(path);
+                    var snapshot = StreamlineDecisionPreview.ReadFile(path, directory);
                     if (snapshot.State != StreamlineFileState.Available)
                         throw new IOException($"The Streamline package component {canonical} could not be read.");
                     if (requireSignature && !WinTrust.VerifyEmbeddedSignature(path))

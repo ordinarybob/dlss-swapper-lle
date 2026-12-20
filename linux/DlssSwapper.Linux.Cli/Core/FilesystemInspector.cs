@@ -61,10 +61,23 @@ public static class FilesystemInspector
         IReadOnlyList<MountEntry> mounts)
     {
         var normalized = NormalizeLinuxPath(path);
-        var mount = mounts
-            .Where(item => IsWithinMount(normalized, item.MountPoint))
-            .OrderByDescending(item => item.MountPoint.Length)
-            .FirstOrDefault();
+        var resolved = ResolveFinalLinuxPath(normalized);
+        MountEntry? mount = null;
+        foreach (var item in mounts)
+        {
+            if (!IsWithinMount(resolved, item.MountPoint))
+            {
+                continue;
+            }
+
+            // Use >= so the last matching entry at the longest mount point wins for stacked mounts
+            // (for example autofs -> ntfs3/fuseblk or rootfs -> overlay).
+            if (mount is null || item.MountPoint.Length >= mount.MountPoint.Length)
+            {
+                mount = item;
+            }
+        }
+
         if (mount is null)
         {
             return new LibraryFilesystemInfo(
@@ -79,6 +92,82 @@ public static class FilesystemInspector
             ? $"{normalized} is on {type} at {mount.MountPoint}. NTFS/FUSE game libraries can have lower metadata performance and weaker Linux permission semantics than ext4 or Btrfs."
             : null;
         return new LibraryFilesystemInfo(normalized, mount.MountPoint, type, warning);
+    }
+
+    private static string ResolveFinalLinuxPath(string normalizedPath)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return normalizedPath;
+        }
+
+        try
+        {
+            var segments = new Queue<string>(normalizedPath.Split('/', StringSplitOptions.RemoveEmptyEntries));
+            var current = "/";
+            var hops = 0;
+            while (segments.Count > 0 && hops < 40)
+            {
+                var segment = segments.Dequeue();
+                if (segment == ".")
+                {
+                    continue;
+                }
+
+                if (segment == "..")
+                {
+                    var slash = current.LastIndexOf('/');
+                    current = slash <= 0 ? "/" : current[..slash];
+                    continue;
+                }
+
+                var next = current == "/" ? "/" + segment : current + "/" + segment;
+                FileSystemInfo? target = null;
+                try
+                {
+                    target = Directory.Exists(next)
+                        ? Directory.ResolveLinkTarget(next, returnFinalTarget: false)
+                        : File.ResolveLinkTarget(next, returnFinalTarget: false);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    // Synthetic mountinfo fixtures or inaccessible paths fall back to the literal path.
+                }
+
+                if (target is not null)
+                {
+                    hops++;
+                    var linkTarget = target.FullName.Replace('\\', '/');
+                    if (!linkTarget.StartsWith('/'))
+                    {
+                        linkTarget = NormalizeLinuxPath(Path.Combine(current, linkTarget));
+                    }
+
+                    var remaining = segments.ToArray();
+                    segments.Clear();
+                    foreach (var part in linkTarget.Split('/', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        segments.Enqueue(part);
+                    }
+
+                    foreach (var part in remaining)
+                    {
+                        segments.Enqueue(part);
+                    }
+
+                    current = "/";
+                    continue;
+                }
+
+                current = next;
+            }
+
+            return current;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return normalizedPath;
+        }
     }
 
     private static List<MountEntry> ParseMountInfo(string text)

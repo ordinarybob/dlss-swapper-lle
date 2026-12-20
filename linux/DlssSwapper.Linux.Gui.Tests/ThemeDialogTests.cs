@@ -7,12 +7,15 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class ThemeDialogTests
+[Collection("Avalonia")]
+public sealed class ThemeDialogTests(AvaloniaHeadlessFixture fixture)
 {
-    internal static void Run(Window owner, string root)
+    [Fact]
+    public void ThemeSelection_UpdatesLiveColorsPersistsRollsBackOnFailureAndReopens() => fixture.RunWithOwner((owner, root) =>
     {
         var library = new PersistentLibrary(new LibraryStateStore(Path.Combine(root, "theme-state")));
         library.UpdateState(state => state.CardSize = 7);
@@ -63,6 +66,6 @@ internal static class ThemeDialogTests
         }
         finally { settings.Close(); other.Close(); Application.Current!.RequestedThemeVariant = ThemeVariant.Dark; }
         Console.WriteLine("PASS headless theme live colors/persistence/failure rollback/reopen (not native System-theme acceptance)");
-    }
+    });
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
 }

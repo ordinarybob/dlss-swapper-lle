@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,7 +18,7 @@ public partial class MultipleDLLsFoundControlModel : ObservableObject
     public MultipleDLLsFoundControlModel(Game game, GameAssetType gameAssetType) : base()
     {
         ArgumentNullException.ThrowIfNull(game);
-        DLLsList = game.GameAssets.Where(x => x.AssetType == gameAssetType).ToList();
+        DLLsList = game.GetGameAssetsSnapshot().Where(x => x.AssetType == gameAssetType).ToList();
     }
 
     [RelayCommand]

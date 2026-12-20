@@ -54,7 +54,8 @@ public static class UbisoftPrefixDiscovery
                     {
                         var root = EpicDiscovery.ResolveWinePath(prefix, directory);
                         if (LauncherKeys.Contains(section.Key, StringComparer.OrdinalIgnoreCase))
-                            cachePaths.Add(Path.Combine(root, "cache", "configuration", "configurations"));
+                            cachePaths.Add(EpicDiscovery.ResolveWinePath(prefix, directory.TrimEnd('\\', '/')
+                                + @"\cache\configuration\configurations"));
                         else if (LauncherKeys.Any(key => section.Key.StartsWith(key + @"\Installs\", StringComparison.OrdinalIgnoreCase)
                             && !section.Key[(key.Length + 10)..].Contains('\\'))
                             && uint.TryParse(section.Key[(section.Key.LastIndexOf('\\') + 1)..], NumberStyles.None,

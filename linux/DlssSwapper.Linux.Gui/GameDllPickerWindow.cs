@@ -18,13 +18,17 @@ public sealed class GameDllPickerWindow : Window
     private readonly DllType? _initialFamily;
     private readonly DllCatalog _catalog;
     private readonly DownloadCache _cache;
+    private readonly bool _allowUntrusted;
     private readonly ComboBox _family = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ListBox _releases = new();
     private readonly ComboBox _locations = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Button _openFolder = new() { Content = LanguageAppearance.Get("Linux_GameDllPickerWindow_84", "Open containing folder") };
     private readonly Button _cancel = new() { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_7", "Cancel operation"), IsVisible = false };
     private readonly TextBlock _empty = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly CancellationTokenSource _startupCancellation = new();
     private CancellationTokenSource? _operation;
+    private Task _startup = Task.CompletedTask;
+    private bool _closed;
     private readonly TextBox _installed = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 120 };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly CheckBox _downloaded = new() { Content = LanguageAppearance.Get("Linux_GameDllPickerWindow_83", "Show downloaded releases only") };
@@ -34,9 +38,9 @@ public sealed class GameDllPickerWindow : Window
     private bool _busy = true;
     public IReadOnlyList<OperationResult> Results { get; private set; } = [];
 
-    public GameDllPickerWindow(SelectedGame game, DllCatalog catalog, string? cacheRoot = null, bool downloadedOnly = false, DllType? family = null)
+    public GameDllPickerWindow(SelectedGame game, DllCatalog catalog, string? cacheRoot = null, bool downloadedOnly = false, DllType? family = null, bool allowUntrusted = false)
     {
-        _game = game; _catalog = catalog; _initialFamily = family; Title = LanguageAppearance.Format("Linux_GameDllPickerWindow_80", "DLL versions — {0}", game.Name);
+        _game = game; _catalog = catalog; _initialFamily = family; _allowUntrusted = allowUntrusted; Title = LanguageAppearance.Format("Linux_GameDllPickerWindow_80", "DLL versions — {0}", game.Name);
         _cache = new DownloadCache(cacheRoot: cacheRoot);
         _downloaded.IsChecked = downloadedOnly;
         Width = 820; Height = 700; MinWidth = 560; MinHeight = 520; WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -66,24 +70,57 @@ public sealed class GameDllPickerWindow : Window
         };
         _cancel.Click += (_, _) => CancelOperation();
         _close.Click += (_, _) => { if (!_busy) Close(); else CancelOperation(); };
-        Closing += (_, e) => { if (_busy) { e.Cancel = true; CancelOperation(); } }; Closed += (_, _) => _cache.Dispose();
-        Opened += async (_, _) => await LoadAsync(); UpdateActions();
+        Closing += (_, e) =>
+        {
+            if (_operation is not null)
+            {
+                e.Cancel = true;
+                CancelOperation();
+            }
+            else
+            {
+                _startupCancellation.Cancel();
+            }
+        };
+        Closed += async (_, _) =>
+        {
+            _closed = true;
+            _startupCancellation.Cancel();
+            try { await _startup; }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { AppLog.Write(ApplicationLogLevel.Warning, ex.Message); }
+            _cache.Dispose();
+            _startupCancellation.Dispose();
+        };
+        Opened += async (_, _) =>
+        {
+            _startup = LoadAsync();
+            await _startup;
+        };
+        UpdateActions();
     }
     private async Task LoadAsync()
     {
+        var token = _startupCancellation.Token;
         try
         {
             var oldFamily = (_family.SelectedItem as Family)?.Type ?? _initialFamily;
-            _scan = await Task.Run(() => new DllScanner().Scan(_game, _catalog));
-            _originals = await Task.Run(() => DllRestoreWorkflow.Inspect(_game, LanguageAppearance.Current));
+            var scan = await Task.Run(() => new DllScanner().Scan(_game, _catalog), token);
+            token.ThrowIfCancellationRequested();
+            var originals = await Task.Run(() => DllRestoreWorkflow.Inspect(_game, LanguageAppearance.Current), token);
+            token.ThrowIfCancellationRequested();
+            if (_closed) return;
+            _scan = scan;
+            _originals = originals;
             var families = _scan.Dlls.Select(dll => dll.Type).Concat(_originals.Files.Select(file => file.Item.Family.Type)).Distinct().Select(type => new Family(type)).ToArray();
             _family.ItemsSource = families; _family.SelectedItem = families.FirstOrDefault(item => item.Type == oldFamily) ?? families.FirstOrDefault();
             _status.Text = string.Join("\n", _scan.Warnings.Concat(_originals.Warnings));
             if (families.Length == 0) _status.Text = LanguageAppearance.Get("Linux_GameDllPickerWindow_78", "No readable DLLs or original backups found.\n") + _status.Text;
             Render();
         }
-        catch (Exception ex) { AppLog.Write(ApplicationLogLevel.Error, ex.Message); _status.Text = LanguageAppearance.Format("Linux_GameDllPickerWindow_77", "Could not inspect DLLs: {0}", ex.Message); }
-        finally { _busy = false; UpdateActions(); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { AppLog.Write(ApplicationLogLevel.Error, ex.Message); if (!_closed) _status.Text = LanguageAppearance.Format("Linux_GameDllPickerWindow_77", "Could not inspect DLLs: {0}", ex.Message); }
+        finally { _busy = false; if (!_closed) UpdateActions(); }
     }
     private void Render()
     {
@@ -137,8 +174,9 @@ public sealed class GameDllPickerWindow : Window
             else
             {
                 _status.Text = LanguageAppearance.Get("Linux_GameDllPickerWindow_74", "Acquiring the selected DLL and applying it…");
-                var plan = await BatchUpdateWorkflow.PrepareAsync([_scan], new Dictionary<DllType, DllCatalogEntry> { [family.Type] = release!.Entry }, [], _ => throw new InvalidOperationException(), token, LanguageAppearance.Current);
-                results = await Task.Run(() => BatchUpdateWorkflow.ApplyAsync(plan, _cache.GetAsync, token, translations: LanguageAppearance.Current));
+                var verifier = new DllSignatureVerifier(translations: LanguageAppearance.Current);
+                var plan = await BatchUpdateWorkflow.PrepareAsync([_scan], new Dictionary<DllType, DllCatalogEntry> { [family.Type] = release!.Entry }, [], _ => throw new InvalidOperationException(), token, LanguageAppearance.Current, verifier: verifier, allowUntrusted: _allowUntrusted);
+                results = await Task.Run(() => BatchUpdateWorkflow.ApplyAsync(plan, _cache.GetAsync, token, translations: LanguageAppearance.Current, verifier: verifier, allowUntrusted: _allowUntrusted));
             }
             Results = Results.Concat(results).ToArray(); await LoadAsync();
             _status.Text += "\n" + string.Join("\n", results.Select(result => $"{result.Target}: {result.Message}"));

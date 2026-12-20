@@ -19,7 +19,6 @@ internal sealed class GameDatabaseWriteBatch
     {
         lock (_lock)
         {
-            _pendingGames.Clear();
             _active = true;
         }
     }
@@ -40,6 +39,7 @@ internal sealed class GameDatabaseWriteBatch
 
     public async Task EndAndFlushAsync()
     {
+        List<Game>? currentBatch = null;
         try
         {
             while (true)
@@ -63,6 +63,7 @@ internal sealed class GameDatabaseWriteBatch
                     }
                 }
 
+                currentBatch = games;
                 using (await Database.Instance.Mutex.LockAsync())
                 {
                     await Database.Instance.Connection.RunInTransactionAsync(connection =>
@@ -77,15 +78,27 @@ internal sealed class GameDatabaseWriteBatch
                         }
                     }).ConfigureAwait(false);
                 }
+
+                currentBatch = null;
             }
         }
-        finally
+        catch (Exception err)
         {
             lock (_lock)
             {
+                if (currentBatch is not null)
+                {
+                    foreach (var game in currentBatch)
+                    {
+                        _pendingGames.TryAdd(game.ID, game);
+                    }
+                }
+
                 _active = false;
-                _pendingGames.Clear();
             }
+
+            Logger.Error(err, "Failed to flush batched game database writes; retaining uncommitted entries.");
+            throw;
         }
     }
 }

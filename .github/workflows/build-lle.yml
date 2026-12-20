@@ -1,6 +1,9 @@
 name: Build DLSS Swapper LLE
 
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -18,7 +21,19 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.100'
+          dotnet-version: '10.0.x'
+
+      - name: Run Windows test suites
+        shell: pwsh
+        run: |
+          dotnet restore tests/DllRegistry.Tests/DllRegistry.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test --no-restore -c Release tests/DllRegistry.Tests/DllRegistry.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore tests/DialogLifecycle.Tests/DialogLifecycle.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test --no-restore -c Release tests/DialogLifecycle.Tests/DialogLifecycle.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build and package portable artifact
         shell: cmd
@@ -30,9 +45,9 @@ jobs:
       - name: Upload Windows portable archive
         uses: actions/upload-artifact@v4
         with:
-          name: DLSS-Swapper-LLE-1.0.0-windows-x64
+          name: DLSS-Swapper-LLE-1.0.1-windows-x64
           if-no-files-found: error
-          path: package/Output/DLSS.Swapper-LLE-1.0.0-windows-x64-portable.zip
+          path: package/Output/DLSS.Swapper-LLE-1.0.1-windows-x64-portable.zip
 
   linux:
     name: Linux x64 portable release
@@ -45,24 +60,42 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.100'
+          dotnet-version: '10.0.x'
 
-      - name: Validate Linux projects
+      - name: Prepare Linux runtime dependencies
         run: |
-          dotnet build linux/DlssSwapper.Linux.Cli/DlssSwapper.Linux.Cli.csproj -c Release
-          dotnet build linux/DlssSwapper.Linux.Gui/DlssSwapper.Linux.Gui.csproj -c Release
-          dotnet run --project linux/DlssSwapper.Linux.Tests/DlssSwapper.Linux.Tests.csproj -c Release
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig1 libice6 libsm6 libx11-6 libxrandr2 libxfixes3 libxcursor1 libxi6 libgl1
+          chmod +x linux/Runtime/tools/osslsigncode
 
-      - name: Publish Linux CLI and GUI
+      - name: Validate and test Linux projects
         shell: pwsh
         run: |
           dotnet restore linux/DlssSwapper.Linux.Gui/DlssSwapper.Linux.Gui.csproj -r linux-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./linux/Package-Portable.ps1 -Dotnet dotnet -OutputPath DLSS.Swapper-LLE-1.0.0-linux-x64.tar.gz
+          dotnet build linux/DlssSwapper.Linux.Cli/DlssSwapper.Linux.Cli.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build linux/DlssSwapper.Linux.Gui/DlssSwapper.Linux.Gui.csproj -c Release -r linux-x64 --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore linux/DlssSwapper.Linux.Tests/DlssSwapper.Linux.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test --no-restore -c Release linux/DlssSwapper.Linux.Tests/DlssSwapper.Linux.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore linux/DlssSwapper.Linux.Gui.Tests/DlssSwapper.Linux.Gui.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test --no-restore -c Release linux/DlssSwapper.Linux.Gui.Tests/DlssSwapper.Linux.Gui.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish Linux CLI and GUI
+        shell: pwsh
+        env:
+          SOURCE_REVISION_ID: ${{ github.sha }}
+        run: |
+          ./linux/Package-Portable.ps1 -Dotnet dotnet -SourceRevisionId $env:SOURCE_REVISION_ID -OutputPath DLSS.Swapper-LLE-1.0.1-linux-x64.tar.gz
 
       - name: Upload Linux portable archive
         uses: actions/upload-artifact@v4
         with:
-          name: DLSS-Swapper-LLE-1.0.0-linux-x64
+          name: DLSS-Swapper-LLE-1.0.1-linux-x64
           if-no-files-found: error
-          path: DLSS.Swapper-LLE-1.0.0-linux-x64.tar.gz
+          path: DLSS.Swapper-LLE-1.0.1-linux-x64.tar.gz

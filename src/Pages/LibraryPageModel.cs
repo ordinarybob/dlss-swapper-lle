@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -29,6 +28,7 @@ namespace DLSS_Swapper.Pages;
 
 public partial class LibraryPageModel : ObservableObject
 {
+    const long MaxImportedZipEntryBytes = 256L * 1024 * 1024;
     readonly LibraryPage _libraryPage;
 
     internal ObservableCollection<DLLRecord>? SelectedLibraryList { get; private set; }
@@ -176,7 +176,6 @@ public partial class LibraryPageModel : ObservableObject
             }
         };
 
-        var str = ResourceHelper.GetString("LibraryPage_Exporting");
         var exportingDialog = new EasyContentDialog(_libraryPage.XamlRoot)
         {
             Title = ResourceHelper.GetString("LibraryPage_Exporting"),
@@ -201,7 +200,7 @@ public partial class LibraryPageModel : ObservableObject
                 return;
             }
 
-            _ = exportingDialog.ShowAsync();
+            _ = ShowLoadingDialogAsync(exportingDialog);
 
             // Give UI time to update and show export loading wheel.
             await Task.Delay(50);
@@ -397,7 +396,7 @@ public partial class LibraryPageModel : ObservableObject
             Title = ResourceHelper.GetString("LibraryPage_Importing"),
             Content = progressStackPanel,
         };
-        _ = loadingDialog.ShowAsync();
+        _ = ShowLoadingDialogAsync(loadingDialog);
 
         var taskCompletionSource = new TaskCompletionSource<List<DLLImportResult>>();
 
@@ -504,130 +503,26 @@ public partial class LibraryPageModel : ObservableObject
 
                         if (string.IsNullOrWhiteSpace(newZipHash) == false)
                         {
-                            var dlssRecord = DLLManager.Instance.DLSSRecords.FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
-                            if (dlssRecord is not null)
+                            var matchedExistingRecord = false;
+                            foreach (var family in DllFamilyRegistry.All)
                             {
-                                if (HandleLocalDLLRecordZip(importFile, dlssRecord, importResults))
+                                var existingRecord = family.Records(DLLManager.Instance)
+                                    .FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
+                                if (existingRecord is not null && HandleLocalDLLRecordZip(importFile, existingRecord, importResults))
                                 {
                                     ++totalDllsProcessed;
                                     App.CurrentApp.RunOnUIThread(() =>
                                     {
                                         progressRun.Text = totalDllsProcessed.ToString(CultureInfo.CurrentCulture);
                                     });
-                                    continue;
+                                    matchedExistingRecord = true;
+                                    break;
                                 }
                             }
 
-                            var dlssDRecord = DLLManager.Instance.DLSSDRecords.FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
-                            if (dlssDRecord is not null)
+                            if (matchedExistingRecord)
                             {
-                                if (HandleLocalDLLRecordZip(importFile, dlssDRecord, importResults))
-                                {
-                                    ++totalDllsProcessed;
-                                    App.CurrentApp.RunOnUIThread(() =>
-                                    {
-                                        progressRun.Text = totalDllsProcessed.ToString(CultureInfo.CurrentCulture);
-                                    });
-                                    continue;
-                                }
-                            }
-
-                            var dlssGRecord = DLLManager.Instance.DLSSGRecords.FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
-                            if (dlssGRecord is not null)
-                            {
-                                if (HandleLocalDLLRecordZip(importFile, dlssGRecord, importResults))
-                                {
-                                    ++totalDllsProcessed;
-                                    App.CurrentApp.RunOnUIThread(() =>
-                                    {
-                                        progressRun.Text = totalDllsProcessed.ToString(CultureInfo.CurrentCulture);
-                                    });
-                                    continue;
-                                }
-                            }
-
-                            var fsr31dx12Record = DLLManager.Instance.FSR31DX12Records.FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
-                            if (fsr31dx12Record is not null)
-                            {
-                                if (HandleLocalDLLRecordZip(importFile, fsr31dx12Record, importResults))
-                                {
-                                    ++totalDllsProcessed;
-                                    App.CurrentApp.RunOnUIThread(() =>
-                                    {
-                                        progressRun.Text = totalDllsProcessed.ToString(CultureInfo.CurrentCulture);
-                                    });
-                                    continue;
-                                }
-                            }
-
-                            var fsr32vkRecord = DLLManager.Instance.FSR31VKRecords.FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
-                            if (fsr32vkRecord is not null)
-                            {
-                                if (HandleLocalDLLRecordZip(importFile, fsr32vkRecord, importResults))
-                                {
-                                    ++totalDllsProcessed;
-                                    App.CurrentApp.RunOnUIThread(() =>
-                                    {
-                                        progressRun.Text = totalDllsProcessed.ToString(CultureInfo.CurrentCulture);
-                                    });
-                                    continue;
-                                }
-                            }
-
-                            var xessRecord = DLLManager.Instance.XeSSRecords.FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
-                            if (xessRecord is not null)
-                            {
-                                if (HandleLocalDLLRecordZip(importFile, xessRecord, importResults))
-                                {
-                                    ++totalDllsProcessed;
-                                    App.CurrentApp.RunOnUIThread(() =>
-                                    {
-                                        progressRun.Text = totalDllsProcessed.ToString(CultureInfo.CurrentCulture);
-                                    });
-                                    continue;
-                                }
-                            }
-
-                            var xellRecord = DLLManager.Instance.XeLLRecords.FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
-                            if (xellRecord is not null)
-                            {
-                                if (HandleLocalDLLRecordZip(importFile, xellRecord, importResults))
-                                {
-                                    ++totalDllsProcessed;
-                                    App.CurrentApp.RunOnUIThread(() =>
-                                    {
-                                        progressRun.Text = totalDllsProcessed.ToString(CultureInfo.CurrentCulture);
-                                    });
-                                    continue;
-                                }
-                            }
-
-                            var xessDX11Record = DLLManager.Instance.XeSSDX11Records.FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
-                            if (xessDX11Record is not null)
-                            {
-                                if (HandleLocalDLLRecordZip(importFile, xessDX11Record, importResults))
-                                {
-                                    ++totalDllsProcessed;
-                                    App.CurrentApp.RunOnUIThread(() =>
-                                    {
-                                        progressRun.Text = totalDllsProcessed.ToString(CultureInfo.CurrentCulture);
-                                    });
-                                    continue;
-                                }
-                            }
-
-                            var xessFGRecord = DLLManager.Instance.XeSSFGRecords.FirstOrDefault(x => string.Equals(x.ZipMD5Hash, newZipHash, StringComparison.InvariantCultureIgnoreCase));
-                            if (xessFGRecord is not null)
-                            {
-                                if (HandleLocalDLLRecordZip(importFile, xessFGRecord, importResults))
-                                {
-                                    ++totalDllsProcessed;
-                                    App.CurrentApp.RunOnUIThread(() =>
-                                    {
-                                        progressRun.Text = totalDllsProcessed.ToString(CultureInfo.CurrentCulture);
-                                    });
-                                    continue;
-                                }
+                                continue;
                             }
                         }
 
@@ -654,7 +549,7 @@ public partial class LibraryPageModel : ObservableObject
                                 var tempFile = Path.Combine(tempExtractPath, Guid.NewGuid().ToString("D"), zippedDll.Name);
                                 Storage.CreateDirectoryForFileIfNotExists(tempFile);
 
-                                zippedDll.ExtractToFile(tempFile, true);
+                                ExtractZipEntryWithLimit(zippedDll, tempFile, MaxImportedZipEntryBytes);
 
                                 ++processedDllsInZip;
                                 ++totalDllsProcessed;
@@ -756,7 +651,7 @@ public partial class LibraryPageModel : ObservableObject
             cancellationTokenSource.Cancel();
         };
 
-        _ = loadingDialog.ShowAsync();
+        _ = ShowLoadingDialogAsync(loadingDialog);
 
         var models = new List<NGXModel>();
         await Task.Run(() =>
@@ -793,23 +688,10 @@ public partial class LibraryPageModel : ObservableObject
             {
                 var versionNumber = modelRow.NGXModel.Version.GetVersionNumber();
 
-                var existingRecordsToTest = new List<DLLRecord>();
-
-                if (modelRow.NGXModel.GameAssetType == GameAssetType.DLSS)
-                {
-                    var existingDLLRecords = DLLManager.Instance.DLSSRecords.Where(x => x.VersionNumber == versionNumber && x.LocalRecord is not null && x.LocalRecord.IsDownloaded);
-                    existingRecordsToTest.AddRange(existingDLLRecords);
-                }
-                else if (modelRow.NGXModel.GameAssetType == GameAssetType.DLSS_D)
-                {
-                    var existingDLLRecords = DLLManager.Instance.DLSSDRecords.Where(x => x.VersionNumber == versionNumber && x.LocalRecord is not null && x.LocalRecord.IsDownloaded);
-                    existingRecordsToTest.AddRange(existingDLLRecords);
-                }
-                else if (modelRow.NGXModel.GameAssetType == GameAssetType.DLSS_G)
-                {
-                    var existingDLLRecords = DLLManager.Instance.DLSSGRecords.Where(x => x.VersionNumber == versionNumber && x.LocalRecord is not null && x.LocalRecord.IsDownloaded);
-                    existingRecordsToTest.AddRange(existingDLLRecords);
-                }
+                var existingRecordsToTest = DllFamilyRegistry.Find(modelRow.NGXModel.GameAssetType)
+                    ?.Records(DLLManager.Instance)
+                    .Where(x => x.VersionNumber == versionNumber && x.LocalRecord is not null && x.LocalRecord.IsDownloaded)
+                    .ToList() ?? [];
 
                 foreach (var existingRecordToTest in existingRecordsToTest)
                 {
@@ -895,7 +777,7 @@ public partial class LibraryPageModel : ObservableObject
             filesProgressBar.Value = 0;
             filesProgressBar.Maximum = modelsToImport.Count;
 
-            _ = importingDialog.ShowAsync();
+            _ = ShowLoadingDialogAsync(importingDialog);
 
             var successCount = 0;
             var failedCount = 0;
@@ -968,7 +850,7 @@ public partial class LibraryPageModel : ObservableObject
             cancellationTokenSource.Cancel();
         };
 
-        _ = loadingDialog.ShowAsync();
+        _ = ShowLoadingDialogAsync(loadingDialog);
 
         var ngxOtaUrl = "https://ngx.download.nvidia.com";
 
@@ -1074,23 +956,10 @@ public partial class LibraryPageModel : ObservableObject
         {
             var versionNumber = modelRow.NGXModel.Version.GetVersionNumber();
 
-            var existingRecordsToTest = new List<DLLRecord>();
-
-            if (modelRow.NGXModel.GameAssetType == GameAssetType.DLSS)
-            {
-                var existingDLLRecords = DLLManager.Instance.DLSSRecords.Where(x => x.VersionNumber == versionNumber && x.LocalRecord is not null && x.LocalRecord.IsDownloaded);
-                existingRecordsToTest.AddRange(existingDLLRecords);
-            }
-            else if (modelRow.NGXModel.GameAssetType == GameAssetType.DLSS_D)
-            {
-                var existingDLLRecords = DLLManager.Instance.DLSSDRecords.Where(x => x.VersionNumber == versionNumber && x.LocalRecord is not null && x.LocalRecord.IsDownloaded);
-                existingRecordsToTest.AddRange(existingDLLRecords);
-            }
-            else if (modelRow.NGXModel.GameAssetType == GameAssetType.DLSS_G)
-            {
-                var existingDLLRecords = DLLManager.Instance.DLSSGRecords.Where(x => x.VersionNumber == versionNumber && x.LocalRecord is not null && x.LocalRecord.IsDownloaded);
-                existingRecordsToTest.AddRange(existingDLLRecords);
-            }
+            var existingRecordsToTest = DllFamilyRegistry.Find(modelRow.NGXModel.GameAssetType)
+                ?.Records(DLLManager.Instance)
+                .Where(x => x.VersionNumber == versionNumber && x.LocalRecord is not null && x.LocalRecord.IsDownloaded)
+                .ToList() ?? [];
 
             foreach (var existingRecordToTest in existingRecordsToTest)
             {
@@ -1196,7 +1065,7 @@ public partial class LibraryPageModel : ObservableObject
             cancellationTokenSource.Cancel();
         };
 
-        _ = downloadingDialog.ShowAsync();
+        _ = ShowLoadingDialogAsync(downloadingDialog);
 
         var successCount = 0;
         var failCount = 0;
@@ -1424,7 +1293,7 @@ public partial class LibraryPageModel : ObservableObject
             }
 
             // This will likely not be seen, but keep it in case export is very slow (for example, over a network).
-            _ = exportingDialog.ShowAsync();
+            _ = ShowLoadingDialogAsync(exportingDialog);
 
             // Give UI time to update and show import screen.
             await Task.Delay(50);
@@ -1552,6 +1421,65 @@ public partial class LibraryPageModel : ObservableObject
                 : result.Cancelled ? "Cancelled" : result.Message);
         }
         catch (Exception ex) { return new(name, false, ex.Message); }
+    }
+
+    static async Task ShowLoadingDialogAsync(EasyContentDialog dialog)
+    {
+        try
+        {
+            await dialog.ShowAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Dialog was dismissed/cancelled before finishing display.
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Failed to display loading dialog.");
+        }
+    }
+
+    static void ExtractZipEntryWithLimit(ZipArchiveEntry entry, string destinationPath, long maxBytes)
+    {
+        if (entry.Length < 0 || entry.Length > maxBytes)
+        {
+            throw new InvalidDataException($"ZIP entry '{entry.FullName}' exceeds the maximum allowed size of {maxBytes / (1024 * 1024)} MiB.");
+        }
+
+        try
+        {
+            using var inputStream = entry.Open();
+            using var outputStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None);
+            var buffer = new byte[81920];
+            long totalBytes = 0;
+            int bytesRead;
+            while ((bytesRead = inputStream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                totalBytes += bytesRead;
+                if (totalBytes > maxBytes)
+                {
+                    throw new InvalidDataException($"ZIP entry '{entry.FullName}' exceeds the maximum allowed size of {maxBytes / (1024 * 1024)} MiB.");
+                }
+
+                outputStream.Write(buffer, 0, bytesRead);
+            }
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(destinationPath))
+                {
+                    File.Delete(destinationPath);
+                }
+            }
+            catch (Exception cleanupErr)
+            {
+                Logger.Warning($"Unable to remove oversized extracted file '{destinationPath}': {cleanupErr.Message}");
+            }
+
+            throw;
+        }
     }
 
     DLLRecord? GetLatestRecord(IReadOnlyList<DLLRecord> records, bool devDllsOnly) =>

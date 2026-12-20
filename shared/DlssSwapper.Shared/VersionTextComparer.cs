@@ -1,10 +1,11 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace DlssSwapper.Shared;
 
 /// <summary>Orders displayed DLL versions by numeric components, without integer overflow.</summary>
-public sealed class VersionTextComparer : IComparer<string?>
+public sealed partial class VersionTextComparer : IComparer<string?>
 {
     public static VersionTextComparer Instance { get; } = new();
 
@@ -23,6 +24,9 @@ public sealed class VersionTextComparer : IComparer<string?>
     }
 
     private static BigInteger[] Components(string? text) =>
-        Regex.Matches(text ?? string.Empty, @"\d+")
-            .Select(match => BigInteger.Parse(match.Value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        DigitsRegex().Matches(text ?? string.Empty)
+            .Select(match => BigInteger.Parse(match.Value, CultureInfo.InvariantCulture)).ToArray();
+
+    [GeneratedRegex(@"\d+")]
+    private static partial Regex DigitsRegex();
 }

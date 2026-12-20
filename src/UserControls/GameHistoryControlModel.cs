@@ -20,10 +20,14 @@ public class GameHistoryControlModel
 
     public async Task LoadAsync()
     {
-        var historyRows = await Database.Instance.Connection
-            .Table<GameHistory>()
-            .Where(x => x.GameId == _game.ID)
-            .ToListAsync();
+        List<GameHistory> historyRows;
+        using (await Database.Instance.Mutex.LockAsync())
+        {
+            historyRows = await Database.Instance.Connection
+                .Table<GameHistory>()
+                .Where(x => x.GameId == _game.ID)
+                .ToListAsync();
+        }
         HistoryRows.AddRange(historyRows.OrderByDescending(x => x.EventTime));
     }
 }

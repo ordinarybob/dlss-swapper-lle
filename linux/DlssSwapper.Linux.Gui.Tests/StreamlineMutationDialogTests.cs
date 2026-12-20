@@ -6,21 +6,27 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DLSS_Swapper.Data.Streamline;
+using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class StreamlineMutationDialogTests
+[Collection("Avalonia")]
+public sealed class StreamlineMutationDialogTests(AvaloniaHeadlessFixture fixture)
 {
-    internal static void Run(Window owner, string fixtureRoot)
+    [Fact]
+    public void StreamlineMutation_SupportsAcquireApplyReopenPartialWarningsAndRestore() => fixture.RunWithOwner((owner, fixtureRoot) =>
     {
         var root = Path.Combine(fixtureRoot, "streamline-mutation");
         Directory.CreateDirectory(root);
         var names = new[] { "sl.common.dll", "sl.dlss_g.dll", "sl.interposer.dll", "sl.reflex.dll" };
         foreach (var name in names) File.WriteAllBytes(Path.Combine(root, name), DllBytes("old:" + name));
+        var library = new PersistentLibrary(new LibraryStateStore(Path.Combine(fixtureRoot, "streamline-mutation-state")));
+        library.UpdateState(state => state.AllowUntrustedDlls = true);
         var network = new PackageHandler();
         var cache = Path.Combine(fixtureRoot, "sdk-mutation-cache");
-        var window = new StreamlineGameWindow(root, "Mutation fixture", null, network, cache);
+        var window = new StreamlineGameWindow(root, "Mutation fixture", library, network, cache);
         var closed = window.ShowDialog(owner);
         Until(() => Action(window, "Apply all").IsEnabled);
         var header = window.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "Select all components"));
@@ -36,7 +42,7 @@ internal static class StreamlineMutationDialogTests
         Check(window.GetVisualDescendants().OfType<CheckBox>().All(box => box.IsChecked == true), "Apply lost selection");
         Click(window, "Close"); Check(closed.IsCompleted, "Updated dialog failed to close");
 
-        window = new StreamlineGameWindow(root, "Reopened fixture", null, new PackageHandler(), cache);
+        window = new StreamlineGameWindow(root, "Reopened fixture", library, new PackageHandler(), cache);
         closed = window.ShowDialog(owner);
         Until(() => Action(window, "Restore all originals").IsEnabled);
         Check(!Action(window, "Apply all").IsEnabled, "Reopened dialog reports changes after completed update");
@@ -70,7 +76,38 @@ internal static class StreamlineMutationDialogTests
         Check(names.All(name => IsOriginal(root, name)), "Restore all did not restore exact original bytes");
         Click(window, "Close"); Check(closed.IsCompleted, "Restored dialog failed to close");
         Console.WriteLine("PASS headless Streamline acquisition/apply/reopen/partial warnings/restore (not native Linux acceptance)");
-    }
+    });
+
+    [Fact]
+    public void StreamlineMutation_RejectsUnsignedSyntheticDlls_WhenAllowUntrustedFalse() => fixture.RunWithOwner((owner, fixtureRoot) =>
+    {
+        var root = Path.Combine(fixtureRoot, "streamline-untrusted");
+        Directory.CreateDirectory(root);
+        var names = new[] { "sl.common.dll", "sl.dlss_g.dll", "sl.interposer.dll", "sl.reflex.dll" };
+        foreach (var name in names) File.WriteAllBytes(Path.Combine(root, name), DllBytes("old:" + name));
+        var library = new PersistentLibrary(new LibraryStateStore(Path.Combine(fixtureRoot, "streamline-untrusted-state")));
+        var network = new PackageHandler();
+        var cache = Path.Combine(fixtureRoot, "sdk-untrusted-cache");
+        var window = new StreamlineGameWindow(root, "Untrusted fixture", library, network, cache);
+        var closed = window.ShowDialog(owner);
+        try
+        {
+            Until(() => Action(window, "Apply all").IsEnabled);
+            window.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "Select all components")).IsChecked = true;
+            Click(window, "Apply selected");
+            Click(Confirm(window), "Continue");
+            Until(() => Action(window, "Apply all").IsEnabled && window.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text.Text?.Contains("signature", StringComparison.OrdinalIgnoreCase) == true));
+            Check(names.All(name => IsOriginal(root, name)), "Unsigned synthetic DLLs modified game files when AllowUntrustedDlls was false");
+            Check(names.All(name => !File.Exists(Path.Combine(root, name + StreamlineComponentSet.BackupSuffix))),
+                "Rejected unsigned Streamline update created backup files");
+        }
+        finally
+        {
+            if (window.IsVisible) Click(window, "Close");
+            Until(() => closed.IsCompleted);
+        }
+    });
     private static bool IsOriginal(string root, string name) => File.ReadAllBytes(Path.Combine(root, name)).SequenceEqual(DllBytes("old:" + name));
     private static Button Action(Window window, string name) => window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name));
     private static void Click(Window window, string name) => Action(window, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -109,7 +146,7 @@ internal static class StreamlineMutationDialogTests
         {
             HttpContent content;
             if (request.RequestUri?.Host == "api.github.com")
-                content = new StringContent("[{\"tag_name\":\"v2.12.0\",\"assets\":[{\"name\":\"streamline-sdk-v2.12.0.zip\",\"browser_download_url\":\"https://fixture.invalid/sdk.zip\"}]}]");
+                content = new StringContent("[{\"tag_name\":\"v2.12.0\",\"assets\":[{\"name\":\"streamline-sdk-v2.12.0.zip\",\"browser_download_url\":\"https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.12.0/sdk.zip\"}]}]");
             else
             {
                 Interlocked.Increment(ref Packages);

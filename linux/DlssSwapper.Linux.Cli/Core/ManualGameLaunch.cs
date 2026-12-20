@@ -13,16 +13,51 @@ public sealed record ManualGameLaunch(string Executable, string WorkingDirectory
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? AdditionalData { get; set; }
 
-    private (string, string, string[], ManualLaunchKind, string?, string?) EqualityKey =>
-        (Executable, WorkingDirectory, Arguments, Kind, Runner, WinePrefix);
-    public bool Equals(ManualGameLaunch? other) => other is not null && EqualityKey.Equals(other.EqualityKey);
-    public override int GetHashCode() => EqualityKey.GetHashCode();
+    public bool Equals(ManualGameLaunch? other)
+    {
+        if (other is null) return false;
+        if (ReferenceEquals(this, other)) return true;
+        if (Executable != other.Executable
+            || WorkingDirectory != other.WorkingDirectory
+            || Kind != other.Kind
+            || Runner != other.Runner
+            || WinePrefix != other.WinePrefix)
+        {
+            return false;
+        }
 
-    public ManualGameLaunch Validate()
+        if (Arguments is null || other.Arguments is null)
+        {
+            return Arguments is null && other.Arguments is null;
+        }
+
+        return Arguments.SequenceEqual(other.Arguments, StringComparer.Ordinal);
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Executable);
+        hash.Add(WorkingDirectory);
+        if (Arguments is not null)
+        {
+            foreach (var argument in Arguments)
+            {
+                hash.Add(argument, StringComparer.Ordinal);
+            }
+        }
+
+        hash.Add(Kind);
+        hash.Add(Runner);
+        hash.Add(WinePrefix);
+        return hash.ToHashCode();
+    }
+
+    public ManualGameLaunch Validate(string? root = null)
     {
         if (!Enum.IsDefined(Kind)) throw new IOException("Choose a supported launch method.");
         var executable = ExistingFile(Executable, "game executable");
-        if (ManualLaunchManifest.IsExcluded(executable)) throw new IOException("This executable is excluded from game launching.");
+        if (ManualLaunchManifest.IsExcluded(executable, root)) throw new IOException("This executable is excluded from game launching.");
         var directory = string.IsNullOrWhiteSpace(WorkingDirectory) ? Path.GetDirectoryName(executable)! : ExistingDirectory(WorkingDirectory, "working folder");
         if (Arguments is null || Arguments.Any(value => value is null || value.Contains('\0')))
             throw new IOException("Launch arguments must not contain null characters.");
@@ -56,15 +91,18 @@ public sealed record ManualGameLaunch(string Executable, string WorkingDirectory
 
     private static string ExistingFile(string? path, string label)
     {
-        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) throw new IOException($"Choose the full path to the {label}.");
-        var full = Path.GetFullPath(path);
+        if (string.IsNullOrWhiteSpace(path)) throw new IOException($"Choose the full path to the {label}.");
+        var trimmed = path.Trim();
+        if (!Path.IsPathFullyQualified(trimmed)) throw new IOException($"Choose the full path to the {label}.");
+        var full = Path.GetFullPath(trimmed);
         if (!File.Exists(full)) throw new IOException($"The {label} does not exist.");
         return full;
     }
     private static string ExistingDirectory(string path, string label)
     {
-        if (!Path.IsPathFullyQualified(path) || !Directory.Exists(path)) throw new IOException($"Choose an existing full path for the {label}.");
-        return Path.GetFullPath(path);
+        var trimmed = path.Trim();
+        if (!Path.IsPathFullyQualified(trimmed) || !Directory.Exists(trimmed)) throw new IOException($"Choose an existing full path for the {label}.");
+        return Path.GetFullPath(trimmed);
     }
     private static void RequireExecutable(string path)
     {

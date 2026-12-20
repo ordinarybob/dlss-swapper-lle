@@ -2,6 +2,16 @@ using System.Collections.ObjectModel;
 
 namespace DlssSwapper.Linux.Gui.ViewModels;
 
+public sealed class GameGroupHeaderViewModel(string name)
+{
+    public string Name { get; } = name;
+}
+
+public sealed class GameGridRowViewModel(IReadOnlyList<GameRowViewModel> items)
+{
+    public IReadOnlyList<GameRowViewModel> Items { get; } = items;
+}
+
 public sealed class MainWindowViewModel : ObservableObject
 {
     private string _statusText = LanguageAppearance.Get("Linux_LoadingCatalog", "Loading the bundled DLL catalog…");
@@ -10,6 +20,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private int _gameCount;
     private bool _isGridView = true;
     private int _gridCardSize = 5;
+    private int _gridColumns = 1;
     private double _gridItemWidth = 118;
     private double _gridItemHeight = 180;
     private bool _isBatchMode;
@@ -31,6 +42,8 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public ObservableCollection<GameRowViewModel> Games { get; } = [];
     public ObservableCollection<DlssSwapper.Shared.GameGroup<GameRowViewModel>> GameGroups { get; } = [];
+    public ObservableCollection<object> ListRows { get; } = [];
+    public ObservableCollection<object> GridRows { get; } = [];
 
     public string StatusText
     {
@@ -129,6 +142,12 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         get => _gridCardSize;
         set => SetProperty(ref _gridCardSize, value);
+    }
+
+    public int GridColumns
+    {
+        get => _gridColumns;
+        set => SetProperty(ref _gridColumns, Math.Max(1, value));
     }
 
     public double GridItemWidth

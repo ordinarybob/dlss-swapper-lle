@@ -5,7 +5,9 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
+using DlssSwapper.Shared;
 using DLSS_Swapper.Data.Steam.SteamAPI;
 using DLSS_Swapper.Helpers;
 
@@ -14,6 +16,7 @@ namespace DLSS_Swapper.Data.Steam;
 internal static class SteamArtworkLookup
 {
     static readonly TimeSpan MissingLookupRetryInterval = TimeSpan.FromDays(7);
+    static readonly SemaphoreSlim StoreSearchThrottle = new(4, 4);
 
     internal static async Task<string?> ResolveAppIdAsync(string title, string installPath)
     {
@@ -55,34 +58,42 @@ internal static class SteamArtworkLookup
         try
         {
             SteamStoreSearchResponse? searchResponse = null;
-            foreach (var searchTitle in GetSearchTitles(title))
+            await StoreSearchThrottle.WaitAsync().ConfigureAwait(false);
+            try
             {
-                var encodedTitle = Uri.EscapeDataString(searchTitle);
-                using var response = await App.CurrentApp.HttpClient.GetAsync(
-                    $"https://store.steampowered.com/api/storesearch/?term={encodedTitle}&l=english&cc=US",
-                    System.Net.Http.HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode == false)
+                foreach (var searchTitle in GetSearchTitles(title))
                 {
-                    Logger.Warning($"Steam store search for manually added game '{title}' returned {response.StatusCode}.");
-                    return null;
-                }
+                    var encodedTitle = Uri.EscapeDataString(searchTitle);
+                    using var response = await App.CurrentApp.HttpClient.GetAsync(
+                        $"https://store.steampowered.com/api/storesearch/?term={encodedTitle}&l=english&cc=US",
+                        System.Net.Http.HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+                    if (response.IsSuccessStatusCode == false)
+                    {
+                        Logger.Warning($"Steam store search for manually added game '{title}' returned {response.StatusCode}.");
+                        return null;
+                    }
 
-                await using var responseStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-                searchResponse = await JsonSerializer.DeserializeAsync(
-                    responseStream,
-                    SourceGenerationContext.Default.SteamStoreSearchResponse).ConfigureAwait(false);
-                if (searchResponse?.Items.Count > 0)
-                {
-                    break;
+                    await using var responseStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                    searchResponse = await JsonSerializer.DeserializeAsync(
+                        responseStream,
+                        SourceGenerationContext.Default.SteamStoreSearchResponse).ConfigureAwait(false);
+                    if (searchResponse?.Items.Count > 0)
+                    {
+                        break;
+                    }
                 }
+            }
+            finally
+            {
+                StoreSearchThrottle.Release();
             }
 
             var normalizedTitle = NormalizeTitle(title);
             var exactMatch = searchResponse?.Items.FirstOrDefault(item =>
                 NormalizeTitle(item.Name).Equals(normalizedTitle, StringComparison.Ordinal));
             exactMatch ??= searchResponse?.Items
-                .Where(item => NormalizeTitle(item.Name).StartsWith(normalizedTitle, StringComparison.Ordinal))
-                .OrderBy(item => NormalizeTitle(item.Name).Length)
+                .Where(item => MatchesTitlePrefixOnWordBoundary(item.Name, title))
+                .OrderBy(item => item.Name.Length)
                 .FirstOrDefault();
             if (exactMatch is null || exactMatch.Id <= 0)
             {
@@ -105,28 +116,54 @@ internal static class SteamArtworkLookup
 
     internal static string NormalizeTitle(string title)
     {
-        var decomposed = title.Normalize(NormalizationForm.FormD);
-        var result = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
+        if (string.IsNullOrEmpty(title))
         {
-            var category = CharUnicodeInfo.GetUnicodeCategory(character);
-            if (category == UnicodeCategory.NonSpacingMark)
-            {
-                continue;
-            }
+            return string.Empty;
+        }
 
-            if (char.IsLetterOrDigit(character))
-            {
-                if (character is 'Δ' or 'δ')
-                {
-                    result.Append("delta");
-                    continue;
-                }
+        return TitleNormalizer.Normalize(
+            title.Replace("Δ", "delta", StringComparison.Ordinal)
+                 .Replace("δ", "delta", StringComparison.Ordinal));
+    }
 
-                result.Append(char.ToLowerInvariant(character));
+    static bool MatchesTitlePrefixOnWordBoundary(string candidateTitle, string targetTitle)
+    {
+        var candidateTokens = TokenizeTitle(candidateTitle);
+        var targetTokens = TokenizeTitle(targetTitle);
+        if (targetTokens.Length == 0 || candidateTokens.Length < targetTokens.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < targetTokens.Length; i++)
+        {
+            if (candidateTokens[i].Equals(targetTokens[i], StringComparison.Ordinal) == false)
+            {
+                return false;
             }
         }
-        return result.ToString();
+
+        return true;
+    }
+
+    static string[] TokenizeTitle(string title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return [];
+        }
+
+        var parts = title
+            .Select(static character => char.IsLetterOrDigit(character)
+                || CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark
+                ? character
+                : ' ')
+            .ToArray();
+        return new string(parts)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(NormalizeTitle)
+            .Where(static token => token.Length > 0)
+            .ToArray();
     }
 
     static string[] GetSearchTitles(string title)

@@ -1,52 +1,95 @@
 using DLSS_Swapper.Helpers;
 using DLSS_Swapper.UserControls;
 using Microsoft.UI.Xaml.Controls;
+using Xunit;
 
-internal static class ReloadTests
+namespace DllRegistry.Tests;
+
+[Collection("StaticState")]
+public sealed class ReloadTests
 {
-    public static async Task RunAsync()
+    [Fact]
+    public async Task ReloadGameCommand_HandlesSuccessFailureDismissalNoStartAndException()
     {
-        void Check(bool value) { if (!value) throw new Exception("Reload lifecycle contract failed."); }
-        async Task Run(bool success, bool dismiss)
+        var previousInteract = EasyContentDialog.Interact;
+        var previousOpened = GameControl.Opened;
+
+        async Task RunCaseAsync(bool success, bool dismiss)
         {
             var model = new GameControlModel();
             var dismissed = new TaskCompletionSource<ContentDialogResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             EasyContentDialog? progress = null;
             EasyContentDialog.Interact = dialog => { progress = dialog; return dismissed.Task; };
             GameControl.Opened = 0;
+
             var operation = model.ReloadGameCommand.ExecuteAsync(null);
-            Check(model.Game.Processing && model.Game.ScanSubscribers == 1);
-            Check(!operation.IsCompleted && progress is not null && !progress.Hidden && GameControl.Opened == 0);
-            if (dismiss) dismissed.SetResult(ContentDialogResult.Primary);
+            Assert.True(model.Game.Processing);
+            Assert.Equal(1, model.Game.ScanSubscribers);
+            Assert.False(operation.IsCompleted);
+            Assert.NotNull(progress);
+            Assert.False(progress.Hidden);
+            Assert.Equal(0, GameControl.Opened);
+
+            if (dismiss)
+            {
+                dismissed.SetResult(ContentDialogResult.Primary);
+            }
             else
             {
                 model.Game.NeedsProcessing = !success;
                 model.Game.SetProcessing(false);
             }
+
             await operation.WaitAsync(TimeSpan.FromSeconds(5));
-            Check(model.Game.ScanSubscribers == 0);
+            Assert.Equal(0, model.Game.ScanSubscribers);
+
             if (dismiss)
-                Check(model.Game.Processing && model.Control.Hidden && model.Errors.Count == 0 && GameControl.Opened == 0);
+            {
+                Assert.True(model.Game.Processing);
+                Assert.True(model.Control.Hidden);
+                Assert.Empty(model.Errors);
+                Assert.Equal(0, GameControl.Opened);
+            }
             else if (success)
-                Check(model.Control.Hidden && progress!.Hidden && GameControl.Opened == 1 && model.Errors.Count == 0);
+            {
+                Assert.True(model.Control.Hidden);
+                Assert.True(progress!.Hidden);
+                Assert.Equal(1, GameControl.Opened);
+                Assert.Empty(model.Errors);
+            }
             else
-                Check(!model.Control.Hidden && progress!.Hidden && GameControl.Opened == 0 && model.Errors.SequenceEqual(["GamePage_ReloadFailed"]));
+            {
+                Assert.False(model.Control.Hidden);
+                Assert.True(progress!.Hidden);
+                Assert.Equal(0, GameControl.Opened);
+                Assert.Equal(["GamePage_ReloadFailed"], model.Errors);
+            }
         }
+
         try
         {
-            await Run(success: true, dismiss: false);
-            await Run(success: false, dismiss: false);
-            await Run(success: true, dismiss: true);
+            await RunCaseAsync(success: true, dismiss: false);
+            await RunCaseAsync(success: false, dismiss: false);
+            await RunCaseAsync(success: true, dismiss: true);
+
             foreach (var throws in new[] { false, true })
             {
                 var model = new GameControlModel();
-                model.Game.StartScan = _ => { if (throws) throw new IOException("fixture start failure"); };
+                model.Game.StartScan = _ =>
+                {
+                    if (throws) throw new IOException("fixture start failure");
+                };
                 EasyContentDialog.Interact = _ => new TaskCompletionSource<ContentDialogResult>().Task;
+
                 await model.ReloadGameCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
-                Check(model.Game.ScanSubscribers == 0 && model.Errors.SequenceEqual(["GamePage_ReloadFailed"]));
+                Assert.Equal(0, model.Game.ScanSubscribers);
+                Assert.Equal(["GamePage_ReloadFailed"], model.Errors);
             }
         }
-        finally { EasyContentDialog.Interact = null; }
-        Console.WriteLine("Reload command: waits for completion, handles failure/dismissal/no-start/exception and removes subscriptions (scan/dialog doubles).");
+        finally
+        {
+            EasyContentDialog.Interact = previousInteract;
+            GameControl.Opened = previousOpened;
+        }
     }
 }

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using System.Text.Json;
+using DlssSwapper.Shared;
 
 namespace DLSS_Swapper.Data.Streamline;
 
@@ -18,7 +19,8 @@ public static class StreamlineComponentSet
     public const string BackupSuffix = ".dlsss";
     const string JournalName = ".streamline-transaction.json";
     const string PackageInventoryName = "package-components.json";
-    static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    const long MaxComponentBytes = 128L * 1024 * 1024;
+    public const long MaxArchiveBytes = 512L * 1024 * 1024;
 
     public static readonly IReadOnlyList<string> FileNames =
     [
@@ -26,6 +28,7 @@ public static class StreamlineComponentSet
         "sl.dlss_g.dll", "sl.interposer.dll", "sl.nis.dll", "sl.nvperf.dll", "sl.pcl.dll", "sl.reflex.dll",
     ];
     static readonly HashSet<string> KnownFileNames = new(FileNames, StringComparer.OrdinalIgnoreCase);
+    static readonly Dictionary<string, string> CanonicalFileNames = FileNames.ToDictionary(name => name, name => name, StringComparer.OrdinalIgnoreCase);
 
     public static IReadOnlyList<string> FindInstalled(string gameRoot)
     {
@@ -34,12 +37,15 @@ public static class StreamlineComponentSet
         {
             RecurseSubdirectories = true, IgnoreInaccessible = true,
             AttributesToSkip = FileAttributes.ReparsePoint, MatchCasing = MatchCasing.CaseInsensitive,
-        }).Where(path => KnownFileNames.Contains(Path.GetFileName(path))).OrderBy(path => path, PathComparer).ToArray();
+        }).Where(path => KnownFileNames.Contains(Path.GetFileName(path))).OrderBy(path => path, SharedInternalHelpers.PathComparer).ToArray();
     }
 
     public static void ValidatePackage(string directory)
     {
-        var inventory = Path.Combine(directory, PackageInventoryName);
+        var fullDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        RejectLinks(fullDirectory, fullDirectory);
+        var inventory = Path.Combine(fullDirectory, PackageInventoryName);
+        RejectLinks(inventory, fullDirectory);
         var names = File.Exists(inventory) ? JsonSerializer.Deserialize<string[]>(File.ReadAllText(inventory))
             ?? throw new InvalidDataException("Invalid SDK component inventory.") : FileNames.ToArray();
         if (names.Length == 0 || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Length
@@ -47,7 +53,7 @@ public static class StreamlineComponentSet
             || !names.Contains("sl.common.dll", StringComparer.OrdinalIgnoreCase)
             || !names.Contains("sl.interposer.dll", StringComparer.OrdinalIgnoreCase))
             throw new InvalidDataException("Invalid SDK component inventory.");
-        foreach (var name in names) ValidateSource(Path.Combine(directory, name), name);
+        foreach (var name in names) ValidateSource(Path.Combine(fullDirectory, name), name, fullDirectory);
     }
 
     public static bool HasPendingRecovery(string gameRoot) => RecoveryJournals(gameRoot).Any();
@@ -56,11 +62,11 @@ public static class StreamlineComponentSet
     {
         try
         {
-            var root = Path.GetFullPath(gameRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            var targets = RecoveryJournals(gameRoot).SelectMany(path => ReadJournal(path).Entries).Select(entry => entry.Target).ToArray();
-            if (targets.Any(path => !Path.GetFullPath(path).StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
+            var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameRoot));
+            var targets = RecoveryJournals(fullRoot).SelectMany(path => ReadJournal(path, fullRoot).Entries).Select(entry => entry.Target).ToArray();
+            if (targets.Any(path => !IsWithinBoundary(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)), fullRoot)))
                 return new(false, 0, "The recovery journal references components outside this game folder; no files were changed.");
-            return RecoverInterrupted(targets);
+            return RecoverInterrupted(targets, fullRoot);
         }
         catch (Exception ex) { return new(false, 0, ex.Message); }
     }
@@ -72,24 +78,34 @@ public static class StreamlineComponentSet
     public static IReadOnlyList<string> ExtractProductionFiles(string archivePath, string destinationDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
-        destinationDirectory = Path.GetFullPath(destinationDirectory);
+        destinationDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destinationDirectory));
+        var cacheParent = Path.GetDirectoryName(destinationDirectory);
         var stage = destinationDirectory + ".extracting-" + Guid.NewGuid().ToString("N");
         var previous = destinationDirectory + ".previous-" + Guid.NewGuid().ToString("N");
+        RejectLinks(destinationDirectory, cacheParent);
+        RejectLinks(stage, cacheParent);
+        RejectLinks(previous, cacheParent);
         Directory.CreateDirectory(stage);
         try
         {
             using var archive = ZipFile.OpenRead(archivePath);
-            var entries = archive.Entries.Where(entry => TryGetProductionFileName(entry.FullName, out _))
-                .GroupBy(entry => entry.FullName.Replace('\\', '/').Split('/')[2], StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.OrdinalIgnoreCase);
+            var entries = archive.Entries
+                .Select(entry => (Entry: entry, Name: TryGetProductionFileName(entry.FullName, out var rawName) ? CanonicalFileNames[rawName] : null))
+                .Where(item => item.Name is not null)
+                .GroupBy(item => item.Name!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Select(item => item.Entry).ToArray(), StringComparer.OrdinalIgnoreCase);
+            long totalExtracted = 0;
             foreach (var name in entries.Keys)
             {
                 if (!entries.TryGetValue(name, out var matches) || matches.Length != 1)
                     throw new InvalidDataException($"The SDK archive must contain exactly one production copy of {name}.");
-                matches[0].ExtractToFile(Path.Combine(stage, name));
+                totalExtracted = CopyZipEntryBounded(matches[0], Path.Combine(stage, name), totalExtracted);
             }
             File.WriteAllText(Path.Combine(stage, PackageInventoryName), JsonSerializer.Serialize(entries.Keys.ToArray()));
             ValidatePackage(stage);
+            RejectLinks(destinationDirectory, cacheParent);
+            RejectLinks(stage, cacheParent);
+            RejectLinks(previous, cacheParent);
             // Keep the previous complete package until promotion succeeds. Never delete it first.
             if (Directory.Exists(destinationDirectory)) Directory.Move(destinationDirectory, previous);
             try { Directory.Move(stage, destinationDirectory); }
@@ -98,32 +114,32 @@ public static class StreamlineComponentSet
                 if (Directory.Exists(previous) && !Directory.Exists(destinationDirectory)) Directory.Move(previous, destinationDirectory);
                 throw;
             }
-            if (Directory.Exists(previous)) TryDeleteDirectory(previous);
+            if (Directory.Exists(previous)) TryDeleteDirectory(previous, cacheParent);
             return entries.Keys.Select(name => Path.Combine(destinationDirectory, name)).ToArray();
         }
-        finally { TryDeleteDirectory(stage); }
+        finally { TryDeleteDirectory(stage, cacheParent); }
     }
 
     public static StreamlineComponentOperationResult UpdateExisting(string sourceDirectory, IReadOnlyList<string> installedFiles,
-        Action<int, string>? beforeReplace = null, StreamlinePreviewSnapshot? expectedPreview = null) => Mutate(installedFiles,
-            target => Path.Combine(sourceDirectory, FileNames.First(name => name.Equals(Path.GetFileName(target), StringComparison.OrdinalIgnoreCase))), true, beforeReplace, expectedPreview);
+        Action<int, string>? beforeReplace = null, StreamlinePreviewSnapshot? expectedPreview = null, string? boundaryRoot = null) => Mutate(installedFiles,
+            target => Path.Combine(sourceDirectory, CanonicalFileNames[Path.GetFileName(target)]), true, beforeReplace, expectedPreview, boundaryRoot, sourceDirectory);
 
     public static StreamlineComponentOperationResult RestoreOriginals(IReadOnlyList<string> installedFiles,
-        Action<int, string>? beforeReplace = null, StreamlinePreviewSnapshot? expectedPreview = null) => Mutate(installedFiles.Where(path => File.Exists(path + BackupSuffix)).ToArray(),
-            target => target + BackupSuffix, false, beforeReplace, expectedPreview);
+        Action<int, string>? beforeReplace = null, StreamlinePreviewSnapshot? expectedPreview = null, string? boundaryRoot = null) => Mutate(installedFiles.Where(path => File.Exists(path + BackupSuffix)).ToArray(),
+            target => target + BackupSuffix, false, beforeReplace, expectedPreview, boundaryRoot, boundaryRoot);
 
     /// <summary>Retry retained rollback only when current bytes still match this transaction's old or new image.</summary>
-    public static StreamlineComponentOperationResult RecoverInterrupted(IReadOnlyList<string> installedFiles)
+    public static StreamlineComponentOperationResult RecoverInterrupted(IReadOnlyList<string> installedFiles, string? boundaryRoot = null)
     {
         var locks = new List<FileStream>();
         try
         {
             var paths = Directories(installedFiles).Select(dir => Path.Combine(dir, JournalName)).Where(File.Exists).ToArray();
-            var journals = paths.Select(ReadJournal).GroupBy(j => j.Id).Select(group => group.First()).ToArray();
+            var journals = paths.Select(path => ReadJournal(path, boundaryRoot)).GroupBy(j => j.Id).Select(group => group.First()).ToArray();
             foreach (var discovered in journals)
             {
                 var journal = discovered;
-                AcquireLocks(Directories(journal.Entries.Select(entry => entry.Target)), locks);
+                AcquireLocks(Directories(journal.Entries.Select(entry => entry.Target)), locks, boundaryRoot);
                 var canonical = Path.Combine(Directories(journal.Entries.Select(entry => entry.Target))[0], JournalName);
                 // Only the canonical journal records commit. Replica journals are discovery breadcrumbs.
                 if (!File.Exists(canonical))
@@ -136,12 +152,12 @@ public static class StreamlineComponentSet
                     DisposeLocks(locks);
                     continue;
                 }
-                journal = ReadJournal(canonical);
-                if (journal.Id != discovered.Id || !journal.Entries.Select(entry => entry.Target).SequenceEqual(discovered.Entries.Select(entry => entry.Target), PathComparer))
+                journal = ReadJournal(canonical, boundaryRoot);
+                if (journal.Id != discovered.Id || !journal.Entries.Select(entry => entry.Target).SequenceEqual(discovered.Entries.Select(entry => entry.Target), SharedInternalHelpers.PathComparer))
                     throw new IOException("The recovery journal changed while acquiring its locks; retry recovery.");
-                if (!journal.Committed && !Rollback(journal, out var errors))
+                if (!journal.Committed && !Rollback(journal, out var errors, boundaryRoot))
                     return new(false, 0, $"Recovery retained for {canonical}: {errors}");
-                Cleanup(journal);
+                Cleanup(journal, boundaryRoot);
                 DisposeLocks(locks);
             }
             return new(true, 0, journals.Length == 0 ? "No interrupted Streamline operation was found." : "Interrupted Streamline operations recovered.");
@@ -151,19 +167,20 @@ public static class StreamlineComponentSet
     }
 
     static StreamlineComponentOperationResult Mutate(IReadOnlyList<string> targetFiles, Func<string, string> sourceForTarget,
-        bool preserveOriginal, Action<int, string>? beforeReplace, StreamlinePreviewSnapshot? expectedPreview)
+        bool preserveOriginal, Action<int, string>? beforeReplace, StreamlinePreviewSnapshot? expectedPreview,
+        string? boundaryRoot, string? sourceBoundaryRoot)
     {
         var locks = new List<FileStream>();
         Journal? journal = null;
         var durable = false;
         try
         {
-            var targets = targetFiles.Select(Path.GetFullPath).Distinct(PathComparer).OrderBy(path => path, PathComparer).ToArray();
+            var targets = targetFiles.Select(Path.GetFullPath).Distinct(SharedInternalHelpers.PathComparer).OrderBy(path => path, SharedInternalHelpers.PathComparer).ToArray();
             var directories = Directories(targets);
-            AcquireLocks(directories, locks);
+            AcquireLocks(directories, locks, boundaryRoot);
             var expected = expectedPreview?.Components.Where(item => preserveOriginal || item.Original.State != StreamlineFileState.Missing)
-                .ToDictionary(item => Path.GetFullPath(item.TargetPath), PathComparer);
-            if (expected is not null && !targets.SequenceEqual(expected.Keys.OrderBy(path => path, PathComparer), PathComparer))
+                .ToDictionary(item => Path.GetFullPath(item.TargetPath), SharedInternalHelpers.PathComparer);
+            if (expected is not null && !targets.SequenceEqual(expected.Keys.OrderBy(path => path, SharedInternalHelpers.PathComparer), SharedInternalHelpers.PathComparer))
                 throw new IOException("The component set changed since confirmation. Review the comparison and confirm again.");
             if (targets.Length == 0) return new(true, 0, "No installed components are available for this operation.");
             foreach (var dir in directories)
@@ -173,17 +190,17 @@ public static class StreamlineComponentSet
             journal = new Journal { Id = Guid.NewGuid().ToString("N") };
             foreach (var target in targets)
             {
-                ValidateTarget(target);
+                ValidateTarget(target, boundaryRoot);
                 var source = sourceForTarget(target);
-                ValidateSource(source, Path.GetFileName(target));
-                var oldHash = Hash(target);
-                var newHash = Hash(source);
+                ValidateSource(source, Path.GetFileName(target), sourceBoundaryRoot);
+                var oldHash = Hash(target, boundaryRoot);
+                var newHash = Hash(source, sourceBoundaryRoot);
                 if (expected is not null)
                 {
                     var component = expected[target];
                     var expectedSource = preserveOriginal ? component.Package : component.Original;
                     if (component.Installed.State != StreamlineFileState.Available || expectedSource.State != StreamlineFileState.Available ||
-                        !PathComparer.Equals(Path.GetFullPath(expectedSource.Path), Path.GetFullPath(source)) ||
+                        !SharedInternalHelpers.PathComparer.Equals(Path.GetFullPath(expectedSource.Path), Path.GetFullPath(source)) ||
                         !string.Equals(oldHash, component.Installed.Sha256, StringComparison.OrdinalIgnoreCase) ||
                         !string.Equals(newHash, expectedSource.Sha256, StringComparison.OrdinalIgnoreCase))
                         throw new IOException($"{Path.GetFileName(target)} changed since confirmation. No replacement was started; review the comparison and confirm again.");
@@ -194,35 +211,65 @@ public static class StreamlineComponentSet
             if (journal.Entries.Count == 0) return new(true, 0, "All Streamline components already match; no files changed.");
 
             // Persist all planned stage names before creating any, so interrupted preparation is discoverable.
-            foreach (var dir in Directories(journal.Entries.Select(entry => entry.Target))) WriteJournal(Path.Combine(dir, JournalName), journal);
+            var journalDirectories = Directories(journal.Entries.Select(entry => entry.Target));
+            foreach (var dir in journalDirectories) WriteJournal(Path.Combine(dir, JournalName), journal, boundaryRoot);
             durable = true;
+
+            // Stage all rollback, incoming, and backup copies across all entries before promoting any backup.
+            var needsBackup = new List<Entry>();
             foreach (var entry in journal.Entries)
             {
-                CopyDurable(entry.Target, RollbackPath(journal, entry));
-                CopyDurable(entry.Source, IncomingPath(journal, entry));
-                RequireHash(RollbackPath(journal, entry), entry.OldHash);
-                RequireHash(IncomingPath(journal, entry), entry.NewHash);
-                if (preserveOriginal && !File.Exists(entry.Target + BackupSuffix))
+                CopyDurable(entry.Target, RollbackPath(journal, entry), boundaryRoot, boundaryRoot);
+                CopyDurable(entry.Source, IncomingPath(journal, entry), sourceBoundaryRoot, boundaryRoot);
+                RequireHash(RollbackPath(journal, entry), entry.OldHash, boundaryRoot);
+                RequireHash(IncomingPath(journal, entry), entry.NewHash, boundaryRoot);
+                if (preserveOriginal)
                 {
-                    // Stage originals as well: an interrupted copy must never become a permanent partial backup.
-                    var backupStage = BackupStagePath(journal, entry);
-                    CopyDurable(RollbackPath(journal, entry), backupStage);
-                    File.Move(backupStage, entry.Target + BackupSuffix, overwrite: false);
+                    var backupPath = entry.Target + BackupSuffix;
+                    RejectLinks(backupPath, boundaryRoot);
+                    if (!File.Exists(backupPath))
+                    {
+                        // Stage originals as well: an interrupted copy must never become a permanent partial backup.
+                        var backupStage = BackupStagePath(journal, entry);
+                        CopyDurable(RollbackPath(journal, entry), backupStage, boundaryRoot, boundaryRoot);
+                        RequireHash(backupStage, entry.OldHash, boundaryRoot);
+                        needsBackup.Add(entry);
+                    }
                 }
             }
+
+            var canonicalJournal = Path.Combine(journalDirectories[0], JournalName);
+            foreach (var entry in needsBackup)
+            {
+                var backupPath = entry.Target + BackupSuffix;
+                RejectLinks(backupPath, boundaryRoot);
+                entry.CreatedOriginalBackup = true;
+                WriteJournal(canonicalJournal, journal, boundaryRoot);
+                try
+                {
+                    File.Move(BackupStagePath(journal, entry), backupPath, overwrite: false);
+                }
+                catch
+                {
+                    entry.CreatedOriginalBackup = false;
+                    WriteJournal(canonicalJournal, journal, boundaryRoot);
+                    throw;
+                }
+            }
+
             for (var index = 0; index < journal.Entries.Count; index++)
             {
                 var entry = journal.Entries[index];
                 beforeReplace?.Invoke(index, entry.Target);
-                ValidateTarget(entry.Target);
-                RequireHash(entry.Target, entry.OldHash);
-                RequireHash(IncomingPath(journal, entry), entry.NewHash);
+                ValidateTarget(entry.Target, boundaryRoot);
+                RequireHash(entry.Target, entry.OldHash, boundaryRoot);
+                RequireHash(IncomingPath(journal, entry), entry.NewHash, boundaryRoot);
                 File.Move(IncomingPath(journal, entry), entry.Target, overwrite: true);
-                RequireHash(entry.Target, entry.NewHash);
+                RequireHash(entry.Target, entry.NewHash, boundaryRoot);
             }
             journal.Committed = true;
-            WriteJournal(Path.Combine(Directories(journal.Entries.Select(entry => entry.Target))[0], JournalName), journal);
-            Cleanup(journal);
+            WriteJournal(canonicalJournal, journal, boundaryRoot);
+            Cleanup(journal, boundaryRoot);
             return new(true, journal.Entries.Count, $"{(preserveOriginal ? "Updated" : "Restored")} {journal.Entries.Count} existing Streamline component(s).",
                 journal.Entries.Select(entry => entry.Target).ToArray());
         }
@@ -230,7 +277,7 @@ public static class StreamlineComponentSet
         {
             if (journal is not null && journal.Entries.Count > 0)
             {
-                if (!durable || Rollback(journal, out _)) Cleanup(journal);
+                if (!durable || Rollback(journal, out _, boundaryRoot)) Cleanup(journal, boundaryRoot);
                 else return new(false, 0, $"{ex.Message} Recovery files were retained; retry recovery before updating again.");
             }
             return new(false, 0, ex.Message);
@@ -238,24 +285,29 @@ public static class StreamlineComponentSet
         finally { DisposeLocks(locks); }
     }
 
-    static bool Rollback(Journal journal, out string errors)
+    static bool Rollback(Journal journal, out string errors, string? boundaryRoot = null)
     {
         var failures = new List<string>();
         foreach (var entry in journal.Entries)
         {
             try
             {
-                ValidateTarget(entry.Target);
-                var current = Hash(entry.Target);
-                if (current == entry.OldHash) continue; // Includes interrupted preparation and already recovered entries.
+                ValidateTarget(entry.Target, boundaryRoot);
+                var current = Hash(entry.Target, boundaryRoot);
+                if (current == entry.OldHash)
+                {
+                    CleanupCreatedBackup(entry, boundaryRoot);
+                    continue; // Includes interrupted preparation and already recovered entries.
+                }
                 if (current != entry.NewHash) throw new IOException("The component changed outside this operation; it was not overwritten.");
-                RequireHash(RollbackPath(journal, entry), entry.OldHash);
+                RequireHash(RollbackPath(journal, entry), entry.OldHash, boundaryRoot);
                 var recoveryStage = RecoveryStagePath(journal, entry);
-                TryDelete(recoveryStage);
-                CopyDurable(RollbackPath(journal, entry), recoveryStage);
-                RequireHash(entry.Target, entry.NewHash);
+                TryDelete(recoveryStage, boundaryRoot);
+                CopyDurable(RollbackPath(journal, entry), recoveryStage, boundaryRoot, boundaryRoot);
+                RequireHash(entry.Target, entry.NewHash, boundaryRoot);
                 File.Move(recoveryStage, entry.Target, overwrite: true);
-                RequireHash(entry.Target, entry.OldHash);
+                RequireHash(entry.Target, entry.OldHash, boundaryRoot);
+                CleanupCreatedBackup(entry, boundaryRoot);
             }
             catch (Exception ex) { failures.Add($"{entry.Target}: {ex.Message}"); }
         }
@@ -263,10 +315,29 @@ public static class StreamlineComponentSet
         return failures.Count == 0;
     }
 
-    static string[] Directories(IEnumerable<string> files) => files.Select(path => Path.GetDirectoryName(Path.GetFullPath(path))!)
-        .Distinct(PathComparer).OrderBy(path => path, PathComparer).ToArray();
+    static void CleanupCreatedBackup(Entry entry, string? boundaryRoot)
+    {
+        if (!entry.CreatedOriginalBackup)
+            return;
+        var backupPath = entry.Target + BackupSuffix;
+        try
+        {
+            if (!File.Exists(backupPath))
+                return;
+            RejectLinks(backupPath, boundaryRoot);
+            if (Hash(backupPath, boundaryRoot) == entry.OldHash)
+                TryDelete(backupPath, boundaryRoot);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Retain unexpected/inaccessible backup rather than blocking target recovery.
+        }
+    }
 
-    static void AcquireLocks(IEnumerable<string> directories, List<FileStream> locks)
+    static string[] Directories(IEnumerable<string> files) => files.Select(path => Path.GetDirectoryName(Path.GetFullPath(path))!)
+        .Distinct(SharedInternalHelpers.PathComparer).OrderBy(path => path, SharedInternalHelpers.PathComparer).ToArray();
+
+    static void AcquireLocks(IEnumerable<string> directories, List<FileStream> locks, string? boundaryRoot = null)
     {
         // Lock the complete, sorted directory set before reading or changing any
         // component. Disjoint games may proceed; a partial overlap is rejected.
@@ -274,33 +345,55 @@ public static class StreamlineComponentSet
         foreach (var dir in directories)
         {
             var path = Path.Combine(dir, ".streamline-operation.lock");
-            RejectLinks(path);
-            // Persistent zero-byte lock avoids unlink/recreate races between processes on Linux.
-            locks.Add(new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+            RejectLinks(path, boundaryRoot);
+            try
+            {
+                // Persistent zero-byte lock avoids unlink/recreate races between processes on Linux.
+                locks.Add(new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+            }
+            catch (IOException ex) when (IsLockingUnsupported(ex))
+            {
+                throw new IOException(
+                    $"This filesystem does not support file locking required for safe Streamline updates ({dir}): {ex.Message}", ex);
+            }
         }
     }
+
+    internal static bool IsLockingUnsupported(IOException ex)
+    {
+        var hr = ex.HResult;
+        if (OperatingSystem.IsLinux() && hr is 37 or 38 or 95)
+            return true;
+        if (OperatingSystem.IsWindows() && hr == unchecked((int)0x80070032))
+            return true;
+        var message = ex.Message;
+        return message.Contains("no locks available", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("operation not supported", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("function not implemented", StringComparison.OrdinalIgnoreCase);
+    }
+
     static void DisposeLocks(List<FileStream> locks) { foreach (var item in locks) item.Dispose(); locks.Clear(); }
     static string RollbackPath(Journal j, Entry e) => e.Target + ".streamline-rollback-" + j.Id;
     static string IncomingPath(Journal j, Entry e) => e.Target + ".streamline-incoming-" + j.Id;
     static string BackupStagePath(Journal j, Entry e) => e.Target + ".streamline-original-" + j.Id;
     static string RecoveryStagePath(Journal j, Entry e) => e.Target + ".streamline-recover-" + j.Id;
 
-    static void Cleanup(Journal journal)
+    static void Cleanup(Journal journal, string? boundaryRoot = null)
     {
         foreach (var entry in journal.Entries)
         {
-            TryDelete(IncomingPath(journal, entry)); TryDelete(RollbackPath(journal, entry));
-            TryDelete(BackupStagePath(journal, entry)); TryDelete(RecoveryStagePath(journal, entry));
+            TryDelete(IncomingPath(journal, entry), boundaryRoot); TryDelete(RollbackPath(journal, entry), boundaryRoot);
+            TryDelete(BackupStagePath(journal, entry), boundaryRoot); TryDelete(RecoveryStagePath(journal, entry), boundaryRoot);
         }
         // Remove replicas first; the canonical journal remains authoritative until cleanup ends.
         var directories = Directories(journal.Entries.Select(entry => entry.Target));
-        foreach (var dir in directories.Skip(1).Reverse()) TryDelete(Path.Combine(dir, JournalName));
-        if (directories.Skip(1).All(dir => !File.Exists(Path.Combine(dir, JournalName)))) TryDelete(Path.Combine(directories[0], JournalName));
+        foreach (var dir in directories.Skip(1).Reverse()) TryDelete(Path.Combine(dir, JournalName), boundaryRoot);
+        if (directories.Skip(1).All(dir => !File.Exists(Path.Combine(dir, JournalName)))) TryDelete(Path.Combine(directories[0], JournalName), boundaryRoot);
     }
 
-    static void WriteJournal(string path, Journal journal)
+    static void WriteJournal(string path, Journal journal, string? boundaryRoot = null)
     {
-        RejectLinks(path);
+        RejectLinks(path, boundaryRoot);
         var temporary = path + ".writing-" + journal.Id;
         try
         {
@@ -311,12 +404,12 @@ public static class StreamlineComponentSet
             }
             File.Move(temporary, path, overwrite: true);
         }
-        finally { TryDelete(temporary); }
+        finally { TryDelete(temporary, boundaryRoot); }
     }
 
-    static Journal ReadJournal(string path)
+    static Journal ReadJournal(string path, string? boundaryRoot = null)
     {
-        RejectLinks(path);
+        RejectLinks(path, boundaryRoot);
         if (new FileInfo(path).Length > 1024 * 1024) throw new InvalidDataException("Streamline recovery journal is too large.");
         var journal = JsonSerializer.Deserialize<Journal>(File.ReadAllText(path)) ?? throw new InvalidDataException("Invalid Streamline journal.");
         if (journal.Version != 1 || !Guid.TryParseExact(journal.Id, "N", out _) || journal.Entries.Count == 0 || journal.Entries.Count > 1024)
@@ -326,40 +419,122 @@ public static class StreamlineComponentSet
             if (!Path.IsPathFullyQualified(entry.Target) || !KnownFileNames.Contains(Path.GetFileName(entry.Target))
                 || entry.OldHash.Length != 64 || entry.NewHash.Length != 64)
                 throw new InvalidDataException("Invalid Streamline recovery entry.");
-            RejectLinks(entry.Target);
+            RejectLinks(entry.Target, boundaryRoot);
         }
-        if (!Directories(journal.Entries.Select(entry => entry.Target)).Contains(Path.GetDirectoryName(Path.GetFullPath(path))!, PathComparer))
+        if (!Directories(journal.Entries.Select(entry => entry.Target)).Contains(Path.GetDirectoryName(Path.GetFullPath(path))!, SharedInternalHelpers.PathComparer))
             throw new InvalidDataException("Streamline recovery journal is outside its component directories.");
         return journal;
     }
 
-    static void CopyDurable(string source, string destination)
+    static void CopyDurable(string source, string destination, string? sourceBoundaryRoot = null, string? destinationBoundaryRoot = null)
     {
-        RejectLinks(source); RejectLinks(destination);
+        RejectLinks(source, sourceBoundaryRoot); RejectLinks(destination, destinationBoundaryRoot);
         using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         input.CopyTo(output);
         output.Flush(flushToDisk: true);
     }
-    static string Hash(string path) { RejectLinks(path); using var stream = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(stream)); }
-    static void RequireHash(string path, string expected)
+
+    static long CopyZipEntryBounded(ZipArchiveEntry entry, string destinationPath, long totalExtractedSoFar)
     {
-        if (Hash(path) != expected) throw new IOException($"Component changed during the operation: {path}");
+        if (entry.Length < 0 || entry.Length > MaxComponentBytes)
+            throw new InvalidDataException($"The SDK component {entry.FullName} exceeds the maximum allowed size (128 MiB).");
+        using var input = entry.Open();
+        using var output = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        var buffer = new byte[81920];
+        long entryBytes = 0;
+        long totalBytes = totalExtractedSoFar;
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+        {
+            entryBytes += read;
+            totalBytes += read;
+            if (entryBytes > MaxComponentBytes)
+                throw new InvalidDataException($"The SDK component {entry.FullName} exceeds the maximum allowed size (128 MiB).");
+            if (totalBytes > MaxArchiveBytes)
+                throw new InvalidDataException("The extracted Streamline SDK exceeds the maximum allowed size (512 MiB).");
+            output.Write(buffer, 0, read);
+        }
+        return totalBytes;
     }
-    static void RejectLinks(string path)
+
+    static string Hash(string path, string? boundaryRoot = null)
     {
-        for (string? current = Path.GetFullPath(path); !string.IsNullOrEmpty(current); current = Path.GetDirectoryName(current))
-            if ((File.Exists(current) || Directory.Exists(current)) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+        RejectLinks(path, boundaryRoot);
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+    static void RequireHash(string path, string expected, string? boundaryRoot = null)
+    {
+        if (Hash(path, boundaryRoot) != expected) throw new IOException($"Component changed during the operation: {path}");
+    }
+
+    internal static void RejectLinks(string path, string? boundaryRoot = null)
+    {
+        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (!string.IsNullOrWhiteSpace(boundaryRoot))
+        {
+            var fullBoundary = Path.TrimEndingDirectorySeparator(Path.GetFullPath(boundaryRoot));
+            if (IsWithinBoundary(fullPath, fullBoundary))
+            {
+                for (string? current = fullPath; !string.IsNullOrEmpty(current); current = Path.GetDirectoryName(current))
+                {
+                    RejectSingleLink(current);
+                    if (SharedInternalHelpers.PathComparer.Equals(Path.TrimEndingDirectorySeparator(current), fullBoundary))
+                        break;
+                }
+                return;
+            }
+            RejectSingleLink(fullPath);
+            return;
+        }
+
+        RejectSingleLink(fullPath);
+        var parent = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(parent))
+            RejectSingleLink(parent);
+    }
+
+    static void RejectSingleLink(string current)
+    {
+        FileSystemInfo? target = null;
+        try
+        {
+            target = File.ResolveLinkTarget(current, returnFinalTarget: false);
+        }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
+        if (target is not null)
+            throw new IOException($"Linked component paths are not supported: {current}");
+
+        try
+        {
+            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
                 throw new IOException($"Linked component paths are not supported: {current}");
+        }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
     }
-    static void ValidateTarget(string path)
+
+    static bool IsWithinBoundary(string fullPath, string fullBoundary)
     {
-        RejectLinks(path);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (string.Equals(fullPath, fullBoundary, comparison))
+            return true;
+        var prefix = fullBoundary.EndsWith(Path.DirectorySeparatorChar) || fullBoundary.EndsWith(Path.AltDirectorySeparatorChar)
+            ? fullBoundary
+            : fullBoundary + Path.DirectorySeparatorChar;
+        return fullPath.StartsWith(prefix, comparison);
+    }
+
+    static void ValidateTarget(string path, string? boundaryRoot = null)
+    {
+        RejectLinks(path, boundaryRoot);
         if (!KnownFileNames.Contains(Path.GetFileName(path)) || !File.Exists(path)) throw new IOException($"Installed component is missing or unsupported: {path}");
     }
-    static void ValidateSource(string path, string expectedName)
+    static void ValidateSource(string path, string expectedName, string? boundaryRoot = null)
     {
-        RejectLinks(path);
+        RejectLinks(path, boundaryRoot);
         var name = Path.GetFileName(path);
         if (!name.Equals(expectedName, StringComparison.OrdinalIgnoreCase) && !name.Equals(expectedName + BackupSuffix, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Unexpected component name: {path}");
@@ -377,8 +552,8 @@ public static class StreamlineComponentSet
         name = path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? path[prefix.Length..] : string.Empty;
         return !name.Contains('/') && KnownFileNames.Contains(name);
     }
-    static void TryDelete(string path) { try { RejectLinks(path); File.Delete(path); } catch { /* Retained evidence is safe to clean on the next recovery. */ } }
-    static void TryDeleteDirectory(string path) { try { if (Directory.Exists(path)) { RejectLinks(path); Directory.Delete(path, true); } } catch { /* Retain owned staging/cache directory on cleanup failure. */ } }
+    static void TryDelete(string path, string? boundaryRoot = null) { try { RejectLinks(path, boundaryRoot); File.Delete(path); } catch { /* Retained evidence is safe to clean on the next recovery. */ } }
+    static void TryDeleteDirectory(string path, string? boundaryRoot = null) { try { if (Directory.Exists(path)) { RejectLinks(path, boundaryRoot); Directory.Delete(path, true); } } catch { /* Retain owned staging/cache directory on cleanup failure. */ } }
 
     public sealed class Journal
     {
@@ -393,5 +568,6 @@ public static class StreamlineComponentSet
         public string Source { get; set; } = string.Empty;
         public string OldHash { get; set; } = string.Empty;
         public string NewHash { get; set; } = string.Empty;
+        public bool CreatedOriginalBackup { get; set; }
     }
 }

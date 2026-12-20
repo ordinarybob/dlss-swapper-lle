@@ -24,6 +24,8 @@ public class GameAsset : IEquatable<GameAsset>
     [property: Column("version")]
     public string Version { get; set; } = string.Empty;
 
+    string _cachedFsr31Version = string.Empty;
+
     string _displayVersion = string.Empty;
 
     [property: Ignore]
@@ -36,36 +38,21 @@ public class GameAsset : IEquatable<GameAsset>
                 return _displayVersion;
             }
 
-            if (AssetType == GameAssetType.FSR_31_DX12 || AssetType == GameAssetType.FSR_31_DX12_BACKUP ||
-                AssetType == GameAssetType.FSR_31_VK || AssetType == GameAssetType.FSR_31_VK_BACKUP)
+            if (IsFsr31AssetType())
             {
-                // First try get it from the DLLManager.
-                if (AssetType == GameAssetType.FSR_31_DX12 || AssetType == GameAssetType.FSR_31_DX12_BACKUP)
+                // First try get it from the DLLManager (in-memory only, no disk I/O).
+                var matchedRecordVersion = GetKnownFsr31DisplayVersion();
+                if (string.IsNullOrWhiteSpace(matchedRecordVersion) == false)
                 {
-                    var record = DLLManager.Instance.FSR31DX12Records.FirstOrDefault(x => x.MD5Hash == Hash);
-                    if (record is not null)
-                    {
-                        _displayVersion = record.DisplayVersion;
-                        return _displayVersion;
-                    }
-                }
-                else
-                {
-                    var record = DLLManager.Instance.FSR31VKRecords.FirstOrDefault(x => x.MD5Hash == Hash);
-                    if (record is not null)
-                    {
-                        _displayVersion = record.DisplayVersion;
-                        return _displayVersion;
-                    }
-                }
-
-                var latestVersion = FSR31Helper.GetLatestVersion(Path);
-                if (string.IsNullOrWhiteSpace(latestVersion) == false)
-                {
-                    _displayVersion = latestVersion;
+                    _displayVersion = matchedRecordVersion;
                     return _displayVersion;
                 }
 
+                if (string.IsNullOrWhiteSpace(_cachedFsr31Version) == false)
+                {
+                    _displayVersion = _cachedFsr31Version;
+                    return _displayVersion;
+                }
             }
 
             var version = Version.AsSpan();
@@ -130,11 +117,25 @@ public class GameAsset : IEquatable<GameAsset>
 
         var fileInfo = new FileInfo(Path);
         Version = FileVersionInfo.GetVersionInfo(Path).GetFormattedFileVersion();
-        var reusableHash = cachedAsset is not null && cachedAsset.HasHashFor(fileInfo)
-            ? cachedAsset.Hash
+        var canReuseCached = cachedAsset is not null && cachedAsset.HasHashFor(fileInfo);
+        var reusableHash = canReuseCached
+            ? cachedAsset!.Hash
             : string.Empty;
         CaptureFileIdentity(fileInfo);
         Hash = reusableHash;
+        if (IsFsr31AssetType())
+        {
+            if (canReuseCached && string.IsNullOrWhiteSpace(cachedAsset!._cachedFsr31Version) == false)
+            {
+                _cachedFsr31Version = cachedAsset._cachedFsr31Version;
+            }
+            else if (string.IsNullOrWhiteSpace(GetKnownFsr31DisplayVersion()))
+            {
+                _cachedFsr31Version = FSR31Helper.GetLatestVersion(Path);
+            }
+        }
+        _displayVersion = string.Empty;
+        _displayName = string.Empty;
     }
 
     internal bool HasCurrentHash()
@@ -173,9 +174,31 @@ public class GameAsset : IEquatable<GameAsset>
             && fileInfo.LastWriteTimeUtc.Ticks == initialLastWriteTimeUtcTicks
             ? hash
             : string.Empty;
+        if (IsFsr31AssetType() && string.IsNullOrWhiteSpace(GetKnownFsr31DisplayVersion()) && string.IsNullOrWhiteSpace(_cachedFsr31Version))
+        {
+            _cachedFsr31Version = FSR31Helper.GetLatestVersion(Path);
+        }
         _displayVersion = string.Empty;
         _displayName = string.Empty;
         return Hash;
+    }
+
+    bool IsFsr31AssetType() =>
+        AssetType == GameAssetType.FSR_31_DX12 || AssetType == GameAssetType.FSR_31_DX12_BACKUP ||
+        AssetType == GameAssetType.FSR_31_VK || AssetType == GameAssetType.FSR_31_VK_BACKUP;
+
+    string GetKnownFsr31DisplayVersion()
+    {
+        if (string.IsNullOrWhiteSpace(Hash))
+        {
+            return string.Empty;
+        }
+
+        var records = AssetType == GameAssetType.FSR_31_DX12 || AssetType == GameAssetType.FSR_31_DX12_BACKUP
+            ? DLLManager.Instance.FSR31DX12Records
+            : DLLManager.Instance.FSR31VKRecords;
+        var record = records.FirstOrDefault(x => string.Equals(x.MD5Hash, Hash, StringComparison.OrdinalIgnoreCase));
+        return record?.DisplayVersion ?? string.Empty;
     }
 
     internal void SetKnownVersionAndHash(string version, string hash)
@@ -205,21 +228,9 @@ public class GameAsset : IEquatable<GameAsset>
 
     public GameAsset? GetBackup()
     {
-        var backypType = AssetType switch
-        {
-            GameAssetType.DLSS => GameAssetType.DLSS_BACKUP,
-            GameAssetType.DLSS_G => GameAssetType.DLSS_G_BACKUP,
-            GameAssetType.DLSS_D => GameAssetType.DLSS_D_BACKUP,
-            GameAssetType.FSR_31_DX12 => GameAssetType.FSR_31_DX12_BACKUP,
-            GameAssetType.FSR_31_VK => GameAssetType.FSR_31_VK_BACKUP,
-            GameAssetType.XeSS => GameAssetType.XeSS_BACKUP,
-            GameAssetType.XeLL => GameAssetType.XeLL_BACKUP,
-            GameAssetType.XeSS_FG => GameAssetType.XeSS_FG_BACKUP,
-            GameAssetType.XeSS_DX11 => GameAssetType.XeSS_DX11_BACKUP,
-            _ => GameAssetType.Unknown
-        };
+        var backupType = DllFamilyRegistry.Find(AssetType)?.BackupType ?? GameAssetType.Unknown;
 
-        if (backypType == GameAssetType.Unknown)
+        if (backupType == GameAssetType.Unknown)
         {
             return null;
         }
@@ -233,7 +244,7 @@ public class GameAsset : IEquatable<GameAsset>
         var backupGameAsset = new GameAsset()
         {
             Id = Id,
-            AssetType = backypType,
+            AssetType = backupType,
             Path = backupPath,
         };
         backupGameAsset.LoadVersion();
@@ -261,4 +272,8 @@ public class GameAsset : IEquatable<GameAsset>
             FileLength.Equals(other.FileLength) &&
             LastWriteTimeUtcTicks.Equals(other.LastWriteTimeUtcTicks);
     }
+
+    public override bool Equals(object? obj) => obj is GameAsset other && Equals(other);
+
+    public override int GetHashCode() => HashCode.Combine(Id, AssetType, Path, Version, Hash, FileLength, LastWriteTimeUtcTicks);
 }

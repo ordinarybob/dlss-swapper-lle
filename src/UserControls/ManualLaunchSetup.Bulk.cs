@@ -51,7 +51,7 @@ internal static partial class ManualLaunchSetup
         {
             Game = scan.Game;
             Candidates = new(scan.Candidates);
-            Executable = !string.IsNullOrWhiteSpace(Game.LaunchExecutable) && !ManualLaunchManifest.IsExcluded(Game.LaunchExecutable)
+            Executable = !string.IsNullOrWhiteSpace(Game.LaunchExecutable) && !ManualLaunchManifest.IsExcluded(Game.LaunchExecutable, Game.InstallPath)
                 ? Game.LaunchExecutable : Candidates.FirstOrDefault()?.Path ?? "";
             Arguments = Game.LaunchArguments ?? "";
             WorkingDirectory = Game.LaunchWorkingDirectory ?? "";
@@ -74,7 +74,7 @@ internal static partial class ManualLaunchSetup
             var old = (game.LaunchExecutable, game.LaunchArguments, game.LaunchWorkingDirectory);
             try
             {
-                var manifest = ManualLaunchManifest.Validate(draft.Executable, draft.Arguments, draft.WorkingDirectory);
+                var manifest = ManualLaunchManifest.Validate(draft.Executable, draft.Arguments, draft.WorkingDirectory, game.InstallPath);
                 if (old != (manifest.Executable, manifest.Arguments, manifest.WorkingDirectory))
                 {
                     game.LaunchExecutable = manifest.Executable;

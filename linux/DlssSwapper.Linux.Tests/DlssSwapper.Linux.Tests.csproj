@@ -1,19 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>DlssSwapper.Linux.Tests</AssemblyName>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
     <Compile Include="..\..\src\Data\Streamline\StreamlineBatchUpdateWorkflow.cs" Link="WindowsWorkflow\StreamlineBatchUpdateWorkflow.cs" />
     <Compile Include="..\..\src\Data\BatchSwapResult.cs" Link="WindowsWorkflow\BatchSwapResult.cs" />
     <ProjectReference Include="..\DlssSwapper.Linux.Cli\DlssSwapper.Linux.Cli.csproj" />
+    <ProjectReference Include="..\DlssSwapper.Linux.StateWorker\DlssSwapper.Linux.StateWorker.csproj" />
   </ItemGroup>
 </Project>

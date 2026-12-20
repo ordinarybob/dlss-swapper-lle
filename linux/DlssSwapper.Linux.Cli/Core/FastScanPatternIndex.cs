@@ -1,35 +1,29 @@
 using DlssSwapper.Shared;
 
 namespace DlssSwapper.Linux.Cli.Core;
+
 public sealed record CandidateFileResult(
     IReadOnlyList<string> Files,
     IReadOnlyList<string> Warnings);
 
 public static class FastScanPatternIndex
 {
-    private const string Wildcard = "*";
-
-    private static readonly IReadOnlyList<string> DirectoryPatterns = ScanPatternRules.BuiltInPatterns;
-
-    public static IReadOnlyList<string> BuiltInPatterns => DirectoryPatterns;
+    public static IReadOnlyList<string> BuiltInPatterns => ScanPatternRules.BuiltInPatterns;
 
     public static IReadOnlyList<string> NormalizeCustomPatterns(
-        IEnumerable<string> patterns)
-    {
-        ArgumentNullException.ThrowIfNull(patterns);
-        var builtIns = DirectoryPatterns.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return RemoveSubsumedPatterns(DirectoryPatterns.Concat(patterns))
-            .Where(pattern => !builtIns.Contains(pattern))
-            .OrderBy(pattern => pattern, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-    }
+        IEnumerable<string> patterns) =>
+        FastScanPatternGraph.NormalizeCustomPatterns(
+            patterns,
+            separator: '/',
+            lowerCase: true,
+            ignoreCase: true);
 
-    public static bool TryNormalizePattern(string? pattern, out string normalized)
-    {
-        var value = NormalizePattern(pattern);
-        normalized = value ?? string.Empty;
-        return value is not null;
-    }
+    public static bool TryNormalizePattern(string? pattern, out string normalized) =>
+        FastScanPatternGraph.TryNormalizePattern(
+            pattern,
+            out normalized,
+            separator: '/',
+            lowerCase: true);
 
     public static CandidateFileResult EnumerateFastCandidates(
         string gameRoot,
@@ -38,44 +32,27 @@ public static class FastScanPatternIndex
     {
         var root = ValidateRoot(gameRoot);
         var warnings = new List<string>();
-        var files = new HashSet<string>(PathComparers.FileSystemPath);
-        var graph = CreatePatternGraph(
-            DirectoryPatterns.Concat(customPatterns ?? []));
-
-        if (graph.IsCandidate)
-        {
-            ProbeCandidateDirectory(root, files, warnings);
-        }
-
-        var pending = new Stack<PendingDirectory>();
-        pending.Push(new PendingDirectory(root, [graph]));
-        while (pending.TryPop(out var current))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            foreach (var directory in EnumerateDirectories(current.Path, warnings))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var nextStates = GetNextStates(current.States, Path.GetFileName(directory));
-                if (nextStates.Count == 0)
+        var graph = FastScanPatternGraph.GetOrCreateCached(
+            customPatterns,
+            separator: '/',
+            lowerCase: true,
+            ignoreCase: true,
+            includeBuiltInPatterns: true);
+        var files = graph.EnumerateCandidateFiles<string>(
+                root,
+                static (string fullPath, out string result) =>
                 {
-                    continue;
-                }
+                    result = fullPath;
+                    return true;
+                },
+                static fileName => IsSupportedFileName(fileName),
+                PathComparers.FileSystemPath,
+                warnings.Add,
+                cancellationToken)
+            .OrderBy(path => path, PathComparers.FileSystemPath)
+            .ToArray();
 
-                if (nextStates.Any(node => node.IsCandidate))
-                {
-                    ProbeCandidateDirectory(directory, files, warnings);
-                }
-
-                if (nextStates.Any(node => node.HasChildren))
-                {
-                    pending.Push(new PendingDirectory(directory, nextStates));
-                }
-            }
-        }
-
-        return new CandidateFileResult(
-            files.OrderBy(path => path, PathComparers.FileSystemPath).ToArray(),
-            warnings);
+        return new CandidateFileResult(files, warnings);
     }
 
     public static CandidateFileResult EnumerateDeepCandidates(
@@ -117,6 +94,15 @@ public static class FastScanPatternIndex
 
         var relative = Path.GetRelativePath(root, directory);
         return ScanPatternRules.TryCreateAdaptivePattern(relative, '/', true, out pattern);
+    }
+
+    private static bool IsSupportedFileName(ReadOnlySpan<char> fileName)
+    {
+        var name = fileName.ToString();
+        return DllTypes.TryFromFileName(name, out _)
+            || DLSS_Swapper.Data.Streamline.StreamlineComponentSet.FileNames.Contains(
+                name,
+                StringComparer.OrdinalIgnoreCase);
     }
 
     private static string ValidateRoot(string gameRoot)
@@ -187,8 +173,7 @@ public static class FastScanPatternIndex
 
         foreach (var path in candidates)
         {
-            if (!DllTypes.TryFromFileName(path, out _)
-                && !DLSS_Swapper.Data.Streamline.StreamlineComponentSet.FileNames.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase))
+            if (!IsSupportedFileName(Path.GetFileName(path.AsSpan())))
             {
                 continue;
             }
@@ -207,107 +192,6 @@ public static class FastScanPatternIndex
             {
                 warnings.Add($"Could not inspect '{path}': {exception.Message}");
             }
-        }
-    }
-
-    private static List<PatternNode> GetNextStates(
-        IReadOnlyList<PatternNode> states,
-        string directoryName)
-    {
-        var result = new List<PatternNode>();
-        foreach (var state in states)
-        {
-            if (state.LiteralChildren.TryGetValue(directoryName, out var literal))
-            {
-                AddDistinct(result, literal);
-            }
-
-            if (state.WildcardChild is not null)
-            {
-                AddDistinct(result, state.WildcardChild);
-            }
-        }
-
-        return result;
-    }
-
-    private static void AddDistinct(List<PatternNode> nodes, PatternNode node)
-    {
-        if (!nodes.Contains(node))
-        {
-            nodes.Add(node);
-        }
-    }
-
-    private static string[] RemoveSubsumedPatterns(IEnumerable<string> patterns) =>
-        ScanPatternRules.RemoveSubsumed(patterns, NormalizePattern, '/');
-
-    private static string? NormalizePattern(string? pattern)
-    {
-        if (pattern is null)
-        {
-            return null;
-        }
-
-        var normalized = pattern.Trim().Replace('\\', '/').Trim('/');
-        if (normalized.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        var components = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (components.Any(component => component is "." or ".."
-                || component.Contains(':', StringComparison.Ordinal)))
-        {
-            return null;
-        }
-
-        return string.Join('/', components).ToLowerInvariant();
-    }
-
-    private static PatternNode CreatePatternGraph(IEnumerable<string> patterns)
-    {
-        var root = new PatternNode();
-        foreach (var pattern in RemoveSubsumedPatterns(patterns))
-        {
-            var current = root;
-            foreach (var component in pattern.Split('/', StringSplitOptions.RemoveEmptyEntries))
-            {
-                current = component == Wildcard
-                    ? current.WildcardChild ??= new PatternNode()
-                    : current.GetOrAddLiteral(component);
-            }
-
-            current.IsCandidate = true;
-        }
-
-        return root;
-    }
-
-    private readonly record struct PendingDirectory(
-        string Path,
-        IReadOnlyList<PatternNode> States);
-
-    private sealed class PatternNode
-    {
-        internal Dictionary<string, PatternNode> LiteralChildren { get; } =
-            new(StringComparer.OrdinalIgnoreCase);
-
-        internal PatternNode? WildcardChild { get; set; }
-
-        internal bool IsCandidate { get; set; }
-
-        internal bool HasChildren => LiteralChildren.Count > 0 || WildcardChild is not null;
-
-        internal PatternNode GetOrAddLiteral(string component)
-        {
-            if (!LiteralChildren.TryGetValue(component, out var node))
-            {
-                node = new PatternNode();
-                LiteralChildren.Add(component, node);
-            }
-
-            return node;
         }
     }
 }

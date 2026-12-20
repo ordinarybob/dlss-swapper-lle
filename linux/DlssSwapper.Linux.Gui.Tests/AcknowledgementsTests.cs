@@ -4,12 +4,15 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class AcknowledgementsTests
+[Collection("Avalonia")]
+public sealed class AcknowledgementsTests(AvaloniaHeadlessFixture fixture)
 {
-    public static void Run(Window owner)
+    [Fact]
+    public void PackagedAcknowledgements_DisplayExactLicensesAndFooter() => fixture.RunWithOwner((owner, _) =>
     {
         var notices = AcknowledgementsWindow.LoadNotices();
         var expected = new[] { "You", "DLSS", "Streamline", "FidelityFX-SDK", "XeSS", "YamlDotNet", "Avalonia", "FuzzySharp", "Google.Protobuf", "DLSS Swapper LLE", "SkiaSharp", "HarfBuzzSharp", ".NET Runtime", "MicroCom.Runtime", "Tmds.DBus.Protocol", "osslsigncode", "libssl3t64", "libzstd1", "zlib1g" };
@@ -44,5 +47,5 @@ internal static class AcknowledgementsTests
             Console.WriteLine("PASS packaged acknowledgements, exact license display and footer (not native link-opening acceptance)");
         }
         finally { window.Close(); }
-    }
+    });
 }

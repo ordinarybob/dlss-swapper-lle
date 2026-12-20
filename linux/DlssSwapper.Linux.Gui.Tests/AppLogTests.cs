@@ -4,12 +4,15 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class AppLogTests
+[Collection("Avalonia")]
+public sealed class AppLogTests(AvaloniaHeadlessFixture fixture)
 {
-    public static void Run(Window owner, string root)
+    [Fact]
+    public void ApplicationLog_EnforcesThresholdOffRetentionAndSettings() => fixture.RunWithOwner((owner, root) =>
     {
         var stateRoot = Path.Combine(root, "application-log");
         AppLog.Configure(stateRoot, "Off");
@@ -51,7 +54,7 @@ internal static class AppLogTests
         AppLog.Write(ApplicationLogLevel.Error, "disabled");
         if (File.ReadAllText(AppLog.CurrentPath!) != prior) throw new Exception("Off continued writing.");
         Console.WriteLine("PASS application logging threshold/off/retention/settings (not native log-opening acceptance)");
-    }
+    });
     private static void Click(Window window, string label)
     {
         window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, label))

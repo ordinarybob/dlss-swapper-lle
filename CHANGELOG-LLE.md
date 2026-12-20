@@ -1,5 +1,19 @@
 # DLSS Swapper LLE changelog
 
+## V1.0.1
+
+### Security, reliability, and concurrency hardening
+
+- **Shared core & Streamline engine:** Fixed PE version/resource/icon parsing (`IsDebug`, binary `wType == 1` blocks, translation selection, direct `PEMemoryBlock` traversal without the 16 MiB `.rsrc` copy limit), Ubisoft protobuf varint skipping, `ManualLaunchManifest` validation/exclusion scoping (`installRoot`), Streamline symlink boundary scoping (Bazzite/Silverblue `/home -> /var/home` safe) and archive size caps (128 MiB/DLL, 512 MiB/archive), GitHub HTTPS download host allowlisting, and cross-process `.prepare.lock` serialization. Extracted shared `TitleNormalizer`, `FastScanPatternGraph`, `OverlappingRootScheduler`, and `StreamlineReleaseStore`.
+- **Windows:** Fixed `WinTrust` unmanaged `WVT_STATE_DATA` leak, SQLite WAL/`busy_timeout` initialization (`ExecuteScalar<int>`), transactional multi-DLL rollback and locking in `Game`, `GameAssetPathIndex` failed fast-scan fallback, `GameDatabaseWriteBatch` retry retention, `GameCoverHydrationQueue` targeted FIFO wakeups, `DLLManager` path traversal sanitization and inverted check fix, `FileDownloader` post-redirect HTTPS/progress fixes, `AppDataReset` invariants & confirmation, `ProxySettings` username-only authentication alignment, `FakeContentDialog`/`EasyContentDialog` lifecycle fixes, and `BuildInfo` `SourceRevisionId` embedding.
+- **Linux CLI, state & Avalonia GUI:** Added `-ignore-crl` and automatic system `osslsigncode` `PATH` fallback in `DllSignatureVerifier` (with `ENOEXEC`-only `Win32Exception` fallback), Authenticode verification parity across CLI/GUI workflows, split atomic persistence (`state.json`, `discovery-cache.json`, `history.json`), private `XDG_RUNTIME_DIR` single-instance Unix socket, virtualized `MainWindow` list/grid views, bounded cover bitmap LRU cache, immediate `SettingsPage` persistence, `StreamlineGameWindow` startup cancel-on-close & recovery banner, and consolidated `LaunchSuggestions` onto `ManualLaunchManifest.RankCandidates`.
+
+### Packaging, CI, tests, and cleanup
+
+- Fixed `DLSS Swapper.sln` (added all missing projects including `DlssSwapper.Linux.StateWorker`), dynamic native runtime notice harvesting in `DlssSwapper.Linux.Gui.csproj`, `Package-Portable.ps1` portability, NSIS upgrade/uninstall prompt safety and trailing-backslash normalization, `-p:SourceRevisionId` in Windows build scripts, and executable bit on `linux/Runtime/tools/osslsigncode`.
+- Migrated all four test suites (`DllRegistry.Tests`, `DialogLifecycle.Tests`, `DlssSwapper.Linux.Tests`, `DlssSwapper.Linux.Gui.Tests`) to xUnit (`2.9.3`), passing **290/290** tests across Windows and Linux with zero compiler warnings.
+- Completed post-fix cleanup and refactoring: `DllFamilyRegistry` deduplication across Windows callers, snapshot accessor consistency across Linux GUI, dead-code/unused-`using` removal, shared `DialogUi` and `SharedInternalHelpers`, and exact-match localization re-wiring.
+
 ## V1
 
 ### Ultra fast library scanning and parsing

@@ -21,7 +21,9 @@ public sealed partial class MainWindow
         if (sender is Control { DataContext: GameRowViewModel row })
         {
             e.Handled = true;
-            await ActivateGameAsync(row);
+            try { await ActivateGameAsync(row); }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+            catch (Exception error) { ReportActionError($"Could not open {row.Name}", error); }
         }
     }
 
@@ -31,7 +33,9 @@ public sealed partial class MainWindow
         if (sender is Control { DataContext: GameRowViewModel row })
         {
             e.Handled = true;
-            await ActivateGameAsync(row);
+            try { await ActivateGameAsync(row); }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+            catch (Exception error) { ReportActionError($"Could not open {row.Name}", error); }
         }
     }
 

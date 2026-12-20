@@ -60,7 +60,6 @@ public partial class GameControlModel
     {
         if (TryGetActionHost(out var actionHost))
         {
-            // This needs to be set after AcceptsReturn otherwise it will strip out the \r
             var dialog = new EasyContentDialog(actionHost.XamlRoot)
             {
                 Title = $"{ResourceHelper.GetString("General_Remove")} {Game.Title}?",
@@ -83,7 +82,6 @@ public partial class GameControlModel
                         await ShowPersistenceErrorAsync("GamePage_RemoveFailed");
                         return;
                     }
-                    GameManager.Instance.RemoveGame(Game);
                 }
                 else
                 {

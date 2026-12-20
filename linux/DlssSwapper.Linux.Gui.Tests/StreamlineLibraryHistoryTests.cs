@@ -7,12 +7,15 @@ using Avalonia.Threading;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
 using DLSS_Swapper.Data.Streamline;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class StreamlineLibraryHistoryTests
+[Collection("Avalonia")]
+public sealed class StreamlineLibraryHistoryTests(AvaloniaHeadlessFixture fixture)
 {
-    internal static void Run(string root)
+    [Fact]
+    public void LibrarySdkHistory_DownloadsExactHistoricalAndLatestReleasesAndUsesCache() => fixture.Run(root =>
     {
         var network = new Packages();
         var sdkCache = Path.Combine(root, "library-sdk-history");
@@ -44,7 +47,7 @@ internal static class StreamlineLibraryHistoryTests
         {
             var stopped = page.StopAsync(); Until(() => stopped.IsCompleted); stopped.GetAwaiter().GetResult(); host.Close();
         }
-    }
+    });
     static void Until(Func<bool> condition)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
@@ -61,7 +64,7 @@ internal static class StreamlineLibraryHistoryTests
             if (request.RequestUri!.Host == "api.github.com")
             {
                 var releases = new[] { "v2.12.0", "v2.7.32" }.Select(tag => new { tag_name = tag,
-                    assets = new[] { new { name = $"streamline-sdk-{tag}.zip", browser_download_url = $"https://fixture.invalid/{tag}.zip" } } }).ToArray();
+                    assets = new[] { new { name = $"streamline-sdk-{tag}.zip", browser_download_url = $"https://github.com/NVIDIA-RTX/Streamline/releases/download/{tag}/{tag}.zip" } } }).ToArray();
                 content = new StringContent(request.RequestUri.AbsolutePath.EndsWith("/latest")
                     ? JsonSerializer.Serialize(releases[0]) : JsonSerializer.Serialize(releases));
             }

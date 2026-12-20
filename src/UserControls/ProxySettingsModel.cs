@@ -37,6 +37,6 @@ public partial class ProxySettingsModel : ObservableObject
         UseProxySettings = string.IsNullOrWhiteSpace(Server) == false;
         Username = Settings.ProxySettings.Username;
         Password = Settings.ProxySettings.Password;
-        UseAuthentication = string.IsNullOrWhiteSpace(Username) == false && string.IsNullOrWhiteSpace(Password) == false;
+        UseAuthentication = string.IsNullOrWhiteSpace(Username) == false;
     }
 }

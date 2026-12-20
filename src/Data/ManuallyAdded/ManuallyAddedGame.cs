@@ -119,8 +119,23 @@ public class ManuallyAddedGame : Game
                 request,
                 HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength is > WikipediaArtworkLookup.MaximumCoverBytes)
+            {
+                Logger.Warning($"Fallback artwork for '{Title}' exceeded {WikipediaArtworkLookup.MaximumCoverBytes} bytes.");
+                return false;
+            }
+
             await using var imageStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            await ResizeCoverAsync(imageStream).ConfigureAwait(false);
+            await using var boundedStream = await WikipediaArtworkLookup.ReadBoundedStreamAsync(
+                imageStream,
+                WikipediaArtworkLookup.MaximumCoverBytes).ConfigureAwait(false);
+            if (boundedStream is null)
+            {
+                Logger.Warning($"Fallback artwork for '{Title}' exceeded {WikipediaArtworkLookup.MaximumCoverBytes} bytes.");
+                return false;
+            }
+
+            await ResizeCoverAsync(boundedStream).ConfigureAwait(false);
             return File.Exists(ExpectedCoverImage);
         }
         catch (Exception err)
@@ -139,6 +154,24 @@ public class ManuallyAddedGame : Game
             if (SteamAppId != manuallyAddedGame.SteamAppId)
             {
                 SteamAppId = manuallyAddedGame.SteamAppId;
+                didChange = true;
+            }
+
+            if (LaunchExecutable != manuallyAddedGame.LaunchExecutable)
+            {
+                LaunchExecutable = manuallyAddedGame.LaunchExecutable;
+                didChange = true;
+            }
+
+            if (LaunchArguments != manuallyAddedGame.LaunchArguments)
+            {
+                LaunchArguments = manuallyAddedGame.LaunchArguments;
+                didChange = true;
+            }
+
+            if (LaunchWorkingDirectory != manuallyAddedGame.LaunchWorkingDirectory)
+            {
+                LaunchWorkingDirectory = manuallyAddedGame.LaunchWorkingDirectory;
                 didChange = true;
             }
         }

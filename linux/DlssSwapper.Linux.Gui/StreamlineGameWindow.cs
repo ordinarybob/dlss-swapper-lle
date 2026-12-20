@@ -17,10 +17,14 @@ public sealed class StreamlineGameWindow : Window
     private readonly HttpClient _http;
     private readonly StreamlineLibraryService _sdk;
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly CancellationTokenSource _startupCancellation = new();
     private CancellationTokenSource? _operation;
     private Task _startup = Task.CompletedTask;
     private bool _closed;
+    private bool _hasPendingRecovery;
+    private readonly Border _recoveryBanner;
     private readonly Button _cancel = new() { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_7", "Cancel operation"), IsVisible = false };
+    private readonly Button _close = new() { Content = LanguageAppearance.Get("General_Close", "Close"), Margin = new Thickness(0, 0, 8, 4) };
     private readonly HashSet<string> _selected = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly StackPanel _rows = new() { Spacing = 12 };
     private readonly TextBlock _packageText = Text(LanguageAppearance.Get("Linux_BatchUpdateWindow_13", "Checking latest SDK version…"));
@@ -52,6 +56,22 @@ public sealed class StreamlineGameWindow : Window
         var header = new StackPanel { Spacing = 8 };
         header.Children.Add(Text(Title, 21));
         header.Children.Add(Text(LanguageAppearance.Get("Linux_StreamlineGameWindow_200", "Only existing components are replaced. First originals are kept for restoration. SDK release numbers and DLL versions may differ; game compatibility is not verified.")));
+        _recoveryBanner = new Border
+        {
+            IsVisible = false,
+            Padding = new Thickness(8, 6),
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+            [!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("LleWarningSurfaceBrush"),
+            [!Border.BorderBrushProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("LleWarningBorderBrush"),
+            Child = new TextBlock
+            {
+                Text = LanguageAppearance.Get("Linux_StreamlineRecoveryBanner", "An interrupted Streamline operation was detected. Recover it before applying or restoring components."),
+                TextWrapping = TextWrapping.Wrap,
+                [!TextBlock.ForegroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("LleWarningTextBrush"),
+            },
+        };
+        header.Children.Add(_recoveryBanner);
         header.Children.Add(new ScrollViewer { Content = _packageText, MaxHeight = 60,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
         header.Children.Add(_versions);
@@ -79,7 +99,7 @@ public sealed class StreamlineGameWindow : Window
         footer.Children.Add(_downloadProgress);
         footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 100 });
         var packageActions = new WrapPanel();
-        packageActions.Children.Add(Action("Download selected package", async () => { var p = await PrepareSelectedAsync(); _package = p.DirectoryPath; _status.Text = p.WasDownloaded ? $"Downloaded SDK {p.Tag}. No game files changed." : "No new files downloaded."; await RefreshAsync(); }));
+        packageActions.Children.Add(Action("Download selected package", async () => { var p = await PrepareSelectedAsync(); _package = p.DirectoryPath; _status.Text = p.WasDownloaded ? LanguageAppearance.Format("Linux_StreamlineGameWindow_198", "Downloaded SDK {0}. No game files changed.", p.Tag) : LanguageAppearance.Get("Linux_StreamlineGameWindow_197", "No new files downloaded."); await RefreshAsync(); }));
         packageActions.Children.Add(Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_196", "Use local package"), ChooseLocalAsync));
         _restoreAll = Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_195", "Restore all originals"), () => ApplyAsync(true, true));
         packageActions.Children.Add(_restoreAll);
@@ -95,7 +115,8 @@ public sealed class StreamlineGameWindow : Window
         actions.Children.Add(_applySelected); actions.Children.Add(_applyAll);
         actions.Children.Add(_cancel);
         _cancel.Click += (_, _) => RequestCancellation();
-        actions.Children.Add(Action(LanguageAppearance.Get("General_Close", "Close"), () => { Close(); return Task.CompletedTask; }, runBusy: false));
+        _close.Click += (_, _) => { if (_busy) CancelActiveWork(); else Close(); };
+        actions.Children.Add(_close);
         footer.Children.Add(actions);
         Grid.SetRow(footer, 2); layout.Children.Add(footer); Content = layout;
         _all.IsCheckedChanged += (_, _) =>
@@ -106,12 +127,34 @@ public sealed class StreamlineGameWindow : Window
             RenderRows();
         };
         Opened += async (_, _) => { _startup = LoadAsync(); await _startup; };
-        Closing += (_, e) => { if (_busy) { e.Cancel = true; RequestCancellation(); } };
-        Closed += async (_, _) => { _closed = true; _lifetime.Cancel(); await _startup; _http.Dispose(); _lifetime.Dispose(); };
+        Closing += (_, e) =>
+        {
+            if (_operation is not null)
+            {
+                e.Cancel = true;
+                RequestCancellation();
+            }
+            else
+            {
+                _startupCancellation.Cancel();
+            }
+        };
+        Closed += async (_, _) =>
+        {
+            _closed = true;
+            _startupCancellation.Cancel();
+            _lifetime.Cancel();
+            try { await _startup; }
+            catch (OperationCanceledException) { }
+            catch (Exception error) { AppLog.Write(ApplicationLogLevel.Warning, error.Message); }
+            _http.Dispose();
+            _startupCancellation.Dispose();
+            _lifetime.Dispose();
+        };
         UpdateActions();
     }
 
-    private static TextBlock Text(string? text, double size = 14) => new() { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap };
+    private static TextBlock Text(string? text, double size = 14) => DialogUi.Text(text, size);
     private Button Action(string title, Func<Task> action, bool runBusy = true)
     {
         var button = new Button { Content = title, Margin = new Thickness(0, 0, 8, 4) };
@@ -129,25 +172,34 @@ public sealed class StreamlineGameWindow : Window
     }
     private async Task LoadAsync()
     {
-        try { await CheckVersionAsync(); if (_closed) return; _package = _selectedRelease is null ? null : await Task.Run(() => _sdk.FindCached(_selectedRelease.Tag)); await RefreshAsync(); }
-        catch (Exception error) { AppLog.Write(ApplicationLogLevel.Error, error.Message); _status.Text = error.Message; }
-        finally { _busy = false; UpdateActions(); }
+        try
+        {
+            await CheckVersionAsync();
+            if (_closed || _startupCancellation.IsCancellationRequested) return;
+            _package = _selectedRelease is null ? null : await Task.Run(() => _sdk.FindCached(_selectedRelease.Tag), _startupCancellation.Token);
+            if (_closed || _startupCancellation.IsCancellationRequested) return;
+            await RefreshAsync();
+        }
+        catch (OperationCanceledException) when (_startupCancellation.IsCancellationRequested || _lifetime.IsCancellationRequested) { }
+        catch (Exception error) { AppLog.Write(ApplicationLogLevel.Error, error.Message); if (!_closed) _status.Text = error.Message; }
+        finally { _busy = false; if (!_closed) UpdateActions(); }
     }
     private async Task CheckVersionAsync()
     {
         _loadingVersions = true;
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, _startupCancellation.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
             var releases = await _sdk.FetchReleasesAsync(timeout.Token);
-            if (_closed) return;
+            if (_closed || _startupCancellation.IsCancellationRequested) return;
             _latest = releases.FirstOrDefault()?.Tag;
             _versions.ItemsSource = releases.Where(release => _library?.State.OnlyShowDownloadedDlls != true || _sdk.FindCached(release.Tag) is not null).ToArray();
             _versions.SelectedIndex = 0; _selectedRelease = _versions.SelectedItem as StreamlineSdkRelease;
             UpdatePackageText();
             if (!_busy) RenderRows();
         }
+        catch (OperationCanceledException) when (_startupCancellation.IsCancellationRequested || _lifetime.IsCancellationRequested) { }
         catch (Exception error) { AppLog.Write(ApplicationLogLevel.Error, error.Message); if (!_closed) { _versions.ItemsSource = _sdk.CachedReleases(); _versions.SelectedIndex = 0; _selectedRelease = _versions.SelectedItem as StreamlineSdkRelease; _latestError = error.Message; UpdatePackageText(); } }
         finally { _loadingVersions = false; }
     }
@@ -197,7 +249,12 @@ public sealed class StreamlineGameWindow : Window
     }
     private async Task RefreshAsync()
     {
-        _preview = await Task.Run(() => StreamlineWorkflow.Preview(_root, _package));
+        var pending = await Task.Run(() => StreamlineComponentSet.HasPendingRecovery(_root));
+        var preview = await Task.Run(() => StreamlineWorkflow.Preview(_root, _package));
+        if (_closed) return;
+        _hasPendingRecovery = pending;
+        _recoveryBanner.IsVisible = pending;
+        _preview = preview;
         _selected.IntersectWith(_preview.Components.Select(row => row.TargetPath));
         UpdatePackageText();
         RenderRows();
@@ -249,6 +306,7 @@ public sealed class StreamlineGameWindow : Window
     {
         _cancel.IsVisible = _operation is not null;
         _cancel.IsEnabled = _operation is { IsCancellationRequested: false };
+        _close.IsEnabled = _operation is not { IsCancellationRequested: true };
         foreach (var button in _buttons) button.IsEnabled = !_busy;
         _versions.IsEnabled = !_busy && !_loadingVersions;
         _rows.IsEnabled = !_busy; _all.IsEnabled = !_busy && _preview?.Components.Count > 0;
@@ -256,10 +314,10 @@ public sealed class StreamlineGameWindow : Window
         _all.IsChecked = _selected.Count == 0 ? false : _selected.Count == _preview?.Components.Count ? true : null;
         _refreshing = false;
         if (_applySelected is null) return;
-        _applySelected.IsEnabled = !_busy && (_selectedRelease is not null || _package is not null) && _selected.Count > 0 && (_package is null || _preview?.SelectTargets(_selected).CanUpdate == true);
-        _applyAll.IsEnabled = !_busy && (_selectedRelease is not null || _package is not null) && _preview?.Components.Count > 0 && (_package is null || _preview.CanUpdate);
-        _restoreAll.IsEnabled = !_busy && _preview?.CanRestore == true;
-        _restoreSelected.IsEnabled = !_busy && _preview?.SelectTargets(_selected).CanRestore == true;
+        _applySelected.IsEnabled = !_busy && !_hasPendingRecovery && (_selectedRelease is not null || _package is not null) && _selected.Count > 0 && (_package is null || _preview?.SelectTargets(_selected).CanUpdate == true);
+        _applyAll.IsEnabled = !_busy && !_hasPendingRecovery && (_selectedRelease is not null || _package is not null) && _preview?.Components.Count > 0 && (_package is null || _preview.CanUpdate);
+        _restoreAll.IsEnabled = !_busy && !_hasPendingRecovery && _preview?.CanRestore == true;
+        _restoreSelected.IsEnabled = !_busy && !_hasPendingRecovery && _preview?.SelectTargets(_selected).CanRestore == true;
     }
     private async Task ApplyAsync(bool restore, bool all)
     {
@@ -281,7 +339,18 @@ public sealed class StreamlineGameWindow : Window
         if (!await new ConfirmationDialog(restore ? LanguageAppearance.Get("Linux_StreamlineRestoreTitle", "Restore components?") : LanguageAppearance.Get("Linux_StreamlineApplyTitle", "Apply components?"),
             string.Join('\n', confirmed.Components.Select(row => $"{row.FileName}: {row.InstalledVersion} → {(restore ? row.OriginalVersion : row.PackageVersion)}")), warning).ShowDialog<bool>(this)) return;
         OperationToken.ThrowIfCancellationRequested();
-        var result = await Task.Run(() => StreamlineWorkflow.ApplySelection(_root, _package, confirmed, restore, LanguageAppearance.Current));
+        var verifier = new DllSignatureVerifier(translations: LanguageAppearance.Current);
+        var allowUntrusted = _library?.State.AllowUntrustedDlls == true;
+        var token = OperationToken;
+        var result = await Task.Run(() => StreamlineWorkflow.ApplySelection(
+            _root,
+            _package,
+            confirmed,
+            restore,
+            LanguageAppearance.Current,
+            verifier: verifier,
+            allowUntrusted: allowUntrusted,
+            cancellationToken: token));
         Record(result, restore ? "restore" : "update");
         await RefreshAsync();
     }
@@ -309,10 +378,23 @@ public sealed class StreamlineGameWindow : Window
     }
 
     private CancellationToken OperationToken => _operation?.Token ?? _lifetime.Token;
+    private void CancelActiveWork()
+    {
+        if (_operation is not null)
+        {
+            RequestCancellation();
+            return;
+        }
+
+        _startupCancellation.Cancel();
+        _status.Text = LanguageAppearance.Get("Linux_GameDllPickerWindow_71", "Waiting for inspection to finish.");
+    }
+
     private void RequestCancellation()
     {
         _operation?.Cancel();
         _cancel.IsEnabled = false;
+        _close.IsEnabled = false;
         _status.Text = _operation is null ? LanguageAppearance.Get("Linux_GameDllPickerWindow_71", "Waiting for inspection to finish.") : LanguageAppearance.Get("Linux_StreamlineGameWindow_180", "Stopping after the current operation. A file replacement already in progress will finish safely.");
     }
 }

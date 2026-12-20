@@ -2,7 +2,6 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using DLSS_Swapper.Data.Streamline;
 using DlssSwapper.Linux.Cli.Core;
 
@@ -32,6 +31,7 @@ public sealed class BatchUpdateWindow : Window
     private readonly string? _dllCacheRoot;
     private readonly bool _downloadedOnly;
     private readonly int _concurrency;
+    private readonly bool _allowUntrusted;
     private CancellationTokenSource? _operation;
     private Task _metadataTask = Task.CompletedTask;
     private bool _closed;
@@ -39,12 +39,13 @@ public sealed class BatchUpdateWindow : Window
     public IReadOnlyList<OperationResult> Results { get; private set; } = [];
     public event Action? Applied;
 
-    public BatchUpdateWindow(DllCatalog catalog, IReadOnlyList<ScanResult> scans, HttpMessageHandler? httpHandler = null, string? sdkCacheRoot = null, string? dllCacheRoot = null, bool downloadedOnly = false, int concurrency = 15)
+    public BatchUpdateWindow(DllCatalog catalog, IReadOnlyList<ScanResult> scans, HttpMessageHandler? httpHandler = null, string? sdkCacheRoot = null, string? dllCacheRoot = null, bool downloadedOnly = false, int concurrency = 15, bool allowUntrusted = false)
     {
         _scans = scans;
         _dllCacheRoot = dllCacheRoot;
         _downloadedOnly = downloadedOnly;
         _concurrency = Math.Clamp(concurrency, 1, 26);
+        _allowUntrusted = allowUntrusted;
         _http = new HttpClient(httpHandler ?? new HttpClientHandler()) { Timeout = TimeSpan.FromMinutes(5) };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("DLSS-Swapper-LLE-Linux");
         _sdk = new(_http, sdkCacheRoot);
@@ -106,7 +107,16 @@ public sealed class BatchUpdateWindow : Window
         _apply.Click += async (_, _) => await ApplyAsync();
         _cancel.Click += (_, _) => { if (_busy) RequestCancellation(); else Close(); };
         Closing += (_, e) => { if (_busy) { e.Cancel = true; RequestCancellation(); } };
-        Closed += async (_, _) => { _closed = true; _lifetime.Cancel(); await _metadataTask; _http.Dispose(); _lifetime.Dispose(); };
+        Closed += async (_, _) =>
+        {
+            _closed = true;
+            _lifetime.Cancel();
+            try { await _metadataTask; }
+            catch (OperationCanceledException) { }
+            catch (Exception error) { AppLog.Write(ApplicationLogLevel.Warning, error.Message); }
+            _http.Dispose();
+            _lifetime.Dispose();
+        };
     }
 
     private void RequestCancellation()
@@ -134,7 +144,7 @@ public sealed class BatchUpdateWindow : Window
         catch (Exception ex) { AppLog.Write(ApplicationLogLevel.Error, ex.Message); if (!_closed) { _sdkVersion.ItemsSource = _sdk.CachedReleases(); _sdkVersion.SelectedIndex = 0; _sdkStatus.Text = "Release history unavailable; showing downloaded packages."; } }
     }
 
-    private static TextBlock Text(string text, double size = 14) => new() { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap };
+    private static TextBlock Text(string text, double size = 14) => DialogUi.Text(text, size);
 
     private async Task ApplyAsync()
     {
@@ -143,7 +153,7 @@ public sealed class BatchUpdateWindow : Window
             .ToDictionary(pair => pair.Key, pair => ((Choice)pair.Value.SelectedItem!).Entry!);
         var components = _include.IsChecked == true ? _components.Where(pair => pair.Value.IsChecked == true).Select(pair => pair.Key).ToArray() : [];
         var sdkRelease = _sdkVersion.SelectedItem as StreamlineSdkRelease;
-        if (components.Length > 0 && sdkRelease is null) { _status.Text = _downloadedOnly ? "No cached Streamline SDK. Download it from Library first." : "Select a Streamline SDK version first."; return; }
+        if (components.Length > 0 && sdkRelease is null) { _status.Text = _downloadedOnly ? LanguageAppearance.Get("Linux_MissingCachedSdk", "No cached Streamline SDK. Download it from the Library or turn off downloaded-only filtering in Settings.") : "Select a Streamline SDK version first."; return; }
         if (candidates.Count == 0 && components.Length == 0) { _status.Text = LanguageAppearance.Get("Linux_BatchUpdateWindow_8", "Select a DLL version or Streamline components first."); return; }
         _operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         var token = _operation.Token;
@@ -152,9 +162,11 @@ public sealed class BatchUpdateWindow : Window
         try
         {
             _status.Text = LanguageAppearance.Get("Linux_BatchUpdateWindow_6", "Preparing the comparison. Any package download here does not change game files.");
+            var verifier = new DllSignatureVerifier(translations: LanguageAppearance.Current);
             var plan = await Task.Run(() => BatchUpdateWorkflow.PrepareAsync(_scans, candidates, components,
                 async ct => _downloadedOnly ? _sdk.FindCached(sdkRelease!.Tag) ?? throw new InvalidOperationException("The selected Streamline SDK is not downloaded.")
-                    : (await _sdk.PrepareAsync(sdkRelease!, ct)).DirectoryPath, token, LanguageAppearance.Current));
+                    : (await _sdk.PrepareAsync(sdkRelease!, ct)).DirectoryPath, token, LanguageAppearance.Current,
+                verifier: verifier, allowUntrusted: _allowUntrusted));
             token.ThrowIfCancellationRequested();
             var files = plan.Games.Sum(game => game.Dlls.Where(item => item.Status == UpdatePlanStatus.Ready).Sum(item => item.Targets.Count)
                 + (game.Streamline is { CanUpdate: true } sdk ? sdk.Components.Count(item => item.UpdateChanges) : 0));
@@ -171,7 +183,8 @@ public sealed class BatchUpdateWindow : Window
             token.ThrowIfCancellationRequested();
             _status.Text = LanguageAppearance.Get("Linux_BatchUpdateWindow_3", "Updating game files…");
             using var cache = new DownloadCache(cacheRoot: _dllCacheRoot);
-            Results = await Task.Run(() => BatchUpdateWorkflow.ApplyAsync(plan, cache.GetAsync, token, _concurrency, LanguageAppearance.Current));
+            Results = await Task.Run(() => BatchUpdateWorkflow.ApplyAsync(plan, cache.GetAsync, token, _concurrency, LanguageAppearance.Current,
+                verifier: verifier, allowUntrusted: _allowUntrusted));
             _status.Text = string.Join("\n", Results.Select(result => $"{result.Game.Name} — {result.Family}: {result.Message}"));
             _apply.IsVisible = false; _cancel.Content = LanguageAppearance.Get("General_Close", "Close");
             _report.IsEnabled = Results.Count > 0;

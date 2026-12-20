@@ -95,6 +95,9 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
     [Ignore]
     public List<GameAsset> GameAssets { get; } = new List<GameAsset>();
 
+    readonly object _assetsLock = new();
+    int _processingGate;
+
     [Ignore]
     public bool NeedsProcessing { get; set; } = false;
 
@@ -237,13 +240,20 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
         bool forceNeedsProcessing = false,
         bool installPathValidated = false)
     {
+        if (Interlocked.CompareExchange(ref _processingGate, 1, 0) != 0)
+        {
+            return;
+        }
+
         if (Processing == true)
         {
+            Interlocked.Exchange(ref _processingGate, 0);
             return;
         }
 
         if (string.IsNullOrEmpty(InstallPath))
         {
+            Interlocked.Exchange(ref _processingGate, 0);
             App.CurrentApp.RunOnUIThread(() =>
             {
                 NeedsProcessing = false;
@@ -254,6 +264,7 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
 
         if (installPathValidated == false && Directory.Exists(InstallPath) == false)
         {
+            Interlocked.Exchange(ref _processingGate, 0);
             App.CurrentApp.RunOnUIThread(() =>
             {
                 NeedsProcessing = false;
@@ -262,25 +273,39 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
             return;
         }
 
-        var previouslyHadSwappableItems = HasSwappableItems;
-        void MarkProcessing()
+        GameAssetPathIndex.PreparedAssetScan assetScan;
+        List<GameAsset> oldGameAssets;
+        bool previouslyHadSwappableItems;
+        try
         {
-            Processing = true;
-            NeedsProcessing = false;
-            HasSwappableItems = false;
-        }
+            previouslyHadSwappableItems = HasSwappableItems;
+            void MarkProcessing()
+            {
+                Processing = true;
+                NeedsProcessing = false;
+                HasSwappableItems = false;
+            }
 
-        if (GameManager.Instance.ContainsGame(this))
-        {
-            App.CurrentApp.RunOnUIThread(MarkProcessing);
-        }
-        else
-        {
-            MarkProcessing();
-        }
+            if (GameManager.Instance.ContainsGame(this))
+            {
+                App.CurrentApp.RunOnUIThread(MarkProcessing);
+            }
+            else
+            {
+                MarkProcessing();
+            }
 
-        var assetScan = GameAssetPathIndex.PrepareFind(InstallPath);
-        var oldGameAssets = GameAssets.ToList();
+            assetScan = GameAssetPathIndex.PrepareFind(InstallPath);
+            lock (_assetsLock)
+            {
+                oldGameAssets = GameAssets.ToList();
+            }
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _processingGate, 0);
+            throw;
+        }
         var candidateArtworkQueued = false;
 
         async Task<bool> FinalizeScanAsync(
@@ -337,17 +362,23 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                                 };
                                 tempBackupGameAsset.LoadVersion();
 
-                                dllHistory.Add(new GameHistory()
+                                try
                                 {
-                                    GameId = ID,
-                                    EventType = GameHistoryEventType.DLLBackupRemoved,
-                                    EventTime = DateTime.Now,
-                                    AssetType = tempBackupGameAsset.AssetType,
-                                    AssetPath = tempBackupGameAsset.Path,
-                                    AssetVersion = tempBackupGameAsset.DisplayName,
-                                });
-
-                                File.Delete(expectedBackupPath);
+                                    File.Delete(expectedBackupPath);
+                                    dllHistory.Add(new GameHistory()
+                                    {
+                                        GameId = ID,
+                                        EventType = GameHistoryEventType.DLLBackupRemoved,
+                                        EventTime = DateTime.Now,
+                                        AssetType = tempBackupGameAsset.AssetType,
+                                        AssetPath = tempBackupGameAsset.Path,
+                                        AssetVersion = tempBackupGameAsset.DisplayName,
+                                    });
+                                }
+                                catch (Exception err)
+                                {
+                                    Logger.Warning($"Could not delete stale backup {expectedBackupPath}. {err.Message}");
+                                }
                             }
                         }
                     }
@@ -386,22 +417,28 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                     replacementAssets.Add(gameAsset);
                 }
 
-                if (oldGameAssets.Count > 0)
-                {
-                    using (await Database.Instance.Mutex.LockAsync())
-                    {
-                        await Database.Instance.Connection.ExecuteAsync("DELETE FROM game_asset WHERE id = ?", ID).ConfigureAwait(false);
-                    }
-                }
-
                 if (replacementAssets.Count > 0)
                 {
                     newHasSwappableItems = true;
+                }
 
-                    using (await Database.Instance.Mutex.LockAsync())
+                if (oldGameAssets.Count > 0 || replacementAssets.Count > 0)
+                {
+                    using (await Database.Instance.Mutex.LockAsync().ConfigureAwait(false))
                     {
-                        await Database.Instance.Connection.InsertAllAsync(dllHistory, false).ConfigureAwait(false);
-                        await Database.Instance.Connection.InsertAllAsync(replacementAssets, false).ConfigureAwait(false);
+                        await Database.Instance.Connection.RunInTransactionAsync(connection =>
+                        {
+                            if (oldGameAssets.Count > 0)
+                            {
+                                connection.Execute("DELETE FROM game_asset WHERE id = ?", ID);
+                            }
+
+                            if (replacementAssets.Count > 0)
+                            {
+                                connection.InsertAll(dllHistory, false);
+                                connection.InsertAll(replacementAssets, false);
+                            }
+                        }).ConfigureAwait(false);
                     }
                 }
                 // Artwork loading is independent of detected DLL families.
@@ -482,169 +519,225 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
             }
             finally
             {
-                await App.CurrentApp.RunOnUIThreadAsync(async () =>
+                var releaseGate = !(keepProcessingOnFailure && scanCompleted == false);
+                try
                 {
-                    NeedsProcessing = scanCompleted == false;
-                    if (scanCompleted == false && exhaustiveResultsAvailable == false)
+                    await App.CurrentApp.RunOnUIThreadAsync(async () =>
                     {
-                        GameAssets.Clear();
-                        GameAssets.AddRange(oldGameAssets);
-                        UpdateCurrentDLLsFromGameAssets();
-                        HasSwappableItems = previouslyHadSwappableItems || oldGameAssets.Count > 0;
-                    }
-                    else
-                    {
+                        NeedsProcessing = scanCompleted == false;
+                        if (scanCompleted == false && exhaustiveResultsAvailable == false)
+                        {
+                            lock (_assetsLock)
+                            {
+                                GameAssets.Clear();
+                                GameAssets.AddRange(oldGameAssets);
+                            }
+                            UpdateCurrentDLLsFromGameAssets();
+                            HasSwappableItems = previouslyHadSwappableItems || oldGameAssets.Count > 0;
+                        }
+                        else
+                        {
+                            if (scanCompleted)
+                            {
+                                lock (_assetsLock)
+                                {
+                                    GameAssets.Clear();
+                                    GameAssets.AddRange(replacementAssets);
+                                }
+                                UpdateCurrentDLLsFromGameAssets();
+                            }
+                            HasSwappableItems = scanCompleted && newHasSwappableItems;
+                        }
                         if (scanCompleted)
                         {
-                            GameAssets.Clear();
-                            GameAssets.AddRange(replacementAssets);
-                            UpdateCurrentDLLsFromGameAssets();
+                            LastScanTimeUtc = DateTime.UtcNow;
                         }
-                        HasSwappableItems = scanCompleted && newHasSwappableItems;
-                    }
-                    if (scanCompleted)
-                    {
-                        LastScanTimeUtc = DateTime.UtcNow;
-                    }
 
-                    if (autoSave)
-                    {
-                        scanCompleted &= await SaveToDatabaseAsync(persistImmediately);
-                    }
+                        if (autoSave)
+                        {
+                            scanCompleted &= await SaveToDatabaseAsync(persistImmediately);
+                        }
 
-                    NeedsProcessing = scanCompleted == false;
-                    Processing = keepProcessingOnFailure && scanCompleted == false;
-                }).ConfigureAwait(false);
+                        NeedsProcessing = scanCompleted == false;
+                        Processing = keepProcessingOnFailure && scanCompleted == false;
+                        releaseGate = !(keepProcessingOnFailure && scanCompleted == false);
+                    }).ConfigureAwait(false);
+                }
+                finally
+                {
+                    if (releaseGate)
+                    {
+                        Interlocked.Exchange(ref _processingGate, 0);
+                    }
+                }
             }
 
             return scanCompleted;
         }
 
-        GameScanQueue.Instance.Enqueue(async () =>
+        try
         {
-            IReadOnlyList<DiscoveredGameAsset> candidateAssets = [];
-            var candidatePublished = false;
-            try
+            GameScanQueue.Instance.Enqueue(async () =>
             {
-                candidateAssets = await assetScan.ExecuteCandidatesAsync().ConfigureAwait(false);
-                // A prior deep scan may have found a valid nonstandard path. Recheck
-                // that exact path directly so later fast scans remain fast and do not
-                // discard a previously confirmed asset.
-                if (oldGameAssets.Count > 0)
+                IReadOnlyList<DiscoveredGameAsset> candidateAssets = [];
+                var candidatePublished = false;
+                try
                 {
-                    var retainedCandidates = candidateAssets.ToList();
-                    var retainedPaths = retainedCandidates
-                        .Select(static asset => asset.Path)
-                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    foreach (var oldGameAsset in oldGameAssets)
+                    candidateAssets = await assetScan.ExecuteCandidatesAsync().ConfigureAwait(false);
+                    // A prior deep scan may have found a valid nonstandard path. Recheck
+                    // that exact path directly so later fast scans remain fast and do not
+                    // discard a previously confirmed asset.
+                    if (oldGameAssets.Count > 0)
                     {
-                        if (File.Exists(oldGameAsset.Path)
-                            && GameAssetPathIndex.TryGetAssetType(
-                                Path.GetFileName(oldGameAsset.Path),
-                                out var assetType)
-                            && retainedPaths.Add(oldGameAsset.Path))
+                        var retainedCandidates = candidateAssets.ToList();
+                        var retainedPaths = retainedCandidates
+                            .Select(static asset => asset.Path)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        foreach (var oldGameAsset in oldGameAssets)
                         {
-                            retainedCandidates.Add(new DiscoveredGameAsset(oldGameAsset.Path, assetType));
-                        }
-                    }
-
-                    candidateAssets = retainedCandidates;
-                }
-                if (candidateAssets.Count == 0)
-                {
-                    return;
-                }
-
-                var provisionalAssets = candidateAssets
-                    .Where(asset => Streamline.StreamlineAssetMetadata.GetDisplayName(asset.AssetType) is null)
-                    .Select(discoveredAsset => new GameAsset()
-                    {
-                        Id = ID,
-                        AssetType = discoveredAsset.AssetType,
-                        Path = discoveredAsset.Path,
-                    })
-                    .ToList();
-                foreach (var provisionalAsset in provisionalAssets)
-                {
-                    var cachedAsset = oldGameAssets.FirstOrDefault(x =>
-                        x.Path.Equals(provisionalAsset.Path, StringComparison.OrdinalIgnoreCase));
-                    provisionalAsset.LoadVersion(cachedAsset);
-                }
-
-                var localCoverImage = FindLocalCoverImage();
-
-                await App.CurrentApp.RunOnUIThreadAsync(() =>
-                {
-                    if (localCoverImage is not null)
-                    {
-                        CoverImage = localCoverImage;
-                    }
-                    GameAssets.Clear();
-                    GameAssets.AddRange(provisionalAssets);
-                    UpdateCurrentDLLsFromGameAssets();
-                    HasSwappableItems = true;
-                    return Task.CompletedTask;
-                }).ConfigureAwait(false);
-
-                if (localCoverImage is null)
-                {
-                    candidateArtworkQueued = true;
-                    GameCoverHydrationQueue.Instance.Enqueue(this);
-                }
-
-                candidatePublished = true;
-            }
-            catch (Exception err)
-            {
-                // Candidate discovery is an acceleration layer. The exhaustive scan
-                // below remains authoritative if this pass cannot complete.
-                Logger.Error(err);
-            }
-            finally
-            {
-                assetScan.CompleteCandidatePublication(candidatePublished);
-                if (assetScan.ExhaustiveScan == false && candidateAssets.Count > 0)
-                {
-                    var candidateResultTask = Task.FromResult(candidateAssets);
-                    GameScanQueue.Instance.Enqueue(async () =>
-                    {
-                        var succeeded = false;
-                        try
-                        {
-                            succeeded = await FinalizeScanAsync(
-                                candidateResultTask,
-                                persistImmediately: true,
-                                keepProcessingOnFailure: true).ConfigureAwait(false);
-                        }
-                        finally
-                        {
-                            if (succeeded == false)
+                            if (File.Exists(oldGameAsset.Path)
+                                && GameAssetPathIndex.TryGetAssetType(
+                                    Path.GetFileName(oldGameAsset.Path),
+                                    out var assetType)
+                                && retainedPaths.Add(oldGameAsset.Path))
                             {
-                                var exhaustiveResultTask = assetScan.ExecuteAsync();
-                                GameScanQueue.Instance.EnqueueAfter(
-                                    exhaustiveResultTask,
-                                    () => FinalizeScanAsync(
-                                        exhaustiveResultTask,
-                                        persistImmediately: false,
-                                        keepProcessingOnFailure: false));
+                                retainedCandidates.Add(new DiscoveredGameAsset(oldGameAsset.Path, assetType));
                             }
-
-                            assetScan.CompleteCandidateProcessing(succeeded);
                         }
-                    });
+
+                        candidateAssets = retainedCandidates;
+                    }
+                    if (candidateAssets.Count == 0)
+                    {
+                        return;
+                    }
+
+                    var provisionalAssets = candidateAssets
+                        .Where(asset => Streamline.StreamlineAssetMetadata.GetDisplayName(asset.AssetType) is null)
+                        .Select(discoveredAsset => new GameAsset()
+                        {
+                            Id = ID,
+                            AssetType = discoveredAsset.AssetType,
+                            Path = discoveredAsset.Path,
+                        })
+                        .ToList();
+                    foreach (var provisionalAsset in provisionalAssets)
+                    {
+                        var cachedAsset = oldGameAssets.FirstOrDefault(x =>
+                            x.Path.Equals(provisionalAsset.Path, StringComparison.OrdinalIgnoreCase));
+                        provisionalAsset.LoadVersion(cachedAsset);
+                    }
+
+                    var localCoverImage = FindLocalCoverImage();
+
+                    await App.CurrentApp.RunOnUIThreadAsync(() =>
+                    {
+                        if (localCoverImage is not null)
+                        {
+                            CoverImage = localCoverImage;
+                        }
+                        lock (_assetsLock)
+                        {
+                            GameAssets.Clear();
+                            GameAssets.AddRange(provisionalAssets);
+                        }
+                        UpdateCurrentDLLsFromGameAssets();
+                        HasSwappableItems = true;
+                        return Task.CompletedTask;
+                    }).ConfigureAwait(false);
+
+                    if (localCoverImage is null)
+                    {
+                        candidateArtworkQueued = true;
+                        GameCoverHydrationQueue.Instance.Enqueue(this);
+                    }
+
+                    candidatePublished = true;
                 }
-                else
+                catch (Exception err)
                 {
-                    var exhaustiveResultTask = assetScan.ExecuteAsync();
-                    GameScanQueue.Instance.EnqueueAfter(
-                        exhaustiveResultTask,
-                        () => FinalizeScanAsync(
-                            exhaustiveResultTask,
-                            persistImmediately: false,
-                            keepProcessingOnFailure: false));
+                    // Candidate discovery is an acceleration layer. The exhaustive scan
+                    // below remains authoritative if this pass cannot complete.
+                    Logger.Error(err);
                 }
-            }
-        }, trackProgress: false);
+                finally
+                {
+                    assetScan.CompleteCandidatePublication(candidatePublished);
+                    var followUpScheduled = false;
+                    try
+                    {
+                        if (assetScan.ExhaustiveScan == false && candidateAssets.Count > 0)
+                        {
+                            var candidateResultTask = Task.FromResult(candidateAssets);
+                            GameScanQueue.Instance.Enqueue(async () =>
+                            {
+                                var succeeded = false;
+                                var exhaustiveScheduled = false;
+                                try
+                                {
+                                    succeeded = await FinalizeScanAsync(
+                                        candidateResultTask,
+                                        persistImmediately: true,
+                                        keepProcessingOnFailure: true).ConfigureAwait(false);
+                                }
+                                finally
+                                {
+                                    if (succeeded == false)
+                                    {
+                                        try
+                                        {
+                                            var exhaustiveResultTask = assetScan.ExecuteAsync();
+                                            GameScanQueue.Instance.EnqueueAfter(
+                                                exhaustiveResultTask,
+                                                () => FinalizeScanAsync(
+                                                    exhaustiveResultTask,
+                                                    persistImmediately: false,
+                                                    keepProcessingOnFailure: false));
+                                            exhaustiveScheduled = true;
+                                        }
+                                        catch (Exception err)
+                                        {
+                                            Logger.Error(err);
+                                            Interlocked.Exchange(ref _processingGate, 0);
+                                        }
+                                    }
+
+                                    assetScan.CompleteCandidateProcessing(succeeded);
+                                    if (succeeded == false && exhaustiveScheduled == false)
+                                    {
+                                        Interlocked.Exchange(ref _processingGate, 0);
+                                    }
+                                }
+                            });
+                            followUpScheduled = true;
+                        }
+                        else
+                        {
+                            var exhaustiveResultTask = assetScan.ExecuteAsync();
+                            GameScanQueue.Instance.EnqueueAfter(
+                                exhaustiveResultTask,
+                                () => FinalizeScanAsync(
+                                    exhaustiveResultTask,
+                                    persistImmediately: false,
+                                    keepProcessingOnFailure: false));
+                            followUpScheduled = true;
+                        }
+                    }
+                    finally
+                    {
+                        if (followUpScheduled == false)
+                        {
+                            Interlocked.Exchange(ref _processingGate, 0);
+                        }
+                    }
+                }
+            }, trackProgress: false);
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _processingGate, 0);
+            throw;
+        }
     }
 
     void LoadBackupForGameAsset(
@@ -803,53 +896,90 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
     internal async Task<(bool Success, string Message, bool PromptToRelaunchAsAdmin)> ResetDllAsync(GameAssetType gameAssetType)
     {
         var backupRecordType = DLLManager.Instance.GetAssetBackupType(gameAssetType);
-        var existingBackupRecords = this.GameAssets.Where(x => x.AssetType == backupRecordType).ToList();
+        List<GameAsset> existingBackupRecords;
+        lock (_assetsLock)
+        {
+            existingBackupRecords = this.GameAssets.Where(x => x.AssetType == backupRecordType).ToList();
+        }
 
         if (existingBackupRecords.Count == 0)
         {
             Logger.Info("No backup records found.");
             return (false, "Unable to reset to default. Please repair your game manually.", false);
         }
-        else
+
+        var plannedResets = new List<(GameAsset Backup, GameAsset Existing)>(existingBackupRecords.Count);
+        foreach (var existingBackupRecord in existingBackupRecords)
         {
-            var dllHistory = new List<GameHistory>();
-            foreach (var existingBackupRecord in existingBackupRecords)
+            if (existingBackupRecord.Path.EndsWith(".dlsss", StringComparison.OrdinalIgnoreCase) == false)
             {
-                var primaryRecordName = existingBackupRecord.Path.Replace(".dlsss", string.Empty);
-                var existingRecords = this.GameAssets.Where(x => x.AssetType == gameAssetType && x.Path.Equals(primaryRecordName)).ToList();
+                Logger.Warning($"Backup record path did not end with .dlsss: {existingBackupRecord.Path}");
+                return (false, "Unable to reset to default. Please repair your game manually.", false);
+            }
 
-                if (existingRecords.Count != 1)
+            var primaryRecordName = existingBackupRecord.Path[..^6];
+            List<GameAsset> existingRecords;
+            lock (_assetsLock)
+            {
+                existingRecords = this.GameAssets
+                    .Where(x => x.AssetType == gameAssetType && x.Path.Equals(primaryRecordName, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            }
+
+            if (existingRecords.Count != 1)
+            {
+                Logger.Info("Backup record was found, existing records were not.");
+                return (false, "Unable to reset to default. Please repair your game manually.", false);
+            }
+
+            plannedResets.Add((existingBackupRecord, existingRecords[0]));
+        }
+
+        var dllHistory = new List<GameHistory>(plannedResets.Count);
+        var restoredPairs = new List<(GameAsset Backup, GameAsset Existing, GameAsset Restored, string? PreResetTempPath)>();
+        var preResetTempPaths = new List<string>();
+
+        void RollbackRestoredFiles()
+        {
+            for (var i = restoredPairs.Count - 1; i >= 0; i--)
+            {
+                var (backup, existing, _, preResetTempPath) = restoredPairs[i];
+                try
                 {
-                    Logger.Info("Backup record was found, existing records were not.");
-                    return (false, "Unable to reset to default. Please repair your game manually.", false);
-                }
+                    if (File.Exists(existing.Path))
+                    {
+                        File.Move(existing.Path, backup.Path, true);
+                    }
 
-                var existingRecord = existingRecords[0];
+                    if (preResetTempPath is not null && File.Exists(preResetTempPath))
+                    {
+                        File.Move(preResetTempPath, existing.Path, true);
+                    }
+                }
+                catch (Exception rollbackErr)
+                {
+                    Logger.Error(rollbackErr, $"Failed to roll back reset for {existing.Path}.");
+                }
+            }
+        }
+
+        try
+        {
+            foreach (var (existingBackupRecord, existingRecord) in plannedResets)
+            {
                 var backupHash = existingBackupRecord.HasCurrentHash()
                     ? existingBackupRecord.Hash
                     : string.Empty;
 
-                try
+                string? preResetTempPath = null;
+                if (File.Exists(existingRecord.Path))
                 {
-                    File.Move(existingBackupRecord.Path, existingRecord.Path, true);
+                    preResetTempPath = $"{existingRecord.Path}.dlsss.reset-tmp-{Guid.NewGuid():N}";
+                    StagedFile.CopyVerified(existingRecord.Path, preResetTempPath, overwrite: true);
+                    preResetTempPaths.Add(preResetTempPath);
                 }
-                catch (UnauthorizedAccessException err)
-                {
-                    Logger.Error(err);
-                    if (App.CurrentApp.IsAdminUser() is false)
-                    {
-                        return (false, "Unable to reset to default. Running DLSS Swapper LLE as administrator may fix this.", true);
-                    }
-                    else
-                    {
-                        return (false, "Unable to reset to default. Please repair your game manually.", false);
-                    }
-                }
-                catch (Exception err)
-                {
-                    Logger.Error(err);
-                    return (false, "Unable to reset to default. Please repair your game manually.", false);
-                }
+
+                File.Move(existingBackupRecord.Path, existingRecord.Path, true);
 
                 var newGameAsset = new GameAsset()
                 {
@@ -858,6 +988,8 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                     Path = existingRecord.Path,
                 };
                 newGameAsset.SetKnownVersionAndHash(existingBackupRecord.Version, backupHash);
+
+                restoredPairs.Add((existingBackupRecord, existingRecord, newGameAsset, preResetTempPath));
 
                 dllHistory.Add(new GameHistory()
                 {
@@ -868,23 +1000,82 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                     AssetPath = existingRecord.Path,
                     AssetVersion = existingBackupRecord.DisplayName,
                 });
-
-                UpdateCurrentAsset(newGameAsset, gameAssetType);
-
-                GameAssets.Remove(existingRecord);
-                GameAssets.Remove(existingBackupRecord);
-                GameAssets.Add(newGameAsset);
             }
 
-            using (await Database.Instance.Mutex.LockAsync())
+            List<GameAsset> assetsSnapshot;
+            lock (_assetsLock)
             {
-                await Database.Instance.Connection.InsertAllAsync(dllHistory, false);
+                assetsSnapshot = GameAssets.ToList();
+                foreach (var (backup, existing, restored, _) in restoredPairs)
+                {
+                    assetsSnapshot.Remove(existing);
+                    assetsSnapshot.Remove(backup);
+                    assetsSnapshot.Add(restored);
+                }
+            }
 
-                await Database.Instance.Connection.ExecuteAsync("DELETE FROM game_asset WHERE id = ?", ID).ConfigureAwait(false);
-                await Database.Instance.Connection.InsertAllAsync(GameAssets, false).ConfigureAwait(false);
+            using (await Database.Instance.Mutex.LockAsync().ConfigureAwait(false))
+            {
+                await Database.Instance.Connection.RunInTransactionAsync(connection =>
+                {
+                    connection.InsertAll(dllHistory, false);
+                    connection.Execute("DELETE FROM game_asset WHERE id = ?", ID);
+                    connection.InsertAll(assetsSnapshot, false);
+                }).ConfigureAwait(false);
+            }
+
+            lock (_assetsLock)
+            {
+                foreach (var (backup, existing, restored, _) in restoredPairs)
+                {
+                    GameAssets.Remove(existing);
+                    GameAssets.Remove(backup);
+                    GameAssets.Add(restored);
+                }
+            }
+
+            foreach (var (_, _, restored, _) in restoredPairs)
+            {
+                UpdateCurrentAsset(restored, gameAssetType);
             }
 
             return (true, string.Empty, false);
+        }
+        catch (UnauthorizedAccessException err)
+        {
+            RollbackRestoredFiles();
+            Logger.Error(err);
+            if (App.CurrentApp.IsAdminUser() is false)
+            {
+                return (false, "Unable to reset to default. Running DLSS Swapper LLE as administrator may fix this.", true);
+            }
+            else
+            {
+                return (false, "Unable to reset to default. Please repair your game manually.", false);
+            }
+        }
+        catch (Exception err)
+        {
+            RollbackRestoredFiles();
+            Logger.Error(err);
+            return (false, "Unable to reset to default. Please repair your game manually.", false);
+        }
+        finally
+        {
+            foreach (var tempPath in preResetTempPaths)
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch (Exception cleanupErr)
+                {
+                    Logger.Warning($"Unable to remove temporary reset pre-image {tempPath}. {cleanupErr.Message}");
+                }
+            }
         }
     }
 
@@ -910,14 +1101,19 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
             return (false, "Downloaded dll not found.", false);
         }
 
-        var existingRecords = this.GameAssets.Where(x => x.AssetType == dllRecord.AssetType).ToList();
+        List<GameAsset> existingRecords;
+        var backupRecordType = DLLManager.Instance.GetAssetBackupType(dllRecord.AssetType);
+        List<GameAsset> existingBackupRecords;
+        lock (_assetsLock)
+        {
+            existingRecords = this.GameAssets.Where(x => x.AssetType == dllRecord.AssetType).ToList();
+            existingBackupRecords = this.GameAssets.Where(x => x.AssetType == backupRecordType).ToList();
+        }
+
         if (existingRecords.Count == 0)
         {
             return (false, "Unable to swap dll as there were no dll records to update.", false);
         }
-
-        var backupRecordType = DLLManager.Instance.GetAssetBackupType(dllRecord.AssetType);
-        var existingBackupRecords = this.GameAssets.Where(x => x.AssetType == backupRecordType).ToList();
 
         VerifiedDllSource? ownedSource = null;
         try
@@ -934,6 +1130,25 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
         var dllVersion = versionInfo.GetFormattedFileVersion();
 
         var newGameAssets = new List<GameAsset>();
+        var createdBackupPaths = new List<string>();
+
+        void CleanupCreatedBackups()
+        {
+            foreach (var backupPath in createdBackupPaths)
+            {
+                try
+                {
+                    if (File.Exists(backupPath))
+                    {
+                        File.Delete(backupPath);
+                    }
+                }
+                catch (Exception cleanupErr)
+                {
+                    Logger.Warning($"Unable to remove newly created backup {backupPath} after rollback. {cleanupErr.Message}");
+                }
+            }
+        }
 
         {
             // Each installed copy needs its own original; another copy's backup
@@ -943,6 +1158,7 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                 var dllPath = Path.GetDirectoryName(existingRecord.Path);
                 if (string.IsNullOrEmpty(dllPath))
                 {
+                    CleanupCreatedBackups();
                     Logger.Error("dllPath was null or empty.");
                     return (false, "Unable to swap dll. Please check your error log for more information.", false);
                 }
@@ -954,14 +1170,20 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                 if (recordedBackup is not null)
                 {
                     if (!File.Exists(backupDllPath))
+                    {
+                        CleanupCreatedBackups();
                         return (false, ResourceHelper.GetString("GamePage_OriginalBackupMissing"), false);
+                    }
                     continue;
                 }
                 {
                     try
                     {
                         if (!File.Exists(backupDllPath))
+                        {
                             StagedFile.CopyVerified(existingRecord.Path, backupDllPath, overwrite: false);
+                            createdBackupPaths.Add(backupDllPath);
+                        }
 
                         var backupGameAsset = new GameAsset()
                         {
@@ -976,6 +1198,7 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                     }
                     catch (UnauthorizedAccessException err)
                     {
+                        CleanupCreatedBackups();
                         Logger.Error(err);
                         if (App.CurrentApp.IsAdminUser() is false)
                         {
@@ -989,6 +1212,7 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                     }
                     catch (Exception err)
                     {
+                        CleanupCreatedBackups();
                         Logger.Error(err);
                         return (false, "Unable to swap dll. Please check your error log for more information.", false);
                     }
@@ -997,11 +1221,44 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
         }
 
         var dllHistory = new List<GameHistory>();
+        var preImageTempPaths = new List<string>();
+        var attemptedTargets = new List<(string TargetPath, string TempPath)>();
 
-        foreach (var existingRecord in existingRecords)
+        void RollbackReplacedTargets()
         {
-            try
+            var allRolledBack = true;
+            for (var i = attemptedTargets.Count - 1; i >= 0; i--)
             {
+                var (targetPath, tempPath) = attemptedTargets[i];
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Move(tempPath, targetPath, overwrite: true);
+                    }
+                }
+                catch (Exception rollbackErr)
+                {
+                    allRolledBack = false;
+                    Logger.Error(rollbackErr, $"Failed to roll back {targetPath} from {tempPath}.");
+                }
+            }
+
+            if (allRolledBack)
+            {
+                CleanupCreatedBackups();
+            }
+        }
+
+        try
+        {
+            foreach (var existingRecord in existingRecords)
+            {
+                var preImagePath = $"{existingRecord.Path}.dlsss.swap-tmp-{Guid.NewGuid():N}";
+                StagedFile.CopyVerified(existingRecord.Path, preImagePath, overwrite: true);
+                preImageTempPaths.Add(preImagePath);
+                attemptedTargets.Add((existingRecord.Path, preImagePath));
+
                 StagedFile.CopyVerified(dllRecord.LocalRecord.ExpectedPath, existingRecord.Path, dllRecord.MD5Hash);
 
                 var newGameAsset = new GameAsset()
@@ -1024,54 +1281,88 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                     AssetVersion = dllRecord.DisplayName,
                 });
             }
-            catch (UnauthorizedAccessException err)
+
+            List<GameAsset> assetsSnapshot;
+            lock (_assetsLock)
             {
-                Logger.Error(err);
-                if (App.CurrentApp.IsAdminUser() is false)
+                assetsSnapshot = GameAssets.ToList();
+                foreach (var existingRecord in existingRecords)
                 {
-                    return (false, "Unable to swap dll as we are unable to write to the target directory. Running DLSS Swapper LLE as administrator may fix this.", true);
+                    assetsSnapshot.Remove(existingRecord);
                 }
-                else
+                assetsSnapshot.AddRange(newGameAssets);
+            }
+
+            using (await Database.Instance.Mutex.LockAsync().ConfigureAwait(false))
+            {
+                await Database.Instance.Connection.RunInTransactionAsync(connection =>
                 {
-                    return (false, "Unable to DLSS dll as we are unable to write to the target directory.", false);
+                    connection.InsertAll(dllHistory, false);
+                    connection.Execute("DELETE FROM game_asset WHERE id = ?", ID);
+                    connection.InsertAll(assetsSnapshot, false);
+                }).ConfigureAwait(false);
+            }
+
+            lock (_assetsLock)
+            {
+                foreach (var existingRecord in existingRecords)
+                {
+                    GameAssets.Remove(existingRecord);
+                }
+                GameAssets.AddRange(newGameAssets);
+            }
+
+            // Using FirstOrDefault as there may be multiple, but we only care about using the information of the first.
+            var firstNewGameAsset = newGameAssets.FirstOrDefault(x => x.AssetType == dllRecord.AssetType);
+            if (firstNewGameAsset is not null)
+            {
+                UpdateCurrentAsset(firstNewGameAsset, dllRecord.AssetType);
+            }
+
+            return (true, string.Empty, false);
+        }
+        catch (UnauthorizedAccessException err)
+        {
+            RollbackReplacedTargets();
+            Logger.Error(err);
+            if (App.CurrentApp.IsAdminUser() is false)
+            {
+                return (false, "Unable to swap dll as we are unable to write to the target directory. Running DLSS Swapper LLE as administrator may fix this.", true);
+            }
+            else
+            {
+                return (false, "Unable to swap dll as we are unable to write to the target directory.", false);
+            }
+        }
+        catch (IOException err) when (err.HResult == -2147024864)
+        {
+            RollbackReplacedTargets();
+            Logger.Error(err);
+            return (false, "Unable to swap dll. It appears to be in use by another program. Is your game currently running?", false);
+        }
+        catch (Exception err)
+        {
+            RollbackReplacedTargets();
+            Logger.Error(err);
+            return (false, "Unable to swap dll. Please check your error log for more information.", false);
+        }
+        finally
+        {
+            foreach (var tempPath in preImageTempPaths)
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch (Exception cleanupErr)
+                {
+                    Logger.Warning($"Unable to remove temporary swap pre-image {tempPath}. {cleanupErr.Message}");
                 }
             }
-            catch (IOException err) when (err.HResult == -2147024864)
-            {
-                Logger.Error(err);
-                return (false, "Unable to swap dll. It appears to be in use by another program. Is your game currently running?", false);
-            }
-            catch (Exception err)
-            {
-                Logger.Error(err);
-                return (false, "Unable to swap dll. Please check your error log for more information.", false);
-            }
         }
-
-        foreach (var existingRecrod in existingRecords)
-        {
-            GameAssets.Remove(existingRecrod);
-        }
-        GameAssets.AddRange(newGameAssets);
-
-        // Using FirstOrDefault as there may be multiple, but we only care about using the information of the first.
-        var firstNewGameAsset = newGameAssets.FirstOrDefault(x => x.AssetType == dllRecord.AssetType);
-        if (firstNewGameAsset is not null)
-        {
-            UpdateCurrentAsset(firstNewGameAsset, dllRecord.AssetType);
-        }
-
-        using (await Database.Instance.Mutex.LockAsync())
-        {
-            await Database.Instance.Connection.RunInTransactionAsync(connection =>
-            {
-                connection.InsertAll(dllHistory, false);
-                connection.Execute("DELETE FROM game_asset WHERE id = ?", ID);
-                connection.InsertAll(GameAssets, false);
-            }).ConfigureAwait(false);
-        }
-
-        return (true, string.Empty, false);
     }
 
     void UpdateCurrentAsset(GameAsset newGameAsset, GameAssetType gameAssetType)
@@ -1207,34 +1498,27 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
 
     protected async Task<bool> DownloadCoverAsync(string url)
     {
-        if (string.IsNullOrEmpty(url))
+        const long MaxCoverImageBytes = 15L * 1024 * 1024;
+
+        if (string.IsNullOrWhiteSpace(url))
         {
             Logger.Error($"Tried to download cover image but url was null or empty. Game: {Title}, Library: {GameLibrary}");
             return false;
         }
 
-        if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) == false &&
-            url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) == false)
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var coverUri) ||
+            !string.Equals(coverUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
         {
-            Logger.Error($"Tried to download cover image but url was not valid. Game: {Title}, Library: {GameLibrary}, Url: {url}");
+            Logger.Error($"Tried to download cover image but url was not a valid HTTPS URL. Game: {Title}, Library: {GameLibrary}, Url: {url}");
             return false;
         }
-
-        var extension = Path.GetExtension(url);
-
-        // Path.GetExtension retains query arguments, so remove them if they exist.
-        if (extension.Contains('?'))
-        {
-            extension = extension.Substring(0, extension.IndexOf("?"));
-        }
-        var tempFile = Path.Combine(Storage.GetTemp(), $"{ID}{extension}");
 
         try
         {
             using (var memoryStream = new MemoryStream())
             {
                 var fileDownloader = new FileDownloader(url, 0);
-                await fileDownloader.DownloadFileToStreamAsync(memoryStream).ConfigureAwait(false);
+                await fileDownloader.DownloadFileToStreamAsync(memoryStream, maxBytes: MaxCoverImageBytes).ConfigureAwait(false);
                 memoryStream.Position = 0;
 
                 await ResizeCoverAsync(memoryStream).ConfigureAwait(false);
@@ -1245,13 +1529,6 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
         {
             Logger.Error(err, $"For url: {url}");
             return false;
-        }
-        finally
-        {
-            if (File.Exists(tempFile))
-            {
-                File.Delete(tempFile);
-            }
         }
     }
 
@@ -1285,40 +1562,34 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
         }
     }
 
-    public async Task<bool> DeleteAsync()
+    public async Task<bool> DeleteAsync(bool deleteBackups = true)
     {
         try
         {
-            // Sometimes when a game is uninstalled the backup files are not removed, so ensure they are.
-
-            List<GameAsset> gameAssets;
-            using (await Database.Instance.Mutex.LockAsync())
+            if (deleteBackups)
             {
-                gameAssets = await Database.Instance.Connection.Table<GameAsset>().Where(ga => ga.Id == ID).ToListAsync();
-            }
-            foreach (var cachedGameAsset in gameAssets)
-            {
-                // If its a file we made we should attempt to delete it.
-                if (cachedGameAsset.AssetType == GameAssetType.DLSS_BACKUP ||
-                    cachedGameAsset.AssetType == GameAssetType.DLSS_G_BACKUP ||
-                    cachedGameAsset.AssetType == GameAssetType.DLSS_D_BACKUP ||
-                    cachedGameAsset.AssetType == GameAssetType.FSR_31_DX12_BACKUP ||
-                    cachedGameAsset.AssetType == GameAssetType.FSR_31_VK_BACKUP ||
-                    cachedGameAsset.AssetType == GameAssetType.XeSS_BACKUP ||
-                    cachedGameAsset.AssetType == GameAssetType.XeSS_FG_BACKUP ||
-                    cachedGameAsset.AssetType == GameAssetType.XeSS_DX11_BACKUP ||
-                    cachedGameAsset.AssetType == GameAssetType.XeLL_BACKUP)
+                // Sometimes when a game is uninstalled the backup files are not removed, so ensure they are.
+                List<GameAsset> gameAssets;
+                using (await Database.Instance.Mutex.LockAsync().ConfigureAwait(false))
                 {
-                    if (File.Exists(cachedGameAsset.Path))
+                    gameAssets = await Database.Instance.Connection.Table<GameAsset>().Where(ga => ga.Id == ID).ToListAsync().ConfigureAwait(false);
+                }
+                foreach (var cachedGameAsset in gameAssets)
+                {
+                    // If its a file we made we should attempt to delete it.
+                    if (DllFamilyRegistry.IsBackupType(cachedGameAsset.AssetType))
                     {
-                        Logger.Info($"Deleting {cachedGameAsset.Path}");
-                        try
+                        if (File.Exists(cachedGameAsset.Path))
                         {
-                            File.Delete(cachedGameAsset.Path);
-                        }
-                        catch (Exception err)
-                        {
-                            Logger.Error(err, $"Could not delete {cachedGameAsset.Path}");
+                            Logger.Info($"Deleting {cachedGameAsset.Path}");
+                            try
+                            {
+                                File.Delete(cachedGameAsset.Path);
+                            }
+                            catch (Exception err)
+                            {
+                                Logger.Error(err, $"Could not delete {cachedGameAsset.Path}");
+                            }
                         }
                     }
                 }
@@ -1420,18 +1691,32 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
             return false;
         }
 
-        if (ID == other.ID)
+        if (ReferenceEquals(this, other))
         {
             return true;
         }
 
-        if (PlatformId == other.PlatformId)
+        if (GameLibrary != other.GameLibrary)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(ID) == false && string.Equals(ID, other.ID, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (string.IsNullOrEmpty(PlatformId) == false && string.Equals(PlatformId, other.PlatformId, StringComparison.Ordinal))
         {
             return true;
         }
 
         return false;
     }
+
+    public override bool Equals(object? obj) => obj is Game other && Equals(other);
+
+    public override int GetHashCode() => HashCode.Combine(GameLibrary, ID);
 
     protected bool ParentUpdateFromGame(Game game)
     {
@@ -1537,72 +1822,134 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
 
     public abstract bool UpdateFromGame(Game game);
 
-    void UpdateCurrentDLLsFromGameAssets()
+    internal List<GameAsset> GetGameAssetsSnapshot()
     {
-        CurrentDLSS = null;
-        CurrentDLSS_G = null;
-        CurrentDLSS_D = null;
-        CurrentFSR_31_DX12 = null;
-        CurrentFSR_31_VK = null;
-        CurrentXeSS = null;
-        CurrentXeSS_FG = null;
-        CurrentXeSS_DX11 = null;
-        CurrentXeLL = null;
-
-        MultipleDLSSFound = GameAssets.Count(x => x.AssetType == GameAssetType.DLSS) > 1;
-        MultipleDLSSGFound = GameAssets.Count(x => x.AssetType == GameAssetType.DLSS_G) > 1;
-        MultipleDLSSDFound = GameAssets.Count(x => x.AssetType == GameAssetType.DLSS_D) > 1;
-        MultipleFSR31DX12Found = GameAssets.Count(x => x.AssetType == GameAssetType.FSR_31_DX12) > 1;
-        MultipleFSR31VKFound = GameAssets.Count(x => x.AssetType == GameAssetType.FSR_31_VK) > 1;
-        MultipleXeSSFound = GameAssets.Count(x => x.AssetType == GameAssetType.XeSS) > 1;
-        MultipleXeSSFGFound = GameAssets.Count(x => x.AssetType == GameAssetType.XeSS_FG) > 1;
-        MultipleXeSSDX11Found = GameAssets.Count(x => x.AssetType == GameAssetType.XeSS_DX11) > 1;
-        MultipleXeLLFound = GameAssets.Count(x => x.AssetType == GameAssetType.XeLL) > 1;
-
-        foreach (var gameAsset in GameAssets)
+        lock (_assetsLock)
         {
-            if (gameAsset.AssetType == GameAssetType.DLSS)
+            return GameAssets.ToList();
+        }
+    }
+
+    internal void HydrateCachedAssets(IReadOnlyList<GameAsset>? cachedAssets)
+    {
+        if (HasSwappableItems == false)
+        {
+            lock (_assetsLock)
             {
-                CurrentDLSS = gameAsset;
+                GameAssets.Clear();
             }
-            else if (gameAsset.AssetType == GameAssetType.DLSS_G)
+
+            NeedsProcessing = LastScanTimeUtc is null
+                || LastScanTimeUtc < DateTime.UtcNow.Subtract(NegativeScanCacheLifetime);
+            return;
+        }
+
+        lock (_assetsLock)
+        {
+            GameAssets.Clear();
+            if (cachedAssets is { Count: > 0 })
             {
-                CurrentDLSS_G = gameAsset;
-            }
-            else if (gameAsset.AssetType == GameAssetType.DLSS_D)
-            {
-                CurrentDLSS_D = gameAsset;
-            }
-            else if (gameAsset.AssetType == GameAssetType.FSR_31_DX12)
-            {
-                CurrentFSR_31_DX12 = gameAsset;
-            }
-            else if (gameAsset.AssetType == GameAssetType.FSR_31_VK)
-            {
-                CurrentFSR_31_VK = gameAsset;
-            }
-            else if (gameAsset.AssetType == GameAssetType.XeSS)
-            {
-                CurrentXeSS = gameAsset;
-            }
-            else if (gameAsset.AssetType == GameAssetType.XeSS_FG)
-            {
-                CurrentXeSS_FG = gameAsset;
-            }
-            else if (gameAsset.AssetType == GameAssetType.XeSS_DX11)
-            {
-                CurrentXeSS_DX11 = gameAsset;
-            }
-            else if (gameAsset.AssetType == GameAssetType.XeLL)
-            {
-                CurrentXeLL = gameAsset;
+                GameAssets.AddRange(cachedAssets);
             }
         }
+
+        UpdateCurrentDLLsFromGameAssets();
+        NeedsProcessing = true;
+    }
+
+    void UpdateCurrentDLLsFromGameAssets()
+    {
+        GameAsset? currentDlss = null;
+        GameAsset? currentDlssG = null;
+        GameAsset? currentDlssD = null;
+        GameAsset? currentFsr31Dx12 = null;
+        GameAsset? currentFsr31Vk = null;
+        GameAsset? currentXess = null;
+        GameAsset? currentXessFg = null;
+        GameAsset? currentXessDx11 = null;
+        GameAsset? currentXell = null;
+
+        int dlssCount = 0;
+        int dlssGCount = 0;
+        int dlssDCount = 0;
+        int fsr31Dx12Count = 0;
+        int fsr31VkCount = 0;
+        int xessCount = 0;
+        int xessFgCount = 0;
+        int xessDx11Count = 0;
+        int xellCount = 0;
+
+        var assetsSnapshot = GetGameAssetsSnapshot();
+        foreach (var gameAsset in assetsSnapshot)
+        {
+            switch (gameAsset.AssetType)
+            {
+                case GameAssetType.DLSS:
+                    dlssCount++;
+                    currentDlss = gameAsset;
+                    break;
+                case GameAssetType.DLSS_G:
+                    dlssGCount++;
+                    currentDlssG = gameAsset;
+                    break;
+                case GameAssetType.DLSS_D:
+                    dlssDCount++;
+                    currentDlssD = gameAsset;
+                    break;
+                case GameAssetType.FSR_31_DX12:
+                    fsr31Dx12Count++;
+                    currentFsr31Dx12 = gameAsset;
+                    break;
+                case GameAssetType.FSR_31_VK:
+                    fsr31VkCount++;
+                    currentFsr31Vk = gameAsset;
+                    break;
+                case GameAssetType.XeSS:
+                    xessCount++;
+                    currentXess = gameAsset;
+                    break;
+                case GameAssetType.XeSS_FG:
+                    xessFgCount++;
+                    currentXessFg = gameAsset;
+                    break;
+                case GameAssetType.XeSS_DX11:
+                    xessDx11Count++;
+                    currentXessDx11 = gameAsset;
+                    break;
+                case GameAssetType.XeLL:
+                    xellCount++;
+                    currentXell = gameAsset;
+                    break;
+            }
+        }
+
+        CurrentDLSS = currentDlss;
+        CurrentDLSS_G = currentDlssG;
+        CurrentDLSS_D = currentDlssD;
+        CurrentFSR_31_DX12 = currentFsr31Dx12;
+        CurrentFSR_31_VK = currentFsr31Vk;
+        CurrentXeSS = currentXess;
+        CurrentXeSS_FG = currentXessFg;
+        CurrentXeSS_DX11 = currentXessDx11;
+        CurrentXeLL = currentXell;
+
+        MultipleDLSSFound = dlssCount > 1;
+        MultipleDLSSGFound = dlssGCount > 1;
+        MultipleDLSSDFound = dlssDCount > 1;
+        MultipleFSR31DX12Found = fsr31Dx12Count > 1;
+        MultipleFSR31VKFound = fsr31VkCount > 1;
+        MultipleXeSSFound = xessCount > 1;
+        MultipleXeSSFGFound = xessFgCount > 1;
+        MultipleXeSSDX11Found = xessDx11Count > 1;
+        MultipleXeLLFound = xellCount > 1;
     }
 
     public async Task LoadGameAssetsFromCacheAsync()
     {
-        GameAssets.Clear();
+        lock (_assetsLock)
+        {
+            GameAssets.Clear();
+        }
 
         // A negative cache entry has no asset rows to hydrate. Recheck it only
         // when its normal cache lifetime expires.
@@ -1618,7 +1965,10 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
             var gameAssets = await Database.Instance.Connection.Table<GameAsset>().Where(ga => ga.Id == ID).ToListAsync().ConfigureAwait(false);
             if (gameAssets?.Count > 0)
             {
-                GameAssets.AddRange(gameAssets);
+                lock (_assetsLock)
+                {
+                    GameAssets.AddRange(gameAssets);
+                }
             }
         }
 

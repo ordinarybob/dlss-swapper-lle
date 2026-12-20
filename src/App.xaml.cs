@@ -74,9 +74,26 @@ public sealed partial class App : Application
 
     internal void RegenerateHttpClient()
     {
+        var newHttpClient = GenerateNewHttpClient();
         var previousHttpClient = HttpClient;
-        HttpClient = GenerateNewHttpClient();
-        previousHttpClient.Dispose();
+        HttpClient = newHttpClient;
+        if (previousHttpClient is not null)
+        {
+            _ = DisposeHttpClientLaterAsync(previousHttpClient);
+        }
+    }
+
+    static async Task DisposeHttpClientLaterAsync(HttpClient client)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMinutes(2)).ConfigureAwait(false);
+            client.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warning($"Failed to dispose previous HttpClient: {ex.Message}");
+        }
     }
 
     HttpClient GenerateNewHttpClient()
@@ -87,8 +104,7 @@ public sealed partial class App : Application
         var httpClientHandler = new HttpClientHandler()
         {
             AutomaticDecompression = DecompressionMethods.All,
-            UseCookies = true,
-            CookieContainer = new CookieContainer(),
+            UseCookies = false,
             AllowAutoRedirect = true,
         };
 
@@ -109,7 +125,7 @@ public sealed partial class App : Application
                         Address = new Uri(server),
                     };
 
-                    if (string.IsNullOrWhiteSpace(Settings.ProxySettings.Username) == false && string.IsNullOrWhiteSpace(Settings.ProxySettings.Password) == false)
+                    if (string.IsNullOrWhiteSpace(Settings.ProxySettings.Username) == false)
                     {
                         proxy.Credentials = new NetworkCredential(Settings.ProxySettings.Username, Settings.ProxySettings.Password);
                     }
@@ -134,7 +150,6 @@ public sealed partial class App : Application
         newHttpClient.DefaultRequestHeaders.Add("User-Agent", $"dlss-swapper/{versionString}");
         newHttpClient.Timeout = TimeSpan.FromMinutes(30);
         newHttpClient.DefaultRequestVersion = new Version(2, 0);
-        newHttpClient.DefaultRequestHeaders.ConnectionClose = true;
         return newHttpClient;
     }
 
@@ -247,12 +262,10 @@ public sealed partial class App : Application
     long CalculateDirectorySize(string path)
     {
         var directorySize = 0L;
-        var fileCount = 0;
         var directoryInfo = new DirectoryInfo(path);
         foreach (var fileInfo in directoryInfo.EnumerateFiles("*", SearchOption.AllDirectories))
         {
             directorySize += fileInfo.Length;
-            ++fileCount;
         }
 
         return directorySize;
@@ -357,6 +370,7 @@ public sealed partial class App : Application
             return dispatcherQueue.EnqueueAsync(function);
         }
 
+        Logger.Warning("RunOnUIThreadAsync dropped work because DispatcherQueue is unavailable.");
         return Task.CompletedTask;
     }
 

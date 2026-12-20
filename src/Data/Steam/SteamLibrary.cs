@@ -3,6 +3,7 @@ using DLSS_Swapper.Helpers;
 using DLSS_Swapper.Interfaces;
 using Microsoft.Win32;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -287,18 +288,19 @@ internal partial class SteamLibrary : IGameLibrary
         var cachedGamesByPlatformId = cachedGames
             .GroupBy(static game => game.PlatformId, StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-        var appManifestPaths = knownAppManifestPaths.Values.ToArray();
-        var parsedGames = new SteamGame?[appManifestPaths.Length];
+        var appManifestEntries = knownAppManifestPaths.ToArray();
+        var parsedGames = new SteamGame?[appManifestEntries.Length];
+        var unreadableAppIds = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
         var manifestStartedAt = Stopwatch.StartNew();
         var activeManifestWorkers = 0;
         var peakManifestWorkers = 0;
         var manifestWorkerCount = Settings.Instance.RecursiveScanConcurrency;
         Parallel.ForEach(
-            Enumerable.Range(0, appManifestPaths.Length),
+            Enumerable.Range(0, appManifestEntries.Length),
             new ParallelOptions { MaxDegreeOfParallelism = manifestWorkerCount },
             manifestIndex =>
         {
-            var appManifestPath = appManifestPaths[manifestIndex];
+            var (appId, appManifestPath) = appManifestEntries[manifestIndex];
 
             try
             {
@@ -357,6 +359,12 @@ internal partial class SteamLibrary : IGameLibrary
                     parsedGames[manifestIndex] = game;
                 }
             }
+            catch (Exception err) when (err is IOException or UnauthorizedAccessException)
+            {
+                unreadableAppIds.TryAdd(appId, 0);
+                Logger.Error(err, $"Unable to read Steam manifest {appManifestPath}; retaining any cached record.");
+                return;
+            }
             catch (Exception err)
             {
                 Logger.Error(err, $"Unable to process Steam manifest {appManifestPath}.");
@@ -369,12 +377,14 @@ internal partial class SteamLibrary : IGameLibrary
         });
         Logger.Info(
             $"Parsed and validated {parsedGames.Count(static game => game is not null):N0} of " +
-            $"{appManifestPaths.Length:N0} Steam manifest(s) in " +
+            $"{appManifestEntries.Length:N0} Steam manifest(s) in " +
             $"{manifestStartedAt.Elapsed.TotalSeconds:N2} seconds; " +
             $"peak workers: {peakManifestWorkers}/{manifestWorkerCount}.");
 
         var registrationStartedAt = Stopwatch.StartNew();
         var games = new List<Game>(parsedGames.Length);
+        var pendingRegistration = new List<(SteamGame ActiveGame, SteamGame? CachedGame)>(parsedGames.Length);
+        var pendingCachedUpdates = new List<(SteamGame CachedGame, SteamGame ParsedGame)>();
         foreach (var game in parsedGames)
         {
             if (game is null)
@@ -383,33 +393,60 @@ internal partial class SteamLibrary : IGameLibrary
             }
 
             cachedGamesByPlatformId.TryGetValue(game.PlatformId, out var cachedGame);
-            var activeGame = cachedGame ?? game;
-
-            // Cached games may already be bound to the visible game list.
-            await App.CurrentApp.RunOnUIThreadAsync(() =>
+            if (cachedGame is null)
             {
-                if (activeGame.IsHidden is null && _defaultHiddenGames.Contains(activeGame.PlatformId))
+                if (game.IsHidden is null && _defaultHiddenGames.Contains(game.PlatformId))
                 {
-                    activeGame.IsHidden = true;
+                    game.IsHidden = true;
                 }
 
-                activeGame.Title = game.Title;
-                activeGame.InstallPath = game.InstallPath;
-                activeGame.StateFlags = game.StateFlags;
+                game.NeedsProcessing = true;
+                pendingRegistration.Add((game, null));
+            }
+            else
+            {
+                pendingCachedUpdates.Add((cachedGame, game));
+                pendingRegistration.Add((cachedGame, cachedGame));
+            }
+        }
+
+        // Cached games may already be bound to the visible game list; batch their updates to avoid thousands of UI round-trips.
+        const int uiUpdateBatchSize = 250;
+        for (var offset = 0; offset < pendingCachedUpdates.Count; offset += uiUpdateBatchSize)
+        {
+            var batchStart = offset;
+            var batchEnd = Math.Min(offset + uiUpdateBatchSize, pendingCachedUpdates.Count);
+            await App.CurrentApp.RunOnUIThreadAsync(() =>
+            {
+                for (var i = batchStart; i < batchEnd; i++)
+                {
+                    var (cachedGame, parsedGame) = pendingCachedUpdates[i];
+                    if (cachedGame.IsHidden is null && _defaultHiddenGames.Contains(cachedGame.PlatformId))
+                    {
+                        cachedGame.IsHidden = true;
+                    }
+
+                    cachedGame.Title = parsedGame.Title;
+                    if (string.Equals(cachedGame.InstallPath, parsedGame.InstallPath, StringComparison.OrdinalIgnoreCase) == false)
+                    {
+                        cachedGame.InstallPath = parsedGame.InstallPath;
+                        cachedGame.NeedsProcessing = true;
+                    }
+                    cachedGame.StateFlags = parsedGame.StateFlags;
+                }
+
                 return Task.CompletedTask;
             }).ConfigureAwait(false);
+        }
 
+        foreach (var (activeGame, _) in pendingRegistration)
+        {
             if (activeGame.IsInIgnoredPath())
             {
                 continue;
             }
 
             await activeGame.SaveToDatabaseAsync().ConfigureAwait(false);
-
-            if (cachedGame is null)
-            {
-                activeGame.NeedsProcessing = true;
-            }
 
             if (activeGame.NeedsProcessing == true || forceNeedsProcessing == true)
             {
@@ -431,8 +468,13 @@ internal partial class SteamLibrary : IGameLibrary
         {
             if (!discoveredPlatformIds.Contains(cachedGame.PlatformId))
             {
+                if (unreadableAppIds.ContainsKey(cachedGame.PlatformId))
+                {
+                    Logger.Warning($"Retaining cached Steam game '{cachedGame.Title}' ({cachedGame.PlatformId}): its Steam manifest could not be read during this scan.");
+                    games.Add(cachedGame);
+                }
                 // An index alone cannot prove absence from an unavailable library.
-                if (!DiscoveryMetadata.CanRemoveSteamCache(cachedGame.InstallPath, indexRead, readableSteamApps))
+                else if (!DiscoveryMetadata.CanRemoveSteamCache(cachedGame.InstallPath, indexRead, readableSteamApps))
                 {
                     Logger.Warning($"Retaining cached Steam game '{cachedGame.Title}' at '{cachedGame.InstallPath}': the Steam index or its library could not be fully read; installation status was not verified.");
                     games.Add(cachedGame);

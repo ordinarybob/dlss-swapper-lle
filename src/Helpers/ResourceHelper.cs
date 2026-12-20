@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using DLSS_Swapper.Language;
 using Windows.ApplicationModel.Resources;
 using Windows.ApplicationModel.Resources.Core;

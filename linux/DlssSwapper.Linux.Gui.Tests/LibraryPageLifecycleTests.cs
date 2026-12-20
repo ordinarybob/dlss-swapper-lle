@@ -5,12 +5,15 @@ using Avalonia.VisualTree;
 using DlssSwapper.Linux.Gui.ViewModels;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class LibraryPageLifecycleTests
+[Collection("Avalonia")]
+public sealed class LibraryPageLifecycleTests(AvaloniaHeadlessFixture fixture)
 {
-    public static void Run(string root)
+    [Fact]
+    public void LibraryPage_RefreshesCardsPreservesLanguageFiltersAndCancelsMetadata() => fixture.Run(root =>
     {
         var handler = new PendingResponse();
         using var http = new HttpClient(handler);
@@ -84,7 +87,7 @@ internal static class LibraryPageLifecycleTests
                     throw new Exception("Compact Library card clips an action.");
             }
         }
-    }
+    });
     private static void PumpUntil(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(5);

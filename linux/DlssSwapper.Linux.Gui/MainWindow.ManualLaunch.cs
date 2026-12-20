@@ -1,12 +1,9 @@
-using Avalonia.Interactivity;
 using DlssSwapper.Linux.Cli.Platform;
 
 namespace DlssSwapper.Linux.Gui;
 
 public sealed partial class MainWindow
 {
-    private async void GameLaunchSetup_Click(object? sender, RoutedEventArgs e) => await GameLaunchSetupAsync(sender);
-
     private async Task GameLaunchSetupAsync(object? sender)
     {
         if (_viewModel.IsBusy || !TryGetMenuGame(sender, out var row) || !TryGetLibrary(out var library)) return;

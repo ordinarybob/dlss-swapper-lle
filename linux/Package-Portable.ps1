@@ -1,16 +1,16 @@
 param(
-    [string]$Dotnet,
+    [string]$Dotnet = 'dotnet',
     [string]$OutputPath,
-    [string]$SourceRevisionId
+    [string]$SourceRevisionId,
+    [switch]$SkipRestore
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 if (!$Dotnet) {
-    $bundledDotnet = Join-Path $PSScriptRoot '../../.dotnet-sdk/dotnet.exe'
-    $Dotnet = if (Test-Path -LiteralPath $bundledDotnet) { $bundledDotnet } else { 'dotnet' }
+    $Dotnet = 'dotnet'
 }
 $output = if ($OutputPath) { [IO.Path]::GetFullPath($OutputPath) } else {
-    [IO.Path]::GetFullPath((Join-Path $repo '../../outputs/DLSS.Swapper-LLE-1.0.0-linux-x64.tar.gz'))
+    [IO.Path]::GetFullPath((Join-Path $repo 'package/Output/DLSS.Swapper-LLE-1.0.1-linux-x64.tar.gz'))
 }
 $stageRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'obj'))
 $stage = Join-Path $stageRoot ('package-' + [Guid]::NewGuid().ToString('N'))
@@ -18,6 +18,11 @@ $temporary = $output + '.tmp'
 if (Test-Path -LiteralPath $temporary) { throw "Existing package operation or unfinished archive: $temporary" }
 [void](New-Item -ItemType Directory -Path $stage)
 try {
+    if (!$SkipRestore) {
+        $guiProject = Join-Path $PSScriptRoot 'DlssSwapper.Linux.Gui/DlssSwapper.Linux.Gui.csproj'
+        & $Dotnet restore $guiProject -r linux-x64
+        if ($LASTEXITCODE -ne 0) { throw "Restore failed: $guiProject" }
+    }
     foreach ($app in @(@('Cli', 'cli'), @('Gui', 'app'))) {
         $project = Join-Path $PSScriptRoot "DlssSwapper.Linux.$($app[0])/DlssSwapper.Linux.$($app[0]).csproj"
         [string[]]$revisionArguments = @()
@@ -52,8 +57,17 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination (Join-Path $package 'README.md')
     # Notices cover the entire archive, including the CLI/runtime.
-    if (!(Test-Path -LiteralPath (Join-Path $package 'Acknowledgements/osslsigncode/COPYING.txt'))) {
-        throw 'Verifier license was not published.'
+    foreach ($notice in @(
+            'Acknowledgements/SkiaSharp/license.txt',
+            'Acknowledgements/SkiaSharp/third-party-notices.txt',
+            'Acknowledgements/HarfBuzzSharp/license.txt',
+            'Acknowledgements/HarfBuzzSharp/third-party-notices.txt',
+            'Acknowledgements/.NET Runtime/license.txt',
+            'Acknowledgements/.NET Runtime/third-party-notices.txt',
+            'Acknowledgements/osslsigncode/COPYING.txt')) {
+        if (!(Test-Path -LiteralPath (Join-Path $package $notice) -PathType Leaf)) {
+            throw "Required notice file was not published: $notice"
+        }
     }
     [void](New-Item -ItemType Directory -Force -Path (Split-Path $output -Parent))
     $stream = [IO.File]::Create($temporary)

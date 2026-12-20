@@ -1,18 +1,23 @@
 
 using System;
 using System.Globalization;
+using System.Linq;
+using System.Reflection;
 
 namespace DLSS_Swapper;
 
 internal static class BuildInfo
 {
-    public const string CheckpointVersion = "1.2.5.1";
-    public const string CheckpointTag = "v1.2.5.1-lle";
-
-    public static string GitBranch { get; } = string.Empty;
-    public static string GitCommit { get; } = string.Empty;
-    public static string GitTag { get; } = string.Empty;
-    public static long BuildTimestamp { get; }
+    public static string GitBranch { get; } = GetMetadata("LleGitBranch");
+    public static string GitCommit { get; } = GetMetadata("LleGitCommit");
+    public static string GitTag { get; } = GetMetadata("LleGitTag");
+    public static long BuildTimestamp { get; } = long.TryParse(
+        GetMetadata("LleBuildTimestamp"),
+        NumberStyles.Integer,
+        CultureInfo.InvariantCulture,
+        out var timestamp) && timestamp > 0 && timestamp <= 253402300799L
+            ? timestamp
+            : 0;
 
 
     public static string GitCommitShort
@@ -32,4 +37,10 @@ internal static class BuildInfo
         : null;
     public static string BuildDateTimeFormattedString => BuildDateTime?.ToString("g", CultureInfo.CurrentCulture) ?? "Not embedded";
     public static bool IsFromTagBuild => string.IsNullOrWhiteSpace(GitTag) == false;
+
+    private static string GetMetadata(string key) =>
+        typeof(BuildInfo).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(attribute => string.Equals(attribute.Key, key, StringComparison.Ordinal))
+            ?.Value?.Trim() ?? string.Empty;
 }

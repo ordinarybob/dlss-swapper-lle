@@ -319,7 +319,7 @@ public sealed partial class LibraryPage : UserControl
         foreach (var release in releases)
         {
             var cached = _sdk.FindCached(release.Tag) is not null;
-            var button = new Button { Content = cached ? "Downloaded" : "Download", IsEnabled = !cached, Tag = release };
+            var button = new Button { Content = cached ? LanguageAppearance.Get("Linux_Downloaded", "Downloaded") : "Download", IsEnabled = !cached, Tag = release };
             button.Click += DownloadStreamline_Click;
             var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 16 };
             row.Children.Add(new TextBlock { Text = release.Tag, FontSize = 20, MinWidth = 120 });
@@ -411,5 +411,5 @@ public sealed partial class LibraryPage : UserControl
         this.FindControl<T>(name)
         ?? throw new InvalidOperationException($"Required control '{name}' is missing.");
 
-    private static string Plural(int count) => count == 1 ? string.Empty : "s";
+    private static string Plural(int count) => DialogUi.Plural(count);
 }

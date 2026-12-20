@@ -33,20 +33,22 @@ public sealed partial class MainWindow : Window
     private readonly TextBox _searchTextBox;
     private int _sortMode;
     private readonly ComboBox _gridCardSizeInput;
-    private readonly ScrollViewer _gameGridViewport;
+    private readonly ListBox _gameGridViewport;
 
     private DllCatalog? _catalog;
     private PersistentLibrary? _library;
     private LibraryScanService? _scanService;
     private ArtworkService? _artworkService;
     private IReadOnlyList<SteamGame> _lastSteamGames = [];
-    private CancellationTokenSource? _artworkCancellation;
-    private Task? _artworkTask;
+    private readonly object _artworkGate = new();
+    private readonly HashSet<CancellationTokenSource> _activeArtworkCts = [];
+    private readonly List<Task> _artworkTasks = [];
     private Task? _deepScanTask;
     private long _libraryViewGeneration;
     private Task? _customCoverTask;
     private Task? _startupTask;
     private bool _opened;
+    private bool _pendingRediscovery;
     internal WindowState StateBeforeMinimizing { get; private set; } = WindowState.Normal;
 
     private readonly MainWindowServices? _services;
@@ -62,8 +64,9 @@ public sealed partial class MainWindow : Window
         _searchTextBox = FindRequiredTextBox("SearchTextBox");
         _gridCardSizeInput = this.FindControl<ComboBox>("GridCardSizeInput")
             ?? throw new InvalidOperationException("Required grid-card-size control is missing.");
-        _gameGridViewport = this.FindControl<ScrollViewer>("GameGridViewport")
+        _gameGridViewport = this.FindControl<ListBox>("GameGridViewport")
             ?? throw new InvalidOperationException("Required game-grid viewport is missing.");
+        _viewModel.PropertyChanged += ViewModel_PropertyChanged;
         _gridCardSizeInput.ItemsSource = Enumerable.Range(
             ResponsiveGridLayout.MinimumCardSize,
             ResponsiveGridLayout.MaximumCardSize
@@ -152,10 +155,17 @@ public sealed partial class MainWindow : Window
     private async void RetryStartup_Click(object? sender, RoutedEventArgs e)
     {
         if (_viewModel.IsBusy || !_viewModel.HasStartupError || _lifetime.IsCancellationRequested) return;
-        if (TryInitializeLibrary())
+        try
         {
-            _startupTask = FinishStartupAsync();
-            await _startupTask;
+            if (TryInitializeLibrary())
+            {
+                _startupTask = FinishStartupAsync();
+                await _startupTask;
+            }
+        }
+        catch (Exception error)
+        {
+            ShowStartupError(LanguageAppearance.Format("Linux_GuiRemainingStartupRetry", "Library startup could not finish. No reset was performed. Retry after resolving this error:\n{0}", error.Message));
         }
     }
 
@@ -180,20 +190,38 @@ public sealed partial class MainWindow : Window
                 _libraryPageStopped = true;
                 Dispatcher.UIThread.Post(() => Close());
             }
-            catch (Exception error) { AppLog.Write(ApplicationLogLevel.Error, error.Message); _viewModel.StatusText = error.Message; }
+            catch (Exception error)
+            {
+                AppLog.Write(ApplicationLogLevel.Error, error.Message);
+                _viewModel.StatusText = error.Message;
+            }
+            finally
+            {
+                if (!_libraryPageStopped)
+                {
+                    _libraryStopping = null;
+                }
+            }
             return;
         }
         _lifetime.Cancel();
         ++_publicationGeneration;
-        _artworkCancellation?.Cancel();
+        CancelActiveArtworkHydration();
     }
 
     private async void MainWindow_Closed(object? sender, EventArgs e)
     {
         LanguageAppearance.Changed -= RefreshLanguage;
+        _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
         try
         {
-            var backgroundTasks = new[] { _startupTask, _artworkTask, _deepScanTask, _customCoverTask, _viewPublication, _rowPreparation }
+            Task[] artworkTasks;
+            lock (_artworkGate)
+            {
+                artworkTasks = _artworkTasks.ToArray();
+            }
+            var backgroundTasks = new[] { _startupTask, _deepScanTask, _customCoverTask, _viewPublication, _rowPreparation }
+                .Concat(artworkTasks)
                 .Where(task => task is not null)
                 .Cast<Task>()
                 .ToArray();
@@ -215,10 +243,9 @@ public sealed partial class MainWindow : Window
             foreach (var row in _allRows)
             {
                 row.PropertyChanged -= GameRow_PropertyChanged;
-                row.ClearArtwork();
+                row.ClearArtwork(disposeImmediately: true);
             }
 
-            _artworkCancellation?.Dispose();
             _artworkService?.Dispose();
             _artworkHttpClient.Dispose();
             _lifetime.Dispose();
@@ -235,8 +262,69 @@ public sealed partial class MainWindow : Window
         _opened = true;
         if (!_viewModel.HasStartupError)
         {
-            _startupTask = FinishStartupAsync();
-            await _startupTask;
+            try
+            {
+                _startupTask = FinishStartupAsync();
+                await _startupTask;
+            }
+            catch (Exception error)
+            {
+                ShowStartupError(LanguageAppearance.Format("Linux_GuiRemainingStartupFailed", "Library startup could not finish. No reset was performed.\n{0}", error.Message));
+            }
+        }
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.IsBatchMode))
+        {
+            var batchMode = _viewModel.IsBatchMode;
+            foreach (var row in _allRows)
+            {
+                row.IsBatchMode = batchMode;
+            }
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.IsGridView))
+        {
+            RebuildActiveViewRows();
+        }
+    }
+
+    private void GameListViewport_ContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container.DataContext is GameRowViewModel row)
+        {
+            row.OnContainerPrepared();
+        }
+    }
+
+    private void GameListViewport_ContainerClearing(object? sender, ContainerClearingEventArgs e)
+    {
+        if (e.Container.DataContext is GameRowViewModel row)
+        {
+            row.OnContainerClearing();
+        }
+    }
+
+    private void GameGridViewport_ContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container.DataContext is GameGridRowViewModel gridRow)
+        {
+            foreach (var row in gridRow.Items)
+            {
+                row.OnContainerPrepared();
+            }
+        }
+    }
+
+    private void GameGridViewport_ContainerClearing(object? sender, ContainerClearingEventArgs e)
+    {
+        if (e.Container.DataContext is GameGridRowViewModel gridRow)
+        {
+            foreach (var row in gridRow.Items)
+            {
+                row.OnContainerClearing();
+            }
         }
     }
 
@@ -252,9 +340,26 @@ public sealed partial class MainWindow : Window
         {
             if (_services is null && _library?.State.Proxy is { } proxy)
             {
-                HttpClient.DefaultProxy = new System.Net.WebProxy(proxy.Address());
-                var password = proxy.CredentialId is { } id ? await ProxyKeyring.ReadAsync(id, _lifetime.Token) : null;
-                HttpClient.DefaultProxy = proxy.CreateProxy(password);
+                try
+                {
+                    var password = proxy.CredentialId is { } id
+                        ? await ProxyKeyring.ReadAsync(id, _lifetime.Token)
+                        : null;
+                    var configuredProxy = proxy.CreateProxy(password);
+                    HttpClient.DefaultProxy = configuredProxy;
+                }
+                catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception error)
+                {
+                    AppLog.Write(ApplicationLogLevel.Warning, "Proxy setup skipped: " + error.Message);
+                    AddAlert("Warning", LanguageAppearance.Format(
+                        "Linux_ProxyStartupWarning",
+                        "Saved proxy credentials could not be loaded; continuing without modifying the proxy: {0}",
+                        error.Message));
+                }
             }
             if (_library is { } library && !library.State.HasSelectedStorageProfile)
             {
@@ -317,80 +422,88 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var (suppressed, body, action, pickerTitle) = kind switch
+        try
         {
-            ManualImportKind.Single => (
-                library.State.SuppressSingleFolderNotice,
-                LanguageAppearance.Get("Linux_GuiRemainingImportSingle", "Select a single games installation folder."),
-                LanguageAppearance.Get("Linux_GuiRemainingSelectSingle", "Select Game Folder"),
-                LanguageAppearance.Get("Linux_GuiRemainingSelectSingle", "Select Game Folder")),
-            ManualImportKind.Multiple => (
-                library.State.SuppressMultipleFoldersNotice,
-                LanguageAppearance.Get("Linux_GuiRemainingImportMultiple", "Select multiple separate game installation folders."),
-                LanguageAppearance.Get("Linux_GuiRemainingSelectMultiple", "Select Game Folders"),
-                LanguageAppearance.Get("Linux_GuiRemainingSelectMultiple", "Select Game Folders")),
-            ManualImportKind.Parent => (
-                library.State.SuppressMultiGameDirectoryNotice,
-                LanguageAppearance.Get("Linux_GuiRemainingImportParent", "Select the main folder where the games you want to add are installed. Each immediate child folder will be added as a separate manually added game. The parent folder itself is not added, and nested folders are not searched."),
-                LanguageAppearance.Get("Linux_GuiRemainingSelectParent", "Select Multi-Game Directory"),
-                LanguageAppearance.Get("Linux_GuiRemainingSelectParent", "Select Multi-Game Directory")),
-            _ => throw new InvalidOperationException("Unknown manual import kind."),
-        };
+            var (suppressed, body, action, pickerTitle) = kind switch
+            {
+                ManualImportKind.Single => (
+                    library.State.SuppressSingleFolderNotice,
+                    LanguageAppearance.Get("Linux_GuiRemainingImportSingle", "Select a single games installation folder."),
+                    LanguageAppearance.Get("Linux_GuiRemainingSelectSingle", "Select Game Folder"),
+                    LanguageAppearance.Get("Linux_GuiRemainingSelectSingle", "Select Game Folder")),
+                ManualImportKind.Multiple => (
+                    library.State.SuppressMultipleFoldersNotice,
+                    LanguageAppearance.Get("Linux_GuiRemainingImportMultiple", "Select multiple separate game installation folders."),
+                    LanguageAppearance.Get("Linux_GuiRemainingSelectMultiple", "Select Game Folders"),
+                    LanguageAppearance.Get("Linux_GuiRemainingSelectMultiple", "Select Game Folders")),
+                ManualImportKind.Parent => (
+                    library.State.SuppressMultiGameDirectoryNotice,
+                    LanguageAppearance.Get("Linux_GuiRemainingImportParent", "Select the main folder where the games you want to add are installed. Each immediate child folder will be added as a separate manually added game. The parent folder itself is not added, and nested folders are not searched."),
+                    LanguageAppearance.Get("Linux_GuiRemainingSelectParent", "Select Multi-Game Directory"),
+                    LanguageAppearance.Get("Linux_GuiRemainingSelectParent", "Select Multi-Game Directory")),
+                _ => throw new InvalidOperationException("Unknown manual import kind."),
+            };
 
-        if (!suppressed)
-        {
-            var notice = await new ImportNoticeDialog(body, action)
-                .ShowDialog<ImportNoticeResult>(GameDialogOwner);
-            if (notice is not { Proceed: true })
+            if (!suppressed)
+            {
+                var notice = await new ImportNoticeDialog(body, action)
+                    .ShowDialog<ImportNoticeResult>(GameDialogOwner);
+                if (notice is not { Proceed: true })
+                {
+                    return;
+                }
+
+                if (notice.DontShowAgain)
+                {
+                    library.UpdateState(state =>
+                    {
+                        switch (kind)
+                        {
+                            case ManualImportKind.Single:
+                                state.SuppressSingleFolderNotice = true;
+                                break;
+                            case ManualImportKind.Multiple:
+                                state.SuppressMultipleFoldersNotice = true;
+                                break;
+                            case ManualImportKind.Parent:
+                                state.SuppressMultiGameDirectoryNotice = true;
+                                break;
+                        }
+                    });
+                }
+            }
+
+            var folders = await StorageProvider.OpenFolderPickerAsync(
+                new FolderPickerOpenOptions
+                {
+                    Title = pickerTitle,
+                    AllowMultiple = kind == ManualImportKind.Multiple,
+                });
+            if (folders.Count == 0)
             {
                 return;
             }
 
-            if (notice.DontShowAgain)
-            {
-                library.UpdateState(state =>
-                {
-                    switch (kind)
-                    {
-                        case ManualImportKind.Single:
-                            state.SuppressSingleFolderNotice = true;
-                            break;
-                        case ManualImportKind.Multiple:
-                            state.SuppressMultipleFoldersNotice = true;
-                            break;
-                        case ManualImportKind.Parent:
-                            state.SuppressMultiGameDirectoryNotice = true;
-                            break;
-                    }
-                });
-            }
+            var localPaths = folders
+                .Select(folder => folder.Path.LocalPath)
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .ToArray();
+            var previousPaths = library.State.ManualGames.Select(game => game.RootPath).ToHashSet(PathComparer);
+            if (kind == ManualImportKind.Single && !await EditSingleImportAsync(library, localPaths)) return;
+            var added = kind == ManualImportKind.Parent
+                ? library.AddImmediateChildren(localPaths[0])
+                : kind == ManualImportKind.Single ? 1 : library.AddManualGames(localPaths);
+            _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesOperation1", "Persisted {0} new game path{1}.", added, Plural(added));
+            await RefreshLibraryAsync(runInitialDeepScan: false);
+            var newGames = library.State.ManualGames.Where(game => !previousPaths.Contains(game.RootPath)).ToArray();
+            try { await ManualLaunchSetupWindow.OfferAsync(this, library, newGames); }
+            catch (Exception ex) { _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage4", "Games were imported, but launch setup could not finish: {0}", ex.Message); }
         }
-
-        var folders = await StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions
-            {
-                Title = pickerTitle,
-                AllowMultiple = kind == ManualImportKind.Multiple,
-            });
-        if (folders.Count == 0)
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
         {
-            return;
+            ReportActionError("Could not import games", error);
         }
-
-        var localPaths = folders
-            .Select(folder => folder.Path.LocalPath)
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .ToArray();
-        var previousPaths = library.State.ManualGames.Select(game => game.RootPath).ToHashSet(PathComparer);
-        if (kind == ManualImportKind.Single && !await EditSingleImportAsync(library, localPaths)) return;
-        var added = kind == ManualImportKind.Parent
-            ? library.AddImmediateChildren(localPaths[0])
-            : kind == ManualImportKind.Single ? 1 : library.AddManualGames(localPaths);
-        _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesOperation1", "Persisted {0} new game path{1}.", added, Plural(added));
-        await RefreshLibraryAsync(runInitialDeepScan: false);
-        var newGames = library.State.ManualGames.Where(game => !previousPaths.Contains(game.RootPath)).ToArray();
-        try { await ManualLaunchSetupWindow.OfferAsync(this, library, newGames); }
-        catch (Exception ex) { _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage4", "Games were imported, but launch setup could not finish: {0}", ex.Message); }
     }
 
     private async void DeepScan_Click(object? sender, RoutedEventArgs e)
@@ -401,38 +514,56 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var confirmed = await new ConfirmationDialog(
-            LanguageAppearance.Get("GamesPage_DeepScan", "Deep Scan"),
-            LanguageAppearance.Get("Linux_DeepScanPrompt", "Deep Scan runs automatically the first time you launch DLSS Swapper LLE and learns path patterns for Fast Scan. Run it again only after your library changes and a game is missing. If you know which game is missing, add that game directly instead."))
-            .ShowDialog<bool>(GameDialogOwner);
-        if (!confirmed)
+        try
         {
-            return;
-        }
+            var confirmed = await new ConfirmationDialog(
+                LanguageAppearance.Get("GamesPage_DeepScan", "Deep Scan"),
+                LanguageAppearance.Get("Linux_DeepScanPrompt", "Deep Scan runs automatically the first time you launch DLSS Swapper LLE and learns path patterns for Fast Scan. Run it again only after your library changes and a game is missing. If you know which game is missing, add that game directly instead."))
+                .ShowDialog<bool>(GameDialogOwner);
+            if (!confirmed)
+            {
+                return;
+            }
 
-        if (!TryGetLibrary(out var library)
-            || !TryGetScanService(out var service))
-        {
-            return;
-        }
+            if (!TryGetLibrary(out var library)
+                || !TryGetScanService(out var service))
+            {
+                return;
+            }
 
-        var games = await DiscoverMergedGamesAsync(library);
-        await RunBusyAsync(LanguageAppearance.Get("Linux_GamesOperation2", "Deep Scan is checking every game directory…"), async () =>
+            var games = await DiscoverMergedGamesAsync(library);
+            await RunBusyAsync(LanguageAppearance.Get("Linux_GamesOperation2", "Deep Scan is checking every game directory…"), async () =>
+            {
+                var result = await service.ScanDeepAsync(
+                    games,
+                    library,
+                    CreateScanProgress(isDeepScan: true),
+                    _lifetime.Token);
+                await ReplaceLibraryScansAsync(library, result.Games);
+                StartArtworkHydration();
+                _viewModel.StatusText =
+                    LanguageAppearance.Format("Linux_GamesOperation3", "Deep Scan inspected {0} game{1} and learned {2} new fast-scan pattern{3}.", _viewModel.GameCount, Plural(_viewModel.GameCount), result.LearnedPatternCount, Plural(result.LearnedPatternCount));
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
         {
-            var result = await service.ScanDeepAsync(
-                games,
-                library,
-                CreateScanProgress(isDeepScan: true),
-                _lifetime.Token);
-            await ReplaceLibraryScansAsync(library, result.Games);
-            StartArtworkHydration();
-            _viewModel.StatusText =
-                LanguageAppearance.Format("Linux_GamesOperation3", "Deep Scan inspected {0} game{1} and learned {2} new fast-scan pattern{3}.", _viewModel.GameCount, Plural(_viewModel.GameCount), result.LearnedPatternCount, Plural(result.LearnedPatternCount));
-        });
+            ReportActionError("Deep Scan failed", error);
+        }
     }
 
-    private async void Refresh_Click(object? sender, RoutedEventArgs e) =>
-        await RefreshLibraryAsync(runInitialDeepScan: false);
+    private async void Refresh_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await RefreshLibraryAsync(runInitialDeepScan: false);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            ReportActionError("Could not refresh library", error);
+        }
+    }
 
     private async void RemoveSelected_Click(object? sender, RoutedEventArgs e)
     {
@@ -441,45 +572,29 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var confirmed = await new ConfirmationDialog(
-            LanguageAppearance.Get("Linux_RemoveGamesTitle", "Remove games"),
-            LanguageAppearance.Format("Linux_RemoveGamesPrompt", "Remove {0} selected game{1} from this library?", rows.Length, Plural(rows.Length)) + "\n\n" + RemovalNotice)
-            .ShowDialog<bool>(GameDialogOwner);
-        if (!confirmed)
-        {
-            return;
-        }
-
-        foreach (var row in rows)
-        {
-            RemoveGameFromLibrary(row, library);
-        }
-
-        await RefreshLibraryAsync(runInitialDeepScan: false);
-    }
-
-    private async void RestoreExcluded_Click(object? sender, RoutedEventArgs e)
-    {
-        if (!TryGetLibrary(out var library))
-        {
-            return;
-        }
-
-        var restored = library.RestoreSteamGames();
-        _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesOperation4", "Restored {0} excluded Steam game{1}.", restored, Plural(restored));
-        await RefreshLibraryAsync(runInitialDeepScan: false);
-    }
-
-    private async void RestoreExcludedProviders_Click(object? sender, RoutedEventArgs e)
-    {
-        if (!TryGetLibrary(out var library)) return;
         try
         {
-            library.UpdateState(state => state.ExcludedProviderGames = []);
+            var confirmed = await new ConfirmationDialog(
+                LanguageAppearance.Get("Linux_RemoveGamesTitle", "Remove games"),
+                LanguageAppearance.Format("Linux_RemoveGamesPrompt", "Remove {0} selected game{1} from this library?", rows.Length, Plural(rows.Length)) + "\n\n" + RemovalNotice)
+                .ShowDialog<bool>(GameDialogOwner);
+            if (!confirmed)
+            {
+                return;
+            }
+
+            foreach (var row in rows)
+            {
+                RemoveGameFromLibrary(row, library);
+            }
+
             await RefreshLibraryAsync(runInitialDeepScan: false);
-            _viewModel.StatusText = LanguageAppearance.Get("Linux_GamesMessage6", "Cleared launcher-game exclusions and refreshed the library. Unavailable installations remain absent.");
         }
-        catch (Exception error) { _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage7", "Could not restore excluded launcher games: {0}", error.Message); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            ReportActionError("Could not remove selected games", error);
+        }
     }
 
     private SettingsPage? _settingsPage;
@@ -487,15 +602,26 @@ public sealed partial class MainWindow : Window
 
     private void GamesNavigation_Click(object? sender, RoutedEventArgs e) => ShowGamesPage();
 
-    private void ShowGamesPage()
+    private void ShowPage(Control host, Button navButton)
     {
-        this.FindControl<Control>("GamesPageHost")!.IsVisible = true;
-        this.FindControl<Control>("SettingsPageHost")!.IsVisible = false;
-        this.FindControl<Control>("LibraryPageHost")!.IsVisible = false;
-        this.FindControl<Button>("LibraryNavigationButton")!.Classes.Set("navSelected", false);
-        this.FindControl<Button>("GamesNavigationButton")!.Classes.Set("navSelected", true);
-        this.FindControl<Button>("SettingsNavigationButton")!.Classes.Set("navSelected", false);
+        var gamesHost = this.FindControl<Control>("GamesPageHost")!;
+        var settingsHost = this.FindControl<Control>("SettingsPageHost")!;
+        var libraryHost = this.FindControl<Control>("LibraryPageHost")!;
+        gamesHost.IsVisible = ReferenceEquals(host, gamesHost);
+        settingsHost.IsVisible = ReferenceEquals(host, settingsHost);
+        libraryHost.IsVisible = ReferenceEquals(host, libraryHost);
+
+        var gamesNav = this.FindControl<Button>("GamesNavigationButton")!;
+        var settingsNav = this.FindControl<Button>("SettingsNavigationButton")!;
+        var libraryNav = this.FindControl<Button>("LibraryNavigationButton")!;
+        gamesNav.Classes.Set("navSelected", ReferenceEquals(navButton, gamesNav));
+        settingsNav.Classes.Set("navSelected", ReferenceEquals(navButton, settingsNav));
+        libraryNav.Classes.Set("navSelected", ReferenceEquals(navButton, libraryNav));
     }
+
+    private void ShowGamesPage() => ShowPage(
+        this.FindControl<Control>("GamesPageHost")!,
+        this.FindControl<Button>("GamesNavigationButton")!);
 
     private void Settings_Click(object? sender, RoutedEventArgs e)
     {
@@ -515,6 +641,10 @@ public sealed partial class MainWindow : Window
                 _gridCardSizeInput.SelectedItem = library.State.CardSize;
                 UpdateGridGeometry();
                 ApplyGameView();
+                if (page.ConsumeDiscoverySettingsChanged())
+                {
+                    RequestLibraryRediscovery();
+                }
             };
             page.Finished += async saved =>
             {
@@ -525,13 +655,9 @@ public sealed partial class MainWindow : Window
             };
             _settingsPage = page;
         }
-        this.FindControl<ContentControl>("SettingsPageHost")!.Content = _settingsPage;
-        this.FindControl<Control>("SettingsPageHost")!.IsVisible = true;
-        this.FindControl<Control>("GamesPageHost")!.IsVisible = false;
-        this.FindControl<Control>("LibraryPageHost")!.IsVisible = false;
-        this.FindControl<Button>("LibraryNavigationButton")!.Classes.Set("navSelected", false);
-        this.FindControl<Button>("GamesNavigationButton")!.Classes.Set("navSelected", false);
-        this.FindControl<Button>("SettingsNavigationButton")!.Classes.Set("navSelected", true);
+        var settingsHost = this.FindControl<ContentControl>("SettingsPageHost")!;
+        settingsHost.Content = _settingsPage;
+        ShowPage(settingsHost, this.FindControl<Button>("SettingsNavigationButton")!);
     }
 
     private async Task SettingsFinishedAsync(SettingsPage settings, PersistentLibrary library, bool saved)
@@ -566,12 +692,9 @@ public sealed partial class MainWindow : Window
             if (_services is null) page.Start();
         }
         else _libraryPage.UpdateCatalog(catalog);
-        this.FindControl<Control>("LibraryPageHost")!.IsVisible = true;
-        this.FindControl<Control>("GamesPageHost")!.IsVisible = false;
-        this.FindControl<Control>("SettingsPageHost")!.IsVisible = false;
-        this.FindControl<Button>("LibraryNavigationButton")!.Classes.Set("navSelected", true);
-        this.FindControl<Button>("GamesNavigationButton")!.Classes.Set("navSelected", false);
-        this.FindControl<Button>("SettingsNavigationButton")!.Classes.Set("navSelected", false);
+        ShowPage(
+            this.FindControl<Control>("LibraryPageHost")!,
+            this.FindControl<Button>("LibraryNavigationButton")!);
     }
 
     private async void GameLaunch_Click(object? sender, RoutedEventArgs e) => await GameLaunchAsync(sender);
@@ -645,17 +768,24 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var notes = await new GameNotesDialog(
-            row.Name,
-            library.FindGamePreference(row.RootPath)?.Notes,
-            draft => library.UpdateGamePreference(row.RootPath, preference => preference.Notes = draft))
-            .ShowDialog<string?>(GameDialogOwner);
-        if (notes is null)
+        try
         {
-            return;
-        }
+            var notes = await new GameNotesDialog(
+                row.Name,
+                library.FindGamePreference(row.RootPath)?.Notes,
+                draft => library.UpdateGamePreference(row.RootPath, preference => preference.Notes = draft))
+                .ShowDialog<string?>(GameDialogOwner);
+            if (notes is null)
+            {
+                return;
+            }
 
-        _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage12", "Saved notes for {0}.", row.Name);
+            _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage12", "Saved notes for {0}.", row.Name);
+        }
+        catch (Exception error)
+        {
+            ReportActionError($"Could not save notes for {row.Name}", error);
+        }
     }
 
     private async void GameHistory_Click(object? sender, RoutedEventArgs e) => await GameHistoryAsync(sender);
@@ -667,14 +797,21 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var historyWindow = new GameHistoryWindow(
-            row.Name,
-            library.GetGameHistory(row.RootPath))
+        try
         {
-            Width = Math.Clamp(ClientSize.Width * 0.82, 520, 1100),
-            Height = Math.Clamp(ClientSize.Height * 0.78, 320, 760),
-        };
-        await historyWindow.ShowDialog(GameDialogOwner);
+            var historyWindow = new GameHistoryWindow(
+                row.Name,
+                library.GetGameHistory(row.RootPath))
+            {
+                Width = Math.Clamp(ClientSize.Width * 0.82, 520, 1100),
+                Height = Math.Clamp(ClientSize.Height * 0.78, 320, 760),
+            };
+            await historyWindow.ShowDialog(GameDialogOwner);
+        }
+        catch (Exception error)
+        {
+            ReportActionError($"Could not open history for {row.Name}", error);
+        }
     }
 
     private void GameFavorite_Click(object? sender, RoutedEventArgs e)
@@ -703,7 +840,15 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ReloadGameAsync(row, catalog, recordHistory: true);
+        try
+        {
+            await ReloadGameAsync(row, catalog, recordHistory: true);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            ReportActionError($"Could not reload {row.Name}", error);
+        }
     }
 
     private void GameHide_Click(object? sender, RoutedEventArgs e)
@@ -733,42 +878,50 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (library.FindGamePreference(row.RootPath)?.CustomArtworkPath is { } confirmedPath)
+        try
         {
-            if (!await new ConfirmationDialog(LanguageAppearance.Get("Linux_RemoveCoverTitle", "Remove custom cover"),
-                LanguageAppearance.Format("Linux_RemoveCoverPrompt", "Remove the custom cover for {0} and return to ordinary artwork? Your source image will not be deleted.", row.Name)).ShowDialog<bool>(GameDialogOwner)) return;
-            if (_viewModel.IsBusy || _lifetime.IsCancellationRequested) return;
-            try
+            if (library.FindGamePreference(row.RootPath)?.CustomArtworkPath is { } confirmedPath)
             {
-                CustomCoverWorkflow.Remove(library, row.RootPath, confirmedPath);
-                row.ApplyPreference(library.FindGamePreference(row.RootPath) ?? new GamePreferenceState());
-                row.ClearArtwork();
-                StartArtworkHydration();
-                _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage15", "Removed custom cover for {0}.", row.Name);
-            }
-            catch (Exception ex) { _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage16", "Could not remove custom cover: {0}", ex.Message); }
-            return;
-        }
-
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = LanguageAppearance.Format("Linux_MainWindow_96", "Select cover art for {0}", row.Name),
-            AllowMultiple = false,
-            FileTypeFilter =
-            [
-                new FilePickerFileType(LanguageAppearance.Get("Linux_FileTypeImages", "Image files"))
+                if (!await new ConfirmationDialog(LanguageAppearance.Get("Linux_RemoveCoverTitle", "Remove custom cover"),
+                    LanguageAppearance.Format("Linux_RemoveCoverPrompt", "Remove the custom cover for {0} and return to ordinary artwork? Your source image will not be deleted.", row.Name)).ShowDialog<bool>(GameDialogOwner)) return;
+                if (_viewModel.IsBusy || _lifetime.IsCancellationRequested) return;
+                try
                 {
-                    Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp"],
-                    MimeTypes = ["image/png", "image/jpeg", "image/webp", "image/bmp"],
-                },
-            ],
-        });
-        if (files.Count == 0)
-        {
-            return;
-        }
+                    CustomCoverWorkflow.Remove(library, row.RootPath, confirmedPath);
+                    row.ApplyPreference(library.FindGamePreference(row.RootPath) ?? new GamePreferenceState());
+                    row.ClearArtwork();
+                    StartArtworkHydration();
+                    _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage15", "Removed custom cover for {0}.", row.Name);
+                }
+                catch (Exception ex) { _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage16", "Could not remove custom cover: {0}", ex.Message); }
+                return;
+            }
 
-        await ApplyCustomCoverAsync(row, library, files[0].Path.LocalPath);
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = LanguageAppearance.Format("Linux_MainWindow_96", "Select cover art for {0}", row.Name),
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType(LanguageAppearance.Get("Linux_FileTypeImages", "Image files"))
+                    {
+                        Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp"],
+                        MimeTypes = ["image/png", "image/jpeg", "image/webp", "image/bmp"],
+                    },
+                ],
+            });
+            if (files.Count == 0)
+            {
+                return;
+            }
+
+            await ApplyCustomCoverAsync(row, library, files[0].Path.LocalPath);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            ReportActionError($"Could not update cover art for {row.Name}", error);
+        }
     }
 
     private Task ApplyCustomCoverAsync(GameRowViewModel row, PersistentLibrary library, string path)
@@ -823,64 +976,75 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (row.ScanResult is null || row.ScanResult.CachedAtUtc is not null)
+        try
         {
-            await ReloadGameAsync(row, catalog, recordHistory: false);
-        }
-
-        if (row.ScanResult is null)
-        {
-            return;
-        }
-
-        var candidates = row.ScanResult.Dlls
-            .Select(dll => dll.Type)
-            .Distinct()
-            .ToDictionary(type => type, catalog.GetLatest);
-        var plan = _planner.Plan([row.ScanResult], candidates, LanguageAppearance.Current);
-        var ready = plan.Where(item => item.Status == UpdatePlanStatus.Ready).ToArray();
-        var targetCount = ready.Sum(item => item.Targets.Count);
-        if (targetCount == 0)
-        {
-            _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage22", "{0} already has the latest detected DLL versions.", row.Name);
-            return;
-        }
-
-        var confirmed = await new ConfirmationDialog(
-            LanguageAppearance.Get("Linux_ConfirmUpdateTitle", "Confirm DLL update"),
-            LanguageAppearance.Format("Linux_ConfirmUpdatePrompt", "Update {0} detected DLL file{1} in {2}? An adjacent .dlsss backup is created when needed.", targetCount, Plural(targetCount), row.Name),
-            ConfirmationDialog.GameFileWriteWarning)
-            .ShowDialog<bool>(GameDialogOwner);
-        if (!confirmed)
-        {
-            return;
-        }
-
-        await RunBusyAsync(LanguageAppearance.Format("Linux_GamesOperation11", "Updating detected DLLs in {0}…", row.Name), async () =>
-        {
-            using var cache = new DownloadCache();
-            var results = await Task.Run(() => DllOperations.ApplyUpdatesAsync(
-                plan,
-                cache,
-                _lifetime.Token, LanguageAppearance.Current));
-            ShowOperationFailures(results);
-            foreach (var result in results.Where(result => result.Success))
+            if (row.ScanResult is null || row.ScanResult.CachedAtUtc is not null)
             {
-                _library?.RecordHistory(
+                await ReloadGameAsync(row, catalog, recordHistory: false);
+            }
+
+            if (row.ScanResult is null)
+            {
+                return;
+            }
+
+            var candidates = row.ScanResult.Dlls
+                .Select(dll => dll.Type)
+                .Distinct()
+                .ToDictionary(type => type, catalog.GetLatest);
+            var plan = _planner.Plan([row.ScanResult], candidates, LanguageAppearance.Current);
+            var ready = plan.Where(item => item.Status == UpdatePlanStatus.Ready).ToArray();
+            var targetCount = ready.Sum(item => item.Targets.Count);
+            if (targetCount == 0)
+            {
+                _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage22", "{0} already has the latest detected DLL versions.", row.Name);
+                return;
+            }
+
+            var confirmed = await new ConfirmationDialog(
+                LanguageAppearance.Get("Linux_ConfirmUpdateTitle", "Confirm DLL update"),
+                LanguageAppearance.Format("Linux_ConfirmUpdatePrompt", "Update {0} detected DLL file{1} in {2}? An adjacent .dlsss backup is created when needed.", targetCount, Plural(targetCount), row.Name),
+                ConfirmationDialog.GameFileWriteWarning)
+                .ShowDialog<bool>(GameDialogOwner);
+            if (!confirmed)
+            {
+                return;
+            }
+
+            await RunBusyAsync(LanguageAppearance.Format("Linux_GamesOperation11", "Updating detected DLLs in {0}…", row.Name), async () =>
+            {
+                using var cache = new DownloadCache();
+                var allowUntrusted = _library?.State.AllowUntrustedDlls == true;
+                var verifier = new DllSignatureVerifier(translations: LanguageAppearance.Current);
+                var results = await Task.Run(() => DllOperations.ApplyUpdatesAsync(
+                    plan,
+                    cache,
+                    _lifetime.Token,
+                    LanguageAppearance.Current,
+                    verifier,
+                    allowUntrusted));
+                ShowOperationFailures(results);
+                TryRecordHistoryBatch(
                     row.RootPath,
                     "DLL updated",
-                    result.Family,
-                    detail: result.Target);
-            }
+                    results.Where(result => result.Success),
+                    result => (result.Family, null, result.Target),
+                    alertOnError: true);
 
-            foreach (var (_, scan) in await ScanRowsAsync([row], catalog))
-            {
-                row.SetScanResult(scan);
-            }
+                foreach (var (_, scan) in await ScanRowsAsync([row], catalog))
+                {
+                    row.SetScanResult(scan);
+                }
 
-            var succeeded = results.Count(result => result.Success);
-            _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesOperation12", "Updated {0} DLL file{1} in {2}.", succeeded, Plural(succeeded), row.Name);
-        });
+                var succeeded = results.Count(result => result.Success);
+                _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesOperation12", "Updated {0} DLL file{1} in {2}.", succeeded, Plural(succeeded), row.Name);
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            ReportActionError($"Could not update DLLs for {row.Name}", error);
+        }
     }
 
     private async void GameRemove_Click(object? sender, RoutedEventArgs e) => await GameRemoveAsync(sender);
@@ -892,18 +1056,26 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var confirmed = await new ConfirmationDialog(
-            LanguageAppearance.Get("Linux_RemoveGameTitle", "Remove game"),
-            LanguageAppearance.Format("Linux_RemoveGamePrompt", "Remove {0} from this library?", row.Name) + "\n\n" + RemovalNotice)
-            .ShowDialog<bool>(GameDialogOwner);
-        if (!confirmed)
+        try
         {
-            return;
-        }
+            var confirmed = await new ConfirmationDialog(
+                LanguageAppearance.Get("Linux_RemoveGameTitle", "Remove game"),
+                LanguageAppearance.Format("Linux_RemoveGamePrompt", "Remove {0} from this library?", row.Name) + "\n\n" + RemovalNotice)
+                .ShowDialog<bool>(GameDialogOwner);
+            if (!confirmed)
+            {
+                return;
+            }
 
-        RemoveGameFromLibrary(row, library);
-        _gameDetails?.CloseAfterRemoval();
-        await RefreshLibraryAsync(runInitialDeepScan: false);
+            RemoveGameFromLibrary(row, library);
+            _gameDetails?.CloseAfterRemoval();
+            await RefreshLibraryAsync(runInitialDeepScan: false);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            ReportActionError($"Could not remove {row.Name}", error);
+        }
     }
 
     private void SearchTextBox_TextChanged(object? sender, TextChangedEventArgs e)
@@ -947,9 +1119,16 @@ public sealed partial class MainWindow : Window
         {
             UpdateGridGeometry();
         }
-        if (_library is not null && _library.State.GridView != gridView)
+        try
         {
-            _library.UpdateState(state => state.GridView = gridView);
+            if (_library is not null && _library.State.GridView != gridView)
+            {
+                _library.UpdateState(state => state.GridView = gridView);
+            }
+        }
+        catch (Exception error)
+        {
+            ReportActionError("Could not save view mode", error);
         }
     }
 
@@ -963,9 +1142,16 @@ public sealed partial class MainWindow : Window
 
         _viewModel.GridCardSize = cardSize;
         UpdateGridGeometry();
-        if (_library.State.CardSize != cardSize)
+        try
         {
-            _library.UpdateState(state => state.CardSize = cardSize);
+            if (_library.State.CardSize != cardSize)
+            {
+                _library.UpdateState(state => state.CardSize = cardSize);
+            }
+        }
+        catch (Exception error)
+        {
+            ReportActionError("Could not save card size", error);
         }
     }
 
@@ -1002,11 +1188,17 @@ public sealed partial class MainWindow : Window
             width,
             _viewModel.GridCardSize,
             scale);
+        var columnsChanged = metrics.ColumnCount != _viewModel.GridColumns;
+        _viewModel.GridColumns = metrics.ColumnCount;
         _viewModel.GridItemWidth = metrics.CardWidth;
         _viewModel.GridItemHeight = metrics.CardHeight;
         foreach (var row in _allRows)
         {
             row.SetCardSize(metrics.CardWidth, metrics.CardHeight);
+        }
+        if (columnsChanged && _viewModel.IsGridView && _lastGroups.Count > 0)
+        {
+            RebuildActiveViewRows();
         }
     }
 
@@ -1071,7 +1263,8 @@ public sealed partial class MainWindow : Window
                 AdditionalRoots = library.State.AdditionalSteamRoots,
             }),
             _lifetime.Token);
-        var mergedSteam = DiscoveryCacheReconciliation.Steam(library.State.DiscoverySnapshot?.SteamGames ?? [], discovery);
+        var cachedDiscovery = library.GetDiscoverySnapshot();
+        var mergedSteam = DiscoveryCacheReconciliation.Steam(cachedDiscovery?.SteamGames ?? [], discovery);
         _lastSteamGames = mergedSteam.Games;
         foreach (var warning in discovery.Warnings)
         {
@@ -1082,7 +1275,7 @@ public sealed partial class MainWindow : Window
             ? ProviderDiscovery.Discover(library.State, _lifetime.Token, respectLibrarySelection: true)
             : _services.DiscoverProviders(library.State, _lifetime.Token), _lifetime.Token);
         foreach (var warning in providers.Warnings) AddAlert("Warning", warning);
-        var mergedProviders = DiscoveryCacheReconciliation.Providers(library.State.DiscoverySnapshot?.ProviderGames ?? [], providers);
+        var mergedProviders = DiscoveryCacheReconciliation.Providers(cachedDiscovery?.ProviderGames ?? [], providers);
         var games = library.Merge(new(mergedSteam.Games, discovery.Warnings), mergedProviders.Games)
             .Where(game => LibrarySelection.Includes(library.State, game)).ToArray();
         try { DiscoverySnapshot.Save(library, discovery, providers); }
@@ -1157,6 +1350,13 @@ public sealed partial class MainWindow : Window
         await _viewPublication;
         token.ThrowIfCancellationRequested();
         var selectedRoots = _allRows.Where(row => row.IsSelected).Select(row => row.RootPath).ToHashSet(PathComparer);
+        var existingByPath = _allRows.ToDictionary(row => row.RootPath, PathComparer);
+        var retainedPaths = scans
+            .Select(scan => NormalizeExistingDirectory(scan.Game.RootPath, allowMissing: true))
+            .ToHashSet(PathComparer);
+        var removedRows = _allRows
+            .Where(row => !retainedPaths.Contains(row.RootPath))
+            .ToArray();
         _preparingRows = true;
         _viewModel.IsPublishingView = true;
         try
@@ -1166,7 +1366,7 @@ public sealed partial class MainWindow : Window
 
             async Task PrepareRowsAsync()
             {
-                await RunUiBatchesAsync(_allRows.ToArray(), row =>
+                await RunUiBatchesAsync(removedRows, row =>
                 {
                     row.PropertyChanged -= GameRow_PropertyChanged;
                     row.ClearArtwork();
@@ -1176,7 +1376,23 @@ public sealed partial class MainWindow : Window
                 _knownPaths.Clear();
                 await RunUiBatchesAsync(scans, scan =>
                 {
-                    if (!AddGame(scan.Game)) return;
+                    var normalizedPath = NormalizeExistingDirectory(scan.Game.RootPath, allowMissing: true);
+                    if (!_knownPaths.Add(normalizedPath)) return;
+                    var normalizedGame = scan.Game with { RootPath = normalizedPath };
+                    if (existingByPath.TryGetValue(normalizedPath, out var existing))
+                    {
+                        existing.UpdateGame(normalizedGame);
+                        existing.SetCardSize(_viewModel.GridItemWidth, _viewModel.GridItemHeight);
+                        existing.IsBatchMode = _viewModel.IsBatchMode;
+                        if (_library?.FindGamePreference(normalizedPath) is { } preference)
+                        {
+                            existing.ApplyPreference(preference);
+                        }
+                        existing.SetScanResult(scan);
+                        _allRows.Add(existing);
+                        return;
+                    }
+                    AddGameCore(normalizedPath, normalizedGame);
                     _allRows[^1].SetScanResult(scan);
                     _allRows[^1].IsSelected = selectedRoots.Contains(_allRows[^1].RootPath);
                 });
@@ -1200,8 +1416,6 @@ public sealed partial class MainWindow : Window
         if (_preparingRows || _lifetime.IsCancellationRequested) return;
         IEnumerable<GameRowViewModel> rows = _allRows.Where(row => _library is null || LibrarySelection.Includes(_library.State, row.Game));
         var hideEmpty = _library?.State.HideNonSwappableGames ?? true;
-        if (this.FindControl<MenuItem>("SwappableFilterMenu") is { } option)
-            option.Header = hideEmpty ? LanguageAppearance.Get("Linux_MainWindow_95", "Show games without swappable items") : LanguageAppearance.Get("Linux_MainWindow_94", "Hide games without swappable items");
         if (hideEmpty) rows = rows.Where(row => row.ScanResult is { } scan && (scan.Dlls.Count > 0 || scan.StreamlineFiles.Count > 0 || scan.Warnings.Count > 0));
         var search = _searchTextBox.Text?.Trim();
         if (!string.IsNullOrWhiteSpace(search))
@@ -1243,30 +1457,98 @@ public sealed partial class MainWindow : Window
             .FirstOrDefault()
         ?? string.Empty;
 
-    private void StartArtworkHydration()
+    private void RequestLibraryRediscovery()
     {
-        if (_artworkService is null || _library is null || _allRows.Count == 0)
+        if (_lifetime.IsCancellationRequested || _library is null)
         {
             return;
         }
 
-        _artworkCancellation?.Cancel();
-        _artworkCancellation?.Dispose();
-        _artworkCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            _lifetime.Token);
-        _artworkTask = HydrateArtworkAsync(
-            _allRows.ToArray(),
-            _artworkService,
-            _library,
-            _artworkCancellation.Token);
+        if (_viewModel.IsBusy)
+        {
+            _pendingRediscovery = true;
+            return;
+        }
+
+        _pendingRediscovery = false;
+        Dispatcher.UIThread.Post(async () =>
+        {
+            if (_lifetime.IsCancellationRequested)
+            {
+                return;
+            }
+
+            try
+            {
+                await RefreshLibraryAsync(runInitialDeepScan: false);
+            }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+            catch (Exception error)
+            {
+                ReportActionError("Could not refresh library", error);
+            }
+        });
+    }
+
+    private void CancelActiveArtworkHydration()
+    {
+        lock (_artworkGate)
+        {
+            foreach (var cts in _activeArtworkCts)
+            {
+                cts.Cancel();
+            }
+        }
+    }
+
+    private void StartArtworkHydration()
+    {
+        if (_artworkService is null || _library is null || _allRows.Count == 0 || _lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var state = _library.State;
+        var stateSnapshot = new LinuxLibraryState
+        {
+            MediaWikiApiEndpoint = state.MediaWikiApiEndpoint,
+            MediaWikiImageHost = state.MediaWikiImageHost,
+        };
+        var artworkConcurrency = _library.GetPerformanceSnapshot().ArtworkConcurrency;
+        var steamGamesSnapshot = _lastSteamGames.ToArray();
+        var rows = _allRows.ToArray();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        Task task;
+        lock (_artworkGate)
+        {
+            foreach (var active in _activeArtworkCts)
+            {
+                active.Cancel();
+            }
+            _activeArtworkCts.Add(cts);
+            _artworkTasks.RemoveAll(existing => existing.IsCompleted);
+            task = HydrateArtworkAsync(
+                rows,
+                _artworkService,
+                _library,
+                stateSnapshot,
+                steamGamesSnapshot,
+                artworkConcurrency,
+                cts);
+            _artworkTasks.Add(task);
+        }
     }
 
     private async Task HydrateArtworkAsync(
         IReadOnlyList<GameRowViewModel> rows,
         ArtworkService service,
         PersistentLibrary library,
-        CancellationToken cancellationToken)
+        LinuxLibraryState stateSnapshot,
+        IReadOnlyList<SteamGame> steamGamesSnapshot,
+        int artworkConcurrency,
+        CancellationTokenSource cts)
     {
+        var cancellationToken = cts.Token;
         var resolvedMappings = new ConcurrentDictionary<string, string>(PathComparer);
         var warnings = new ConcurrentBag<(string Game, string Message)>();
         try
@@ -1276,7 +1558,7 @@ public sealed partial class MainWindow : Window
                 new ParallelOptions
                 {
                     CancellationToken = cancellationToken,
-                    MaxDegreeOfParallelism = library.State.Performance.ArtworkConcurrency,
+                    MaxDegreeOfParallelism = artworkConcurrency,
                 },
                 async (row, token) =>
                 {
@@ -1284,9 +1566,10 @@ public sealed partial class MainWindow : Window
                         .CustomArtworkPath;
                     if (customArtworkPath is not null && File.Exists(customArtworkPath))
                     {
-                        var error = await Dispatcher.UIThread.InvokeAsync(
-                            () => library.FindGamePreference(row.RootPath)?.CustomArtworkPath == customArtworkPath
-                                ? TrySetArtwork(row, customArtworkPath) : null);
+                        var error = await Dispatcher.UIThread.InvokeAsync(() =>
+                            !token.IsCancellationRequested
+                            && library.FindGamePreference(row.RootPath)?.CustomArtworkPath == customArtworkPath
+                                ? TrySetArtworkPath(row, customArtworkPath) : null);
                         if (error is not null)
                         {
                             warnings.Add((row.Name, error));
@@ -1296,8 +1579,8 @@ public sealed partial class MainWindow : Window
 
                     var result = await service.ResolveAsync(
                         row.Game,
-                        library.State,
-                        _lastSteamGames,
+                        stateSnapshot,
+                        steamGamesSnapshot,
                         token).ConfigureAwait(false);
                     if (result.ResolvedSteamAppId is not null
                         && row.Game.SteamAppId is null)
@@ -1312,9 +1595,10 @@ public sealed partial class MainWindow : Window
 
                     if (result.Path is not null && File.Exists(result.Path))
                     {
-                        var error = await Dispatcher.UIThread.InvokeAsync(
-                            () => library.FindGamePreference(row.RootPath)?.CustomArtworkPath == customArtworkPath
-                                ? TrySetArtwork(row, result.Path) : null);
+                        var error = await Dispatcher.UIThread.InvokeAsync(() =>
+                            !token.IsCancellationRequested
+                            && library.FindGamePreference(row.RootPath)?.CustomArtworkPath == customArtworkPath
+                                ? TrySetArtworkPath(row, result.Path) : null);
                         if (error is not null)
                         {
                             warnings.Add((row.Name, error));
@@ -1354,8 +1638,19 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            await Dispatcher.UIThread.InvokeAsync(
-                () => AddAlert("Warning", exception.Message));
+            if (!_lifetime.IsCancellationRequested)
+            {
+                await Dispatcher.UIThread.InvokeAsync(
+                    () => AddAlert("Warning", exception.Message));
+            }
+        }
+        finally
+        {
+            lock (_artworkGate)
+            {
+                _activeArtworkCts.Remove(cts);
+            }
+            cts.Dispose();
         }
     }
 
@@ -1386,6 +1681,10 @@ public sealed partial class MainWindow : Window
         finally
         {
             _viewModel.IsBusy = false;
+            if (_pendingRediscovery && !_lifetime.IsCancellationRequested)
+            {
+                RequestLibraryRediscovery();
+            }
         }
     }
 
@@ -1416,17 +1715,11 @@ public sealed partial class MainWindow : Window
             .ToArray();
     }
 
-    private bool AddGame(SelectedGame game)
+    private void AddGameCore(string normalizedPath, SelectedGame normalizedGame)
     {
-        var normalizedPath = NormalizeExistingDirectory(game.RootPath, allowMissing: true);
-        if (!_knownPaths.Add(normalizedPath))
-        {
-            return false;
-        }
-
-        var normalizedGame = game with { RootPath = normalizedPath };
         var row = new GameRowViewModel(normalizedGame);
         row.SetCardSize(_viewModel.GridItemWidth, _viewModel.GridItemHeight);
+        row.IsBatchMode = _viewModel.IsBatchMode;
         if (_library is not null)
         {
             var preference = _library.FindGamePreference(normalizedPath);
@@ -1437,7 +1730,7 @@ public sealed partial class MainWindow : Window
             if (preference?.CustomArtworkPath is not null
                 && File.Exists(preference.CustomArtworkPath))
             {
-                var error = TrySetArtwork(row, preference.CustomArtworkPath);
+                var error = TrySetArtworkPath(row, preference.CustomArtworkPath);
                 if (error is not null)
                 {
                     AddAlert("Warning", error);
@@ -1446,7 +1739,6 @@ public sealed partial class MainWindow : Window
         }
         row.PropertyChanged += GameRow_PropertyChanged;
         _allRows.Add(row);
-        return true;
     }
 
     private void GameRow_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -1477,11 +1769,31 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private static string? TrySetArtwork(GameRowViewModel row, string path)
+    private void ReportActionError(string context, Exception error)
+    {
+        var message = $"{context}: {error.Message}";
+        _viewModel.StatusText = message;
+        AddAlert("Error", message);
+    }
+
+    private static string? TrySetArtworkPath(GameRowViewModel row, string path) =>
+        TryApplyArtwork(row, () =>
+        {
+            if (row.ArtworkPath == path && row.CoverImage is not null)
+            {
+                return;
+            }
+            row.SetArtworkPath(path);
+        });
+
+    private static string? TrySetArtwork(GameRowViewModel row, string path) =>
+        TryApplyArtwork(row, () => row.SetArtwork(path));
+
+    private static string? TryApplyArtwork(GameRowViewModel row, Action apply)
     {
         try
         {
-            row.SetArtwork(path);
+            apply();
             return null;
         }
         catch (Exception exception)
@@ -1541,14 +1853,12 @@ public sealed partial class MainWindow : Window
                             .Distinct(StringComparer.OrdinalIgnoreCase)),
                     })
                     .ToArray();
-                foreach (var summary in summaries)
-                {
-                    _library.RecordHistory(
-                        row.RootPath,
-                        "DLL detected",
-                        summary.Family,
-                        summary.Version);
-                }
+                TryRecordHistoryBatch(
+                    row.RootPath,
+                    "DLL detected",
+                    summaries,
+                    summary => (summary.Family, summary.Version, null),
+                    alertOnError: true);
             }
 
             _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesOperation14", "Reloaded {0}; found {1} supported DLL file{2}.", row.Name, scans[0].Scan.Dlls.Count, Plural(scans[0].Scan.Dlls.Count));
@@ -1600,15 +1910,54 @@ public sealed partial class MainWindow : Window
         return false;
     }
 
+    private string? TryRecordHistoryBatch<T>(
+        string rootPath,
+        string eventType,
+        IEnumerable<T> items,
+        Func<T, (string AssetType, string? Version, string? Detail)> describe,
+        bool alertOnError = false)
+    {
+        if (_library is null)
+        {
+            return null;
+        }
+        var list = items.ToList();
+        if (list.Count == 0)
+        {
+            return null;
+        }
+        var normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
+        var entries = list.Select(item =>
+        {
+            var (assetType, version, detail) = describe(item);
+            return new GameHistoryState
+            {
+                RootPath = normalizedRoot,
+                EventTimeUtc = DateTimeOffset.UtcNow,
+                EventType = eventType,
+                AssetType = assetType.Trim(),
+                Version = version?.Trim() ?? string.Empty,
+                Detail = detail ?? string.Empty,
+            };
+        }).ToArray();
+        try
+        {
+            _library.RecordHistoryBatch(entries);
+            return null;
+        }
+        catch (Exception error)
+        {
+            if (alertOnError)
+            {
+                AddAlert("Warning", LanguageAppearance.Format("Linux_HistorySaveFailed", "History could not be saved: {0}", error.Message));
+            }
+            return error.Message;
+        }
+    }
+
     private TextBox FindRequiredTextBox(string name) =>
         this.FindControl<TextBox>(name)
         ?? throw new InvalidOperationException($"Required text box '{name}' is missing.");
-
-    private static string[] ParseLines(string? value) =>
-        (value ?? string.Empty)
-            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(line => !string.IsNullOrWhiteSpace(line))
-            .ToArray();
 
     private static string NormalizeExistingDirectory(string value, bool allowMissing = false)
     {
@@ -1662,7 +2011,7 @@ public sealed partial class MainWindow : Window
         return value.Length == 1 ? home : Path.Combine(home, value[2..]);
     }
 
-    private static string Plural(int count) => count == 1 ? string.Empty : "s";
+    private static string Plural(int count) => DialogUi.Plural(count);
 
     private enum ManualImportKind
     {

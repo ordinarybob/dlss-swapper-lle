@@ -95,6 +95,10 @@ Game updates, file verification and anti-cheat systems may reject modified DLLs.
 | Windows x64 | Windows 10 build 19041 or newer | Steam, GOG, Epic, Ubisoft Connect, Xbox App, Battle.net and manual imports |
 | Linux x64 | glibc 2.38 or newer and a desktop session for the GUI | Native/Flatpak Steam, Legendary/Heroic, supported launchers in configured Wine prefixes and manual imports |
 
+Linux signature verification checks cryptographic chains offline (`-ignore-crl`)
+against the bundled root snapshot and falls back to system `osslsigncode` if the
+bundled OpenSSL requires a newer glibc than the host.
+
 See the [Linux guide](linux/README.md) for
 dependencies, launcher setup and Windows-only controls.
 

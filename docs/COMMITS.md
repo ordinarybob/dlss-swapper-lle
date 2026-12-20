@@ -25,7 +25,7 @@ The [feature list](FEATURE_CLUSTERS.md) groups these commits by functionality.
 18. [159e230](https://github.com/ordinarybob/dlss-swapper-lle/commit/159e23075cda300a3cfcd7235b274e3d686d2c72) — Change the number of simultaneous game scans without restarting.
 19. [95ede66](https://github.com/ordinarybob/dlss-swapper-lle/commit/95ede6689505fc1630ba893e8343d38ad9db6ecb) — Cache scans that find no supported DLLs.
 20. [40f3bf1](https://github.com/ordinarybob/dlss-swapper-lle/commit/40f3bf1b23867c2c4113df6fff50922cd5a4a794) — Add the first-start HDD storage option.
-21. [f3fdb30](https://github.com/ordinarybob/dlss-swapper-lle/commit/f3fdb30f89d8d394af70fccf68f11934472ee945) — Index game assets from NTFS metadata.
+21. [f3fdb30](https://github.com/ordinarybob/dlss-swapper-lle/commit/f3fdb30f89d8d394af70fccf68f11934472ee945) — Index game assets from NTFS metadata. _(Clarification: NTFS metadata indexing is not present in the shipped code; it was superseded by managed `FileSystemEnumerable` traversal with an adaptive pattern DAG/trie.)_
 22. [dc2237a](https://github.com/ordinarybob/dlss-swapper-lle/commit/dc2237affc2fb660beea90278cb9f3149ad4d824) — Reuse game-folder listings across DLL scans.
 23. [3e19518](https://github.com/ordinarybob/dlss-swapper-lle/commit/3e195186fbc83cd62c1272e4003c5faef600acf3) — Keep initial game loading responsive.
 24. [5c6780a](https://github.com/ordinarybob/dlss-swapper-lle/commit/5c6780a6aa9e24955cb85c3d770c72e62f249f29) — Honor configured scan concurrency.

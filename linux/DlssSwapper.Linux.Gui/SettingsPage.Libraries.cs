@@ -75,6 +75,7 @@ public sealed partial class SettingsPage
                 state.LibrarySelection = entries;
             });
             LibrarySelectionChanged = true;
+            DiscoverySettingsChanged = true;
             if (_liveSettings) Changed?.Invoke();
             _validation.Text = LanguageAppearance.Get("Linux_SettingsWindow_Libraries_175", "Library selection saved. Disabling a library does not remove its saved data.");
         }

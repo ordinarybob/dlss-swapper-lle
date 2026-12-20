@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using DlssSwapper.Linux.Cli.Platform;
 
 namespace DlssSwapper.Linux.Cli.Core;
@@ -171,77 +172,334 @@ public sealed partial class LinuxLibraryState
 
 public sealed class LibraryStateStore
 {
+    public const int MaxHistoryEntries = 5000;
+
     private byte[]? _loadedBytes;
+    private byte[]? _loadedDiscoveryBytes;
+    private byte[]? _loadedHistoryBytes;
     private bool _loadFailed;
+    private bool _discoveryLoadFailed;
+    private bool _historyLoadFailed;
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
     };
+    private static readonly JsonSerializerOptions StateFileSerializerOptions = CreateStateFileSerializerOptions();
 
     public LibraryStateStore(string? stateDirectory = null)
     {
         StateDirectory = Path.GetFullPath(stateDirectory ?? GetDefaultStateDirectory());
         StatePath = Path.Combine(StateDirectory, "state.json");
+        DiscoveryCachePath = Path.Combine(StateDirectory, "discovery-cache.json");
+        HistoryPath = Path.Combine(StateDirectory, "history.json");
     }
 
     public string StateDirectory { get; }
 
     public string StatePath { get; }
 
+    public string DiscoveryCachePath { get; }
+
+    public string HistoryPath { get; }
+
     public LinuxLibraryState Load()
     {
         _loadFailed = true;
+        _discoveryLoadFailed = false;
+        _historyLoadFailed = false;
+        byte[]? stateBytes = null;
+        byte[]? discoveryBytes = null;
+        byte[]? historyBytes = null;
+
+        LinuxLibraryState state;
         if (!File.Exists(StatePath))
         {
-            _loadedBytes = null;
-            _loadFailed = false;
-            return Normalize(new LinuxLibraryState());
+            state = new LinuxLibraryState();
+        }
+        else
+        {
+            try
+            {
+                stateBytes = File.ReadAllBytes(StatePath);
+                state = JsonSerializer.Deserialize<LinuxLibraryState>(stateBytes, SerializerOptions)
+                    ?? throw new InvalidDataException("The Linux library state is empty.");
+            }
+            catch (JsonException exception)
+            {
+                throw new InvalidDataException(
+                    $"The Linux library state is invalid JSON: {StatePath}",
+                    exception);
+            }
         }
 
+        if (File.Exists(DiscoveryCachePath))
+        {
+            _discoveryLoadFailed = true;
+            try
+            {
+                discoveryBytes = File.ReadAllBytes(DiscoveryCachePath);
+                state.DiscoverySnapshot = JsonSerializer.Deserialize<DiscoverySnapshot?>(discoveryBytes, SerializerOptions);
+            }
+            catch (JsonException exception)
+            {
+                throw new InvalidDataException(
+                    $"The Linux discovery cache is invalid JSON: {DiscoveryCachePath}",
+                    exception);
+            }
+        }
+
+        if (File.Exists(HistoryPath))
+        {
+            _historyLoadFailed = true;
+            try
+            {
+                historyBytes = File.ReadAllBytes(HistoryPath);
+                state.GameHistory = JsonSerializer.Deserialize<List<GameHistoryState>>(historyBytes, SerializerOptions)
+                    ?? throw new InvalidDataException($"The Linux history file is empty: {HistoryPath}");
+            }
+            catch (JsonException exception)
+            {
+                throw new InvalidDataException(
+                    $"The Linux history file is invalid JSON: {HistoryPath}",
+                    exception);
+            }
+        }
+
+        var normalized = Normalize(state);
+        _loadedBytes = stateBytes;
+        _loadedDiscoveryBytes = discoveryBytes;
+        _loadedHistoryBytes = historyBytes;
+        _loadFailed = false;
+        _discoveryLoadFailed = false;
+        _historyLoadFailed = false;
+        return normalized;
+    }
+
+    public void Save(LinuxLibraryState state) =>
+        SaveInternal(state, out _, out _, out _, out _);
+
+    internal void SaveInternal(
+        LinuxLibraryState state,
+        out byte[] stateBytes,
+        out byte[]? discoveryBytes,
+        out byte[]? historyBytes,
+        out List<GameHistoryState> persistedHistory)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (_loadFailed || _discoveryLoadFailed || _historyLoadFailed)
+        {
+            throw new InvalidOperationException("Saved library data could not be read. It has not been overwritten.");
+        }
+
+        var normalized = Normalize(state);
+        using var coordination = AcquireCoordinationLock();
+        EnsureStateNotReset();
+        Directory.CreateDirectory(StateDirectory);
+
+        // Keep the lock file: deleting it can let two processes lock different files.
+        // The lock serializes this application's check-and-replace, not external editors.
+        using var writeLock = AcquireWriteLock();
+        var currentStateBytes = ReadBytesIfExists(StatePath);
+        if (!BytesEqual(_loadedBytes, currentStateBytes))
+        {
+            throw new IOException("Saved library data changed in another instance. Reopen the app or retry the CLI command before saving; no changes were overwritten.");
+        }
+
+        var currentDiscoveryBytes = ReadBytesIfExists(DiscoveryCachePath);
+        if (!BytesEqual(_loadedDiscoveryBytes, currentDiscoveryBytes))
+        {
+            throw new IOException("Saved discovery cache changed in another instance. Reopen the app or retry the CLI command before saving; no changes were overwritten.");
+        }
+
+        var currentHistoryBytes = ReadBytesIfExists(HistoryPath);
+        if (!BytesEqual(_loadedHistoryBytes, currentHistoryBytes))
+        {
+            throw new IOException("Saved history changed in another instance. Reopen the app or retry the CLI command before saving; no changes were overwritten.");
+        }
+
+        stateBytes = SerializeState(normalized);
+        discoveryBytes = SerializeDiscoverySnapshot(normalized.DiscoverySnapshot);
+        persistedHistory = CapHistory(normalized.GameHistory);
+        historyBytes = persistedHistory.Count == 0 && _loadedHistoryBytes is null
+            ? null
+            : SerializeHistoryBytes(persistedHistory);
+
+        // Write split sibling files before stripping legacy embedded fields from state.json.
+        CommitDiscoveryBytes(discoveryBytes);
+        CommitHistoryBytes(historyBytes);
+
+        if (_loadedBytes is null || !BytesEqual(_loadedBytes, stateBytes))
+        {
+            WriteAtomic(StatePath, stateBytes);
+            _loadedBytes = stateBytes;
+        }
+    }
+
+    public void SaveDiscoverySnapshot(DiscoverySnapshot? snapshot) =>
+        SaveDiscoverySnapshotInternal(snapshot, out _);
+
+    internal void SaveDiscoverySnapshotInternal(DiscoverySnapshot? snapshot, out byte[]? discoveryBytes)
+    {
+        if (_loadFailed || _discoveryLoadFailed)
+        {
+            throw new InvalidOperationException("Saved library data could not be read. It has not been overwritten.");
+        }
+
+        using var coordination = AcquireCoordinationLock();
+        EnsureStateNotReset();
+        Directory.CreateDirectory(StateDirectory);
+        using var writeLock = AcquireWriteLock();
+        var currentDiscoveryBytes = ReadBytesIfExists(DiscoveryCachePath);
+        if (!BytesEqual(_loadedDiscoveryBytes, currentDiscoveryBytes))
+        {
+            throw new IOException("Saved discovery cache changed in another instance. Reopen the app or retry the CLI command before saving; no changes were overwritten.");
+        }
+
+        discoveryBytes = SerializeDiscoverySnapshot(snapshot);
+        CommitDiscoveryBytes(discoveryBytes);
+    }
+
+    public void SaveHistory(IEnumerable<GameHistoryState> entries) =>
+        SaveHistoryInternal(entries, out _, out _);
+
+    internal void SaveHistoryInternal(
+        IEnumerable<GameHistoryState> entries,
+        out byte[]? historyBytes,
+        out List<GameHistoryState> persistedHistory)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        if (_loadFailed || _historyLoadFailed)
+        {
+            throw new InvalidOperationException("Saved library data could not be read. It has not been overwritten.");
+        }
+
+        persistedHistory = NormalizeAndCapHistory(entries);
+        using var coordination = AcquireCoordinationLock();
+        EnsureStateNotReset();
+        Directory.CreateDirectory(StateDirectory);
+        using var writeLock = AcquireWriteLock();
+        var currentHistoryBytes = ReadBytesIfExists(HistoryPath);
+        if (!BytesEqual(_loadedHistoryBytes, currentHistoryBytes))
+        {
+            throw new IOException("Saved history changed in another instance. Reopen the app or retry the CLI command before saving; no changes were overwritten.");
+        }
+
+        historyBytes = persistedHistory.Count == 0 && _loadedHistoryBytes is null
+            ? null
+            : SerializeHistoryBytes(persistedHistory);
+        CommitHistoryBytes(historyBytes);
+    }
+
+    public void RecordHistoryBatch(IEnumerable<GameHistoryState> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var batch = entries.ToArray();
+        if (batch.Length == 0) return;
+        if (_loadFailed || _historyLoadFailed)
+        {
+            throw new InvalidOperationException("Saved library data could not be read. It has not been overwritten.");
+        }
+
+        var normalizedBatch = NormalizeHistoryEntries(batch);
+        using var coordination = AcquireCoordinationLock();
+        EnsureStateNotReset();
+        Directory.CreateDirectory(StateDirectory);
+        using var writeLock = AcquireWriteLock();
+        var currentHistoryBytes = ReadBytesIfExists(HistoryPath);
+        if (!BytesEqual(_loadedHistoryBytes, currentHistoryBytes))
+        {
+            throw new IOException("Saved history changed in another instance. Reopen the app or retry the CLI command before saving; no changes were overwritten.");
+        }
+
+        var existing = LoadExistingHistoryForBatch(currentHistoryBytes);
+        normalizedBatch.AddRange(existing);
+        var capped = NormalizeAndCapHistory(normalizedBatch);
+        var historyBytes = SerializeHistoryBytes(capped);
+        CommitHistoryBytes(historyBytes);
+    }
+
+    private List<GameHistoryState> LoadExistingHistoryForBatch(byte[]? currentHistoryBytes)
+    {
+        if (currentHistoryBytes is not null)
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<List<GameHistoryState>>(currentHistoryBytes, SerializerOptions)
+                    ?? throw new InvalidDataException($"The Linux history file is empty: {HistoryPath}");
+            }
+            catch (JsonException exception)
+            {
+                _historyLoadFailed = true;
+                throw new InvalidDataException(
+                    $"The Linux history file is invalid JSON: {HistoryPath}",
+                    exception);
+            }
+        }
+
+        var stateBytes = ReadBytesIfExists(StatePath);
+        if (stateBytes is null) return [];
         try
         {
-            var bytes = File.ReadAllBytes(StatePath);
-            var state = JsonSerializer.Deserialize<LinuxLibraryState>(bytes, SerializerOptions)
-                ?? throw new InvalidDataException("The Linux library state is empty.");
-            var normalized = Normalize(state);
-            _loadedBytes = bytes;
-            _loadFailed = false;
-            return normalized;
+            var legacyState = JsonSerializer.Deserialize<LinuxLibraryState>(stateBytes, SerializerOptions);
+            return legacyState?.GameHistory ?? [];
         }
         catch (JsonException exception)
         {
+            _loadFailed = true;
             throw new InvalidDataException(
                 $"The Linux library state is invalid JSON: {StatePath}",
                 exception);
         }
     }
 
-    public void Save(LinuxLibraryState state)
+    private void CommitDiscoveryBytes(byte[]? discoveryBytes)
     {
-        ArgumentNullException.ThrowIfNull(state);
-        var normalized = Normalize(state);
-        if (_loadFailed)
+        if (discoveryBytes is null)
         {
-            throw new InvalidOperationException("Saved library data could not be read. It has not been overwritten.");
-        }
-        using var coordination = AcquireCoordinationLock();
-        Directory.CreateDirectory(StateDirectory);
+            if (_loadedDiscoveryBytes is not null || File.Exists(DiscoveryCachePath))
+            {
+                if (File.Exists(DiscoveryCachePath))
+                {
+                    File.Delete(DiscoveryCachePath);
+                }
 
-        // Keep the lock file: deleting it can let two processes lock different files.
-        // The lock serializes this application's check-and-replace, not external editors.
-        using var writeLock = AcquireWriteLock();
-        var currentBytes = File.Exists(StatePath) ? File.ReadAllBytes(StatePath) : null;
-        if ((_loadedBytes is null) != (currentBytes is null)
-            || (_loadedBytes is not null && !currentBytes!.AsSpan().SequenceEqual(_loadedBytes)))
+                _loadedDiscoveryBytes = null;
+            }
+
+            return;
+        }
+
+        if (!BytesEqual(_loadedDiscoveryBytes, discoveryBytes))
+        {
+            WriteAtomic(DiscoveryCachePath, discoveryBytes);
+            _loadedDiscoveryBytes = discoveryBytes;
+        }
+    }
+
+    private void CommitHistoryBytes(byte[]? historyBytes)
+    {
+        if (historyBytes is null) return;
+        if (!BytesEqual(_loadedHistoryBytes, historyBytes))
+        {
+            WriteAtomic(HistoryPath, historyBytes);
+            _loadedHistoryBytes = historyBytes;
+        }
+    }
+
+    private void EnsureStateNotReset()
+    {
+        if (_loadedBytes is not null && !File.Exists(StatePath))
         {
             throw new IOException("Saved library data changed in another instance. Reopen the app or retry the CLI command before saving; no changes were overwritten.");
         }
+    }
 
+    private void WriteAtomic(string targetPath, byte[] bytes)
+    {
         var temporaryPath = Path.Combine(
             StateDirectory,
-            $".{Path.GetFileName(StatePath)}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp");
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(normalized, SerializerOptions);
+            $".{Path.GetFileName(targetPath)}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp");
         try
         {
             using (var stream = new FileStream(
@@ -263,8 +521,7 @@ public sealed class LibraryStateStore
                     UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
 
-            File.Move(temporaryPath, StatePath, overwrite: true);
-            _loadedBytes = bytes;
+            File.Move(temporaryPath, targetPath, overwrite: true);
         }
         finally
         {
@@ -273,6 +530,103 @@ public sealed class LibraryStateStore
                 File.Delete(temporaryPath);
             }
         }
+    }
+
+    internal static byte[] SerializeState(LinuxLibraryState state) =>
+        JsonSerializer.SerializeToUtf8Bytes(state, StateFileSerializerOptions);
+
+    internal static LinuxLibraryState DeserializeState(byte[] bytes) =>
+        JsonSerializer.Deserialize<LinuxLibraryState>(bytes, SerializerOptions)!;
+
+    internal static byte[]? SerializeDiscoverySnapshot(DiscoverySnapshot? snapshot) =>
+        snapshot is null ? null : JsonSerializer.SerializeToUtf8Bytes(snapshot, SerializerOptions);
+
+    internal static DiscoverySnapshot? DeserializeDiscoverySnapshot(byte[]? bytes) =>
+        bytes is null ? null : JsonSerializer.Deserialize<DiscoverySnapshot?>(bytes, SerializerOptions);
+
+    internal static byte[]? SerializeHistory(List<GameHistoryState> history) =>
+        history.Count == 0 ? null : SerializeHistoryBytes(history);
+
+    internal static byte[] SerializeHistoryBytes(List<GameHistoryState> history) =>
+        JsonSerializer.SerializeToUtf8Bytes(history, SerializerOptions);
+
+    internal static List<GameHistoryState> DeserializeHistory(byte[]? bytes) =>
+        bytes is null ? [] : JsonSerializer.Deserialize<List<GameHistoryState>>(bytes, SerializerOptions) ?? [];
+
+    internal static List<GameHistoryState> NormalizeHistoryEntries(IEnumerable<GameHistoryState> entries)
+    {
+        var list = entries.ToList();
+        ValidateSavedRecords(list, item => item.RootPath, "history", false);
+        if (list.Any(item => string.IsNullOrWhiteSpace(item.EventType)))
+        {
+            throw new InvalidDataException("Saved history contains an entry without an event type. The saved file has not been changed.");
+        }
+
+        return list
+            .Select(history => new GameHistoryState
+            {
+                AdditionalData = history.AdditionalData is null
+                    ? null
+                    : new Dictionary<string, JsonElement>(history.AdditionalData),
+                RootPath = NormalizeStatePath(history.RootPath),
+                EventTimeUtc = history.EventTimeUtc,
+                EventType = history.EventType.Trim(),
+                AssetType = history.AssetType?.Trim() ?? string.Empty,
+                Version = history.Version?.Trim() ?? string.Empty,
+                Detail = history.Detail ?? string.Empty,
+            })
+            .ToList();
+    }
+
+    internal static List<GameHistoryState> NormalizeAndCapHistory(IEnumerable<GameHistoryState> entries) =>
+        CapHistory(NormalizeHistoryEntries(entries).OrderByDescending(history => history.EventTimeUtc).ToList());
+
+    internal static List<GameHistoryState> CapHistory(List<GameHistoryState> orderedHistory) =>
+        orderedHistory.Count <= MaxHistoryEntries
+            ? orderedHistory
+            : orderedHistory.Take(MaxHistoryEntries).ToList();
+
+    internal static DiscoverySnapshot? CloneDiscoverySnapshot(DiscoverySnapshot? snapshot) =>
+        snapshot is null
+            ? null
+            : new DiscoverySnapshot
+            {
+                Scans = snapshot.Scans?.ToList() ?? [],
+                SteamGames = snapshot.SteamGames?.ToList() ?? [],
+                ProviderGames = snapshot.ProviderGames?.ToList() ?? [],
+                SavedAtUtc = snapshot.SavedAtUtc,
+                AdditionalData = snapshot.AdditionalData is null
+                    ? null
+                    : new Dictionary<string, JsonElement>(snapshot.AdditionalData),
+            };
+
+    private static byte[]? ReadBytesIfExists(string path) =>
+        File.Exists(path) ? File.ReadAllBytes(path) : null;
+
+    private static bool BytesEqual(byte[]? left, byte[]? right) =>
+        (left is null && right is null)
+        || (left is not null && right is not null && left.AsSpan().SequenceEqual(right));
+
+    private static JsonSerializerOptions CreateStateFileSerializerOptions()
+    {
+        var resolver = new DefaultJsonTypeInfoResolver();
+        resolver.Modifiers.Add(typeInfo =>
+        {
+            if (typeInfo.Type != typeof(LinuxLibraryState)) return;
+            foreach (var property in typeInfo.Properties)
+            {
+                if (!property.IsExtensionData
+                    && (string.Equals(property.Name, "discoverySnapshot", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(property.Name, "gameHistory", StringComparison.OrdinalIgnoreCase)))
+                {
+                    property.ShouldSerialize = static (_, _) => false;
+                }
+            }
+        });
+        return new JsonSerializerOptions(SerializerOptions)
+        {
+            TypeInfoResolver = resolver,
+        };
     }
 
     internal FileStream AcquireWriteLock()
@@ -295,7 +649,11 @@ public sealed class LibraryStateStore
         if (OperatingSystem.IsWindows()) identity = identity.ToUpperInvariant();
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(identity)));
-        var mutex = new Mutex(false, "LLE.LibraryState." + hash);
+        var mutex = new Mutex(false, "LLE.LibraryState." + hash, new NamedWaitHandleOptions
+        {
+            CurrentUserOnly = true,
+            CurrentSessionOnly = false,
+        });
         var acquired = false;
         try
         {
@@ -569,18 +927,122 @@ public sealed class PersistentLibrary
 {
     private readonly LibraryStateStore _store;
     private readonly object _stateLock = new();
-    private byte[] _committedState;
+    private LinuxLibraryState _state;
+    private byte[] _committedStateBytes;
+    private byte[]? _committedDiscoveryBytes;
+    private byte[]? _committedHistoryBytes;
 
     public PersistentLibrary(LibraryStateStore store)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        State = store.Load();
-        _committedState = JsonSerializer.SerializeToUtf8Bytes(State);
+        _state = store.Load();
+        _committedStateBytes = LibraryStateStore.SerializeState(_state);
+        _committedDiscoveryBytes = LibraryStateStore.SerializeDiscoverySnapshot(_state.DiscoverySnapshot);
+        _committedHistoryBytes = LibraryStateStore.SerializeHistory(_state.GameHistory);
     }
 
-    public LinuxLibraryState State { get; private set; }
+    public LinuxLibraryState State
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _state;
+            }
+        }
+        private set
+        {
+            lock (_stateLock)
+            {
+                _state = value;
+            }
+        }
+    }
 
     public string StateDirectory => _store.StateDirectory;
+
+    public string[] GetIgnoredPathsSnapshot()
+    {
+        lock (_stateLock)
+        {
+            return _state.IgnoredPaths.ToArray();
+        }
+    }
+
+    public PerformanceLimits GetPerformanceSnapshot()
+    {
+        lock (_stateLock)
+        {
+            return _state.Performance;
+        }
+    }
+
+    public bool GetHddModeSnapshot()
+    {
+        lock (_stateLock)
+        {
+            return _state.HddMode;
+        }
+    }
+
+    public string[] GetCustomScanPatternsSnapshot()
+    {
+        lock (_stateLock)
+        {
+            return _state.CustomScanPatterns.ToArray();
+        }
+    }
+
+    public DiscoverySnapshot? GetDiscoverySnapshot()
+    {
+        lock (_stateLock)
+        {
+            return LibraryStateStore.CloneDiscoverySnapshot(_state.DiscoverySnapshot);
+        }
+    }
+
+    public void ReloadFromDisk()
+    {
+        lock (_stateLock)
+        {
+            var loaded = _store.Load();
+            _state = loaded;
+            _committedStateBytes = LibraryStateStore.SerializeState(loaded);
+            _committedDiscoveryBytes = LibraryStateStore.SerializeDiscoverySnapshot(loaded.DiscoverySnapshot);
+            _committedHistoryBytes = LibraryStateStore.SerializeHistory(loaded.GameHistory);
+        }
+    }
+
+    public void SaveDiscoverySnapshot(DiscoverySnapshot? snapshot)
+    {
+        lock (_stateLock)
+        {
+            _store.SaveDiscoverySnapshotInternal(snapshot, out var discoveryBytes);
+            _state.DiscoverySnapshot = snapshot;
+            _committedDiscoveryBytes = discoveryBytes;
+        }
+    }
+
+    public void UpdateDiscoverySnapshot(Func<DiscoverySnapshot?, DiscoverySnapshot?> update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        lock (_stateLock)
+        {
+            var next = update(LibraryStateStore.CloneDiscoverySnapshot(_state.DiscoverySnapshot));
+            _store.SaveDiscoverySnapshotInternal(next, out var discoveryBytes);
+            _state.DiscoverySnapshot = next;
+            _committedDiscoveryBytes = discoveryBytes;
+        }
+    }
+
+    internal TResult ReadState<TResult>(Func<LinuxLibraryState, TResult> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        lock (_stateLock)
+        {
+            return read(_state);
+        }
+    }
 
     public TResult UpdateState<TResult>(Func<LinuxLibraryState, TResult> update)
     {
@@ -589,7 +1051,7 @@ public sealed class PersistentLibrary
         {
             try
             {
-                var result = update(State);
+                var result = update(_state);
                 Save();
                 return result;
             }
@@ -810,7 +1272,7 @@ public sealed class PersistentLibrary
         lock (_stateLock)
         {
             var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
-            return State.GameHistory
+            return _state.GameHistory
                 .Where(item => PathComparers.FileSystemPath.Equals(item.RootPath, normalized))
                 .OrderByDescending(item => item.EventTimeUtc)
                 .ToArray();
@@ -828,9 +1290,9 @@ public sealed class PersistentLibrary
         ArgumentNullException.ThrowIfNull(assetType);
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(detail);
-        lock (_stateLock)
-        {
-            State.GameHistory.Add(new GameHistoryState
+        RecordHistoryBatch(
+        [
+            new GameHistoryState
             {
                 RootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath)),
                 EventTimeUtc = DateTimeOffset.UtcNow,
@@ -838,9 +1300,8 @@ public sealed class PersistentLibrary
                 AssetType = assetType.Trim(),
                 Version = version.Trim(),
                 Detail = detail,
-            });
-            Save();
-        }
+            },
+        ]);
     }
 
     public void RecordOperationHistory(IReadOnlyList<OperationResult> results, string eventType)
@@ -856,8 +1317,23 @@ public sealed class PersistentLibrary
             AssetType = result.Family.Trim(),
             Version = result.Message.Trim(),
             Detail = result.Target,
-        }).ToArray();
-        UpdateState(state => state.GameHistory.AddRange(entries));
+        });
+        RecordHistoryBatch(entries);
+    }
+
+    public void RecordHistoryBatch(IEnumerable<GameHistoryState> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var batch = entries.ToArray();
+        if (batch.Length == 0) return;
+        var normalizedBatch = LibraryStateStore.NormalizeHistoryEntries(batch);
+        lock (_stateLock)
+        {
+            var combined = normalizedBatch.Concat(_state.GameHistory);
+            _store.SaveHistoryInternal(combined, out var historyBytes, out var persistedHistory);
+            _state.GameHistory = persistedHistory;
+            _committedHistoryBytes = historyBytes;
+        }
     }
 
     public void RemoveGameState(string rootPath)
@@ -865,9 +1341,9 @@ public sealed class PersistentLibrary
         lock (_stateLock)
         {
             var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
-            var changed = State.GamePreferences.RemoveAll(item =>
+            var changed = _state.GamePreferences.RemoveAll(item =>
                     PathComparers.FileSystemPath.Equals(item.RootPath, normalized)) > 0;
-            changed |= State.GameHistory.RemoveAll(item =>
+            changed |= _state.GameHistory.RemoveAll(item =>
                     PathComparers.FileSystemPath.Equals(item.RootPath, normalized)) > 0;
             SaveWhenChanged(changed);
         }
@@ -879,13 +1355,20 @@ public sealed class PersistentLibrary
         {
             try
             {
-                var candidate = JsonSerializer.Deserialize<LinuxLibraryState>(
-                    JsonSerializer.SerializeToUtf8Bytes(State))!;
-                LibraryStateStore.Normalize(candidate);
-                var committed = JsonSerializer.SerializeToUtf8Bytes(candidate);
-                _store.Save(candidate);
-                State = candidate;
-                _committedState = committed;
+                _store.SaveInternal(
+                    _state,
+                    out var stateBytes,
+                    out var discoveryBytes,
+                    out var historyBytes,
+                    out var persistedHistory);
+                if (_state.GameHistory.Count > LibraryStateStore.MaxHistoryEntries)
+                {
+                    _state.GameHistory = persistedHistory;
+                }
+
+                _committedStateBytes = stateBytes;
+                _committedDiscoveryBytes = discoveryBytes;
+                _committedHistoryBytes = historyBytes;
             }
             catch
             {
@@ -895,16 +1378,20 @@ public sealed class PersistentLibrary
         }
     }
 
-    private void RestoreCommittedState() =>
-        State = JsonSerializer.Deserialize<LinuxLibraryState>(_committedState)!;
+    private void RestoreCommittedState()
+    {
+        var restored = LibraryStateStore.DeserializeState(_committedStateBytes);
+        restored.DiscoverySnapshot = LibraryStateStore.DeserializeDiscoverySnapshot(_committedDiscoveryBytes);
+        restored.GameHistory = LibraryStateStore.DeserializeHistory(_committedHistoryBytes);
+        _state = restored;
+    }
 
     public void ResetLocalData(string? cacheDirectory = null)
     {
         lock (_stateLock)
         {
             new LocalDataResetService(_store, cacheDirectory).Reset();
-            State = _store.Load();
-            _committedState = JsonSerializer.SerializeToUtf8Bytes(State);
+            ReloadFromDisk();
         }
     }
 

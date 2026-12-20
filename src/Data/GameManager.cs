@@ -23,8 +23,9 @@ internal partial class GameManager : ObservableObject
 {
     public static GameManager Instance { get; private set; } = new GameManager();
 
-    // The locked list serves workers; the observable collection is updated only on the UI thread.
+    // The locked list and ID index serve workers; the observable collection is updated only on the UI thread.
     List<Game> _synchronisedAllGames = new List<Game>();
+    readonly Dictionary<string, Game> _gamesById = new(StringComparer.Ordinal);
     ObservableCollection<Game> _allGames { get; } = new ObservableCollection<Game>();
 
     public CollectionViewSource GroupedGameCollectionViewSource { get; init; }
@@ -47,6 +48,9 @@ internal partial class GameManager : ObservableObject
     readonly SemaphoreSlim _loadGate = new(1, 1);
     readonly List<Action> _pendingUiChanges = new();
     bool _batchUiChanges;
+    long _libraryGeneration;
+    long _activeCacheLoadGeneration;
+    Dictionary<string, List<GameAsset>>? _cachedAssetsByGameId;
 
     static bool IsVisibleForSwappableFilter(Game game, bool hideNonDLSSGames)
     {
@@ -250,12 +254,36 @@ internal partial class GameManager : ObservableObject
     {
         var loadStopwatch = Stopwatch.StartNew();
         await _loadGate.WaitAsync().ConfigureAwait(false);
+        var loadGeneration = Volatile.Read(ref _libraryGeneration);
+        Volatile.Write(ref _activeCacheLoadGeneration, loadGeneration);
         BeginUiBatch();
         try
         {
+            try
+            {
+                List<GameAsset> allAssets;
+                using (await Database.Instance.Mutex.LockAsync().ConfigureAwait(false))
+                {
+                    allAssets = await Database.Instance.Connection.Table<GameAsset>().ToListAsync().ConfigureAwait(false);
+                }
+
+                _cachedAssetsByGameId = allAssets
+                    .GroupBy(static asset => asset.Id, StringComparer.Ordinal)
+                    .ToDictionary(static group => group.Key, static group => group.ToList(), StringComparer.Ordinal);
+            }
+            catch (Exception err)
+            {
+                _cachedAssetsByGameId = null;
+                Logger.Error(err, "Unable to preload cached game assets; falling back to per-game cache reads.");
+            }
 
             foreach (var gameLibraryEnum in GameManager.Instance.GetGameLibraries(true))
             {
+                if (Volatile.Read(ref _libraryGeneration) != loadGeneration)
+                {
+                    break;
+                }
+
                 var gameLibrary = IGameLibrary.GetGameLibrary(gameLibraryEnum);
                 if (gameLibrary.IsEnabled)
                 {
@@ -265,6 +293,7 @@ internal partial class GameManager : ObservableObject
         }
         finally
         {
+            _cachedAssetsByGameId = null;
             await EndUiBatchAsync().ConfigureAwait(false);
             _loadGate.Release();
             Logger.Info(
@@ -276,14 +305,29 @@ internal partial class GameManager : ObservableObject
     internal async Task AddCachedGamesAsync<TGame>(IEnumerable<TGame> games)
         where TGame : Game
     {
+        var cachedAssetsByGameId = _cachedAssetsByGameId;
+        var loadGeneration = Volatile.Read(ref _activeCacheLoadGeneration);
         foreach (var game in games)
         {
+            if (cachedAssetsByGameId is not null && Volatile.Read(ref _libraryGeneration) != loadGeneration)
+            {
+                return;
+            }
+
             if (game.IsInIgnoredPath())
             {
                 continue;
             }
 
-            await game.LoadGameAssetsFromCacheAsync().ConfigureAwait(false);
+            if (cachedAssetsByGameId is not null)
+            {
+                game.HydrateCachedAssets(cachedAssetsByGameId.GetValueOrDefault(game.ID));
+            }
+            else
+            {
+                await game.LoadGameAssetsFromCacheAsync().ConfigureAwait(false);
+            }
+
             AddGame(game);
         }
     }
@@ -298,6 +342,7 @@ internal partial class GameManager : ObservableObject
         await _loadGate.WaitAsync().ConfigureAwait(false);
         try
         {
+            var loadGeneration = Volatile.Read(ref _libraryGeneration);
             BeginUiBatch();
             GameDatabaseWriteBatch.Instance.Begin();
             // Dispose the scan session before the finally block releases the
@@ -319,8 +364,19 @@ internal partial class GameManager : ObservableObject
                 var completedTask = await Task.WhenAny(tasks).ConfigureAwait(false);
                 tasks.Remove(completedTask);
 
-                foreach (var game in await completedTask.ConfigureAwait(false))
+                var libraryGames = await completedTask.ConfigureAwait(false);
+                if (Volatile.Read(ref _libraryGeneration) != loadGeneration)
                 {
+                    continue;
+                }
+
+                foreach (var game in libraryGames)
+                {
+                    if (Volatile.Read(ref _libraryGeneration) != loadGeneration)
+                    {
+                        break;
+                    }
+
                     AddGame(game);
                 }
             }
@@ -407,12 +463,16 @@ internal partial class GameManager : ObservableObject
     {
         lock (gameLock)
         {
-            if (_synchronisedAllGames.Contains(game) == true)
+            var generation = Volatile.Read(ref _libraryGeneration);
+            if (_gamesById.TryGetValue(game.ID, out var oldGame))
             {
-                var oldGame = _synchronisedAllGames.First(x => x.Equals(game));
-
                 void UpdateExistingGame()
                 {
+                    if (Volatile.Read(ref _libraryGeneration) != generation)
+                    {
+                        return;
+                    }
+
                     oldGame.UpdateFromGame(game);
                 }
 
@@ -433,6 +493,7 @@ internal partial class GameManager : ObservableObject
                 Debug.WriteLine($"Adding new game: {game.Title}");
 
                 _synchronisedAllGames.Add(game);
+                _gamesById[game.ID] = game;
 
                 // Attach an existing local cover before the card enters the UI.
                 // Artwork loading is independent of detected DLL families.
@@ -443,6 +504,11 @@ internal partial class GameManager : ObservableObject
 
                 void AddNewGame()
                 {
+                    if (Volatile.Read(ref _libraryGeneration) != generation)
+                    {
+                        return;
+                    }
+
                     _allGames.Add(game);
 
                     if (scrollIntoView)
@@ -469,7 +535,7 @@ internal partial class GameManager : ObservableObject
     {
         lock (gameLock)
         {
-            return _synchronisedAllGames.Contains(game);
+            return _gamesById.ContainsKey(game.ID);
         }
     }
 
@@ -483,10 +549,17 @@ internal partial class GameManager : ObservableObject
 
     async Task EndUiBatchAsync()
     {
-        await FlushPendingUiChangesAsync().ConfigureAwait(false);
-        lock (gameLock)
+        while (true)
         {
-            _batchUiChanges = false;
+            await FlushPendingUiChangesAsync().ConfigureAwait(false);
+            lock (gameLock)
+            {
+                if (_pendingUiChanges.Count == 0)
+                {
+                    _batchUiChanges = false;
+                    return;
+                }
+            }
         }
     }
 
@@ -531,7 +604,14 @@ internal partial class GameManager : ObservableObject
     {
         lock (gameLock)
         {
-            _synchronisedAllGames.Remove(game);
+            if (_gamesById.Remove(game.ID, out var existing))
+            {
+                _synchronisedAllGames.Remove(existing);
+            }
+            else
+            {
+                _synchronisedAllGames.Remove(game);
+            }
 
             App.CurrentApp.RunOnUIThread(() =>
             {
@@ -542,15 +622,29 @@ internal partial class GameManager : ObservableObject
 
     public void RemoveAllGames()
     {
-        lock (gameLock)
+        // Avoid deadlocking when called on the UI thread while a load holds _loadGate.
+        var gateAcquired = _loadGate.Wait(0);
+        try
         {
-            // TODO: Cancel loading of games here
-            _synchronisedAllGames.Clear();
-
-            App.CurrentApp.RunOnUIThread(() =>
+            lock (gameLock)
             {
-                _allGames.Clear();
-            });
+                Interlocked.Increment(ref _libraryGeneration);
+                _synchronisedAllGames.Clear();
+                _gamesById.Clear();
+                _pendingUiChanges.Clear();
+
+                App.CurrentApp.RunOnUIThread(() =>
+                {
+                    _allGames.Clear();
+                });
+            }
+        }
+        finally
+        {
+            if (gateAcquired)
+            {
+                _loadGate.Release();
+            }
         }
     }
 
@@ -630,10 +724,16 @@ internal partial class GameManager : ObservableObject
     public bool CanLaunchGame(Game game)
     {
         if (game is DLSS_Swapper.Data.ManuallyAdded.ManuallyAddedGame manual)
-            return !string.IsNullOrWhiteSpace(manual.LaunchExecutable)
-                && !DLSS_Swapper.Data.ManuallyAdded.ManualLaunchManifest.IsExcluded(manual.LaunchExecutable)
-                && manual.LaunchExecutable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                && File.Exists(manual.LaunchExecutable);
+        {
+            var executable = manual.LaunchExecutable?.Trim();
+            return !string.IsNullOrWhiteSpace(executable)
+                && Path.IsPathFullyQualified(executable)
+                && !executable.StartsWith(@"\\", StringComparison.Ordinal)
+                && !(Uri.TryCreate(executable, UriKind.Absolute, out var executableUri) && executableUri.IsUnc)
+                && !DLSS_Swapper.Data.ManuallyAdded.ManualLaunchManifest.IsExcluded(executable, game.InstallPath)
+                && executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                && File.Exists(executable);
+        }
         // Xbox App games are only valid if ApplicationId is loaded.
         if (game.GameLibrary == GameLibrary.XboxApp)
         {
@@ -675,7 +775,7 @@ internal partial class GameManager : ObservableObject
         if (game is DLSS_Swapper.Data.ManuallyAdded.ManuallyAddedGame manual)
         {
             var manifest = DLSS_Swapper.Data.ManuallyAdded.ManualLaunchManifest.Validate(
-                manual.LaunchExecutable!, manual.LaunchArguments ?? "", manual.LaunchWorkingDirectory ?? "");
+                manual.LaunchExecutable!, manual.LaunchArguments ?? "", manual.LaunchWorkingDirectory ?? "", game.InstallPath);
             var startInfo = new ProcessStartInfo(manifest.Executable)
             {
                 UseShellExecute = true,
@@ -686,7 +786,8 @@ internal partial class GameManager : ObservableObject
         }
         else if (game.GameLibrary == GameLibrary.Steam)
         {
-            await Launcher.LaunchUriAsync(new Uri($"steam://rungameid/{game.PlatformId}"));
+            var platformId = Uri.EscapeDataString(game.PlatformId);
+            await Launcher.LaunchUriAsync(new Uri($"steam://rungameid/{platformId}"));
         }
         else if (game.GameLibrary == GameLibrary.EpicGamesStore)
         {
@@ -695,7 +796,8 @@ internal partial class GameManager : ObservableObject
         }
         else if (game.GameLibrary == GameLibrary.EAApp)
         {
-            await Launcher.LaunchUriAsync(new Uri($"origin2://game/launch?offerIds={game.PlatformId}"));
+            var platformId = Uri.EscapeDataString(game.PlatformId);
+            await Launcher.LaunchUriAsync(new Uri($"origin2://game/launch?offerIds={platformId}"));
         }
         else if (game.GameLibrary == GameLibrary.XboxApp)
         {

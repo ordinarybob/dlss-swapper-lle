@@ -8,7 +8,7 @@ Windows and Linux.
 
 Reads launcher records and scans game folders in parallel. First library scan takes ~15 seconds for a 4,000-game Steam library, with cached reloads instantaneous.
 
-Adaptive Fast Scan checks known locations for supported game DLLs. Deep Scan searches complete game folders and remembers newly found DLL locations for later Fast Scans. Scan results and folder listings are reused so overlapping search patterns do not repeat the same work.
+Adaptive Fast Scan checks known locations for supported game DLLs. Deep Scan searches complete game folders using managed `FileSystemEnumerable` traversal and an adaptive pattern DAG/trie (no NTFS metadata indexing), and remembers newly found DLL locations for later Fast Scans. Scan results and folder listings are reused so overlapping search patterns do not repeat the same work.
 
 View and edit the learned folder patterns, or add custom paths for Fast Scan to search.
 

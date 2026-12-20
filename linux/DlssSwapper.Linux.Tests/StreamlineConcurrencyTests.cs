@@ -1,10 +1,12 @@
 using DLSS_Swapper.Data.Streamline;
+using Xunit;
 
 namespace DlssSwapper.Linux.Tests;
 
-internal static class StreamlineConcurrencyTests
+public sealed class StreamlineConcurrencyTests
 {
-    internal static async Task RunAsync()
+    [Fact]
+    public async Task IndependentTransactions_OverlapWhileConflictingSetsAreExcluded()
     {
         var root = Directory.CreateTempSubdirectory("lle-streamline-concurrency-");
         using var entered = new ManualResetEventSlim();
@@ -16,35 +18,39 @@ internal static class StreamlineConcurrencyTests
             var ownerDirectory = Directory.CreateDirectory(Path.Combine(root.FullName, "z-owner")).FullName;
             var otherDirectory = Directory.CreateDirectory(Path.Combine(root.FullName, "a-independent")).FullName;
             var failedDirectory = Directory.CreateDirectory(Path.Combine(root.FullName, "rollback")).FullName;
-            var name = "sl.common.dll";
+            const string name = "sl.common.dll";
             foreach (var component in new[] { name, "sl.reflex.dll" })
+            {
                 StreamlineSafetyTests.WriteDll(Path.Combine(package, component), "new");
+            }
+
             var ownerTarget = Path.Combine(ownerDirectory, name);
             var otherTarget = Path.Combine(otherDirectory, name);
             var failedTargets = new[] { name, "sl.reflex.dll" }.Select(file => Path.Combine(failedDirectory, file)).ToArray();
             foreach (var path in failedTargets.Append(ownerTarget).Append(otherTarget))
+            {
                 StreamlineSafetyTests.WriteDll(path, "old");
+            }
 
             owner = Task.Run(() => StreamlineComponentSet.UpdateExisting(package, [ownerTarget], (_, _) =>
             {
                 entered.Set();
                 if (!release.Wait(TimeSpan.FromSeconds(15))) throw new IOException("Timed out waiting for test release.");
             }));
-            Check(entered.Wait(TimeSpan.FromSeconds(10)), "First game never reached replacement.");
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(10)), "First game never reached replacement.");
 
-            // A partially acquired multi-directory lock must not leak or mutate.
             var conflict = StreamlineComponentSet.UpdateExisting(package, [otherTarget, ownerTarget]);
-            Check(!conflict.Success && StreamlineSafetyTests.ReadLabel(otherTarget) == "old", "Overlapping update changed an unlocked component.");
-            Check(!StreamlineComponentSet.RestoreOriginals([ownerTarget]).Success, "Restore overlapped an active update.");
-            Check(!StreamlineComponentSet.RecoverInterrupted(ownerDirectory).Success, "Recovery overlapped an active update.");
+            Assert.False(conflict.Success);
+            Assert.Equal("old", StreamlineSafetyTests.ReadLabel(otherTarget));
+            Assert.False(StreamlineComponentSet.RestoreOriginals([ownerTarget]).Success);
+            Assert.False(StreamlineComponentSet.RecoverInterrupted(ownerDirectory).Success);
 
             var other = await Task.Run(() => StreamlineComponentSet.UpdateExisting(package, [otherTarget]))
                 .WaitAsync(TimeSpan.FromSeconds(10));
-            Check(other.Success && !owner.IsCompleted, "Independent game was blocked by the active transaction.");
-            Check(StreamlineComponentSet.RestoreOriginals([otherTarget]).Success, "Independent restore was blocked.");
+            Assert.True(other.Success);
+            Assert.False(owner.IsCompleted);
+            Assert.True(StreamlineComponentSet.RestoreOriginals([otherTarget]).Success);
 
-            // Retain a failed rollback in a third game, then recover it while
-            // the first game's transaction is still held at its barrier.
             FileStream? held = null;
             try
             {
@@ -54,19 +60,26 @@ internal static class StreamlineConcurrencyTests
                     held = new FileStream(failedTargets[0], FileMode.Open, FileAccess.Read, FileShare.None);
                     throw new IOException("Injected failure during independent transaction.");
                 });
-                Check(!failed.Success && StreamlineComponentSet.HasPendingRecovery(failedDirectory), "Failed rollback lost recovery.");
+                Assert.False(failed.Success);
+                Assert.True(StreamlineComponentSet.HasPendingRecovery(failedDirectory));
             }
-            finally { held?.Dispose(); }
-            Check(StreamlineComponentSet.RecoverInterrupted(failedDirectory).Success, "Independent recovery was blocked.");
-            Check(failedTargets.All(path => StreamlineSafetyTests.ReadLabel(path) == "old"), "Recovery did not restore the failed game.");
-            Check(StreamlineSafetyTests.ReadLabel(ownerTarget) == "old" && !owner.IsCompleted, "Another operation disturbed the held game.");
+            finally
+            {
+                held?.Dispose();
+            }
+
+            Assert.True(StreamlineComponentSet.RecoverInterrupted(failedDirectory).Success);
+            Assert.All(failedTargets, path => Assert.Equal("old", StreamlineSafetyTests.ReadLabel(path)));
+            Assert.Equal("old", StreamlineSafetyTests.ReadLabel(ownerTarget));
+            Assert.False(owner.IsCompleted);
 
             release.Set();
             var completed = await owner.WaitAsync(TimeSpan.FromSeconds(10));
-            Check(completed.Success && StreamlineSafetyTests.ReadLabel(ownerTarget) == "new", "Held update did not complete.");
-            Check(StreamlineSafetyTests.ReadLabel(ownerTarget + StreamlineComponentSet.BackupSuffix) == "old", "Original backup changed.");
-            Check(!StreamlineComponentSet.HasPendingRecovery(ownerDirectory), "Successful update left a journal.");
-            Check(StreamlineComponentSet.RestoreOriginals([ownerTarget]).Success, "Locks were not released after success.");
+            Assert.True(completed.Success);
+            Assert.Equal("new", StreamlineSafetyTests.ReadLabel(ownerTarget));
+            Assert.Equal("old", StreamlineSafetyTests.ReadLabel(ownerTarget + StreamlineComponentSet.BackupSuffix));
+            Assert.False(StreamlineComponentSet.HasPendingRecovery(ownerDirectory));
+            Assert.True(StreamlineComponentSet.RestoreOriginals([ownerTarget]).Success);
         }
         finally
         {
@@ -74,8 +87,5 @@ internal static class StreamlineConcurrencyTests
             if (owner is not null) await owner.WaitAsync(TimeSpan.FromSeconds(20));
             root.Delete(true);
         }
-        Console.WriteLine("Streamline concurrency: independent update/restore/recovery overlap; conflicting sets excluded; rollback and locks preserved.");
     }
-
-    static void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
 }

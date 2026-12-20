@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Security.Cryptography;
+using DlssSwapper.Shared;
 
 namespace DLSS_Swapper.Data.Streamline;
 
@@ -45,7 +45,7 @@ public sealed class StreamlinePreviewSnapshot
 
     public StreamlinePreviewSnapshot SelectTargets(IEnumerable<string> paths)
     {
-        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var comparer = SharedInternalHelpers.PathComparer;
         var selected = paths.Select(Path.GetFullPath).ToHashSet(comparer);
         if (selected.Except(Components.Select(item => item.TargetPath), comparer).Any())
             throw new InvalidOperationException("A selected component is no longer available. Review the refreshed list and select again.");
@@ -68,22 +68,22 @@ public static class StreamlineDecisionPreview
     public static StreamlinePreviewSnapshot Create(string gameRoot, IEnumerable<string> installedPaths, string? packageDirectory,
         IReadOnlyDictionary<string, StreamlineFileSnapshot>? packageSnapshot = null)
     {
-        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var comparer = SharedInternalHelpers.PathComparer;
         var packageFiles = new Dictionary<string, StreamlineFileSnapshot>(StringComparer.OrdinalIgnoreCase);
         var components = installedPaths.Select(Path.GetFullPath).Distinct(comparer).OrderBy(path => path, comparer).Select(path =>
         {
             var name = Path.GetFileName(path);
-            var installed = ReadFile(path);
+            var installed = ReadFile(path, gameRoot);
             if (!packageFiles.TryGetValue(name, out var package))
             {
                 package = packageSnapshot is not null && packageSnapshot.TryGetValue(name, out var cached)
                     ? cached : packageDirectory is null
                     ? new("", "Not downloaded", null, null, StreamlineFileState.NotSelected)
                     : ReadFile(Path.Combine(packageDirectory, StreamlineComponentSet.FileNames.FirstOrDefault(
-                        known => string.Equals(known, name, StringComparison.OrdinalIgnoreCase)) ?? name));
+                        known => string.Equals(known, name, StringComparison.OrdinalIgnoreCase)) ?? name), packageDirectory);
                 packageFiles.Add(name, package);
             }
-            var original = ReadFile(path + StreamlineComponentSet.BackupSuffix);
+            var original = ReadFile(path + StreamlineComponentSet.BackupSuffix, gameRoot);
             var directory = Path.GetDirectoryName(Path.GetRelativePath(gameRoot, path));
             return new StreamlineComponentPreview(path, name, string.IsNullOrEmpty(directory) ? "(game folder)" : directory,
                 installed, package, original, Compare(installed, package), Compare(installed, original));
@@ -108,7 +108,8 @@ public static class StreamlineDecisionPreview
             return new(StreamlineChangeKind.Identical, "Identical — no change", true, false);
         if (installed.Version is null || source.Version is null)
             return new(StreamlineChangeKind.UnknownVersion, "Different files — version order unknown", true, true);
-        var order = Normalize(source.Version).CompareTo(Normalize(installed.Version));
+        var order = SharedInternalHelpers.NormalizeFourPartVersion(source.Version)
+            .CompareTo(SharedInternalHelpers.NormalizeFourPartVersion(installed.Version));
         return order switch
         {
             > 0 => new(StreamlineChangeKind.Upgrade, "Upgrade", true, true),
@@ -117,20 +118,33 @@ public static class StreamlineDecisionPreview
         };
     }
 
-    static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));
-
-    public static StreamlineFileSnapshot ReadFile(string path)
+    public static StreamlineFileSnapshot ReadFile(string path, string? boundaryRoot = null)
     {
         try
         {
-            // Deny concurrent writers while hashing/reading metadata on Windows; no output or cache is created.
+            StreamlineComponentSet.RejectLinks(path, boundaryRoot);
+            // Deny concurrent writers while hashing/reading metadata; no output or cache is created.
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             var hash = Convert.ToHexString(SHA256.HashData(stream));
             Version? version = null;
             var text = "Unknown";
             try
             {
-                var info = DlssSwapper.Shared.PeVersionInfo.Read(path);
+                PeVersionInfo info;
+                if (OperatingSystem.IsWindows())
+                {
+                    info = PeVersionInfo.Read(path);
+                    if (string.IsNullOrWhiteSpace(info.FileVersion))
+                    {
+                        stream.Position = 0;
+                        info = PeVersionInfo.Read(stream);
+                    }
+                }
+                else
+                {
+                    stream.Position = 0;
+                    info = PeVersionInfo.Read(stream);
+                }
                 if (!string.IsNullOrWhiteSpace(info.FileVersion))
                 {
                     text = info.FileVersion;

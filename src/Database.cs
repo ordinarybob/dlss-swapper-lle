@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using DLSS_Swapper.Data;
 using DLSS_Swapper.Data.BattleNet;
 using DLSS_Swapper.Data.EAApp;
@@ -73,6 +74,16 @@ internal class Database
 
         using (var syncConnection = new SQLiteConnection(Storage.GetDBPath()))
         {
+            try
+            {
+                syncConnection.ExecuteScalar<int>("PRAGMA busy_timeout=5000;");
+                syncConnection.ExecuteScalar<string>("PRAGMA journal_mode=WAL;");
+            }
+            catch (Exception err)
+            {
+                Logger.Error(err, "Unable to configure SQLite WAL mode or busy timeout.");
+            }
+
             // Migrate pre-1.2.2 table names to the current schema.
             RenameTable(syncConnection, "SteamGame", "steam_game");
             RenameTable(syncConnection, "ManuallyAddedGame", "manually_added_game");
@@ -308,6 +319,23 @@ internal class Database
 
         Mutex = new AsyncLock();
         Connection = new SQLiteAsyncConnection(Storage.GetDBPath());
+        _ = ConfigureAsyncConnectionAsync();
+    }
+
+    async Task ConfigureAsyncConnectionAsync()
+    {
+        try
+        {
+            using (await Mutex.LockAsync().ConfigureAwait(false))
+            {
+                await Connection.ExecuteScalarAsync<int>("PRAGMA busy_timeout=5000;").ConfigureAwait(false);
+                await Connection.ExecuteScalarAsync<string>("PRAGMA journal_mode=WAL;").ConfigureAwait(false);
+            }
+        }
+        catch (Exception err)
+        {
+            Logger.Error(err, "Unable to configure SQLite WAL mode or busy timeout.");
+        }
     }
 
     public void Init()

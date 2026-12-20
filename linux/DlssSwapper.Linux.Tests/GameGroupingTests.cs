@@ -1,33 +1,34 @@
 using DlssSwapper.Shared;
+using Xunit;
 
 namespace DlssSwapper.Linux.Tests;
 
-internal static class GameGroupingTests
+public sealed class GameGroupingTests
 {
     private sealed record Row(string Library, bool Favorite)
     {
         public bool Selected { get; set; }
     }
-    public static Task RunAsync()
+
+    [Fact]
+    public void Build_SharesFavoritesAndPreservesVisibleMembership()
     {
         var favorite = new Row("Steam", true);
         var other = new Row("Gog", false);
-        var groups = GameGrouping.Build(new[] { favorite, other }, row => row.Favorite, row => row.Library, true);
-        if (groups.Count != 3 || groups[0].Name != "Favourites"
-            || !ReferenceEquals(groups[0].Items[0], groups.Single(group => group.Name == "Steam").Items[0]))
-            throw new Exception("Grouping cloned or lost the favourite row.");
+        var groups = GameGrouping.Build([favorite, other], row => row.Favorite, row => row.Library, true);
+        Assert.Equal(3, groups.Count);
+        Assert.Equal("Favourites", groups[0].Name);
+        Assert.Same(groups[0].Items[0], groups.Single(group => group.Name == "Steam").Items[0]);
         groups[0].Items[0].Selected = true;
-        if (!groups.Single(group => group.Name == "Steam").Items[0].Selected
-            || new[] { favorite, other }.Count(row => row.Selected) != 1)
-            throw new Exception("Repeated favourite did not share selection or unique target count.");
-        var flat = GameGrouping.Build(new[] { favorite, other }, row => row.Favorite, row => row.Library, false);
-        if (flat.Count != 2 || flat[1].HasHeader || !flat[1].Items.SequenceEqual(new[] { favorite, other }))
-            throw new Exception("Ungrouping lost input order or membership.");
-        var filtered = GameGrouping.Build(new[] { other }, row => row.Favorite, row => row.Library, true);
-        if (filtered.Count != 1 || filtered[0].Items.Count != 1)
-            throw new Exception("Grouping resurrected filtered rows.");
-        if (GameGrouping.Build(Array.Empty<Row>(), row => row.Favorite, row => row.Library, true).Count != 0)
-            throw new Exception("Empty grouping created visible sections.");
-        return Task.CompletedTask;
+        Assert.True(groups.Single(group => group.Name == "Steam").Items[0].Selected);
+        Assert.Equal(1, new[] { favorite, other }.Count(row => row.Selected));
+        var flat = GameGrouping.Build([favorite, other], row => row.Favorite, row => row.Library, false);
+        Assert.Equal(2, flat.Count);
+        Assert.False(flat[1].HasHeader);
+        Assert.Equal(new[] { favorite, other }, flat[1].Items);
+        var filtered = GameGrouping.Build([other], row => row.Favorite, row => row.Library, true);
+        Assert.Single(filtered);
+        Assert.Single(filtered[0].Items);
+        Assert.Empty(GameGrouping.Build(Array.Empty<Row>(), row => row.Favorite, row => row.Library, true));
     }
 }

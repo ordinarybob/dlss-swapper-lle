@@ -29,8 +29,34 @@ internal static class Program
             // Experimental explicit-path operations need neither library state nor a download cache.
             if (options.Command == "streamline")
             {
-                var result = StreamlineWorkflow.Execute(options.Paths[0], options.Operands[0],
-                    options.PackageDirectory, options.DryRun);
+                var allowUntrusted = false;
+                Translations? streamlineTranslations = null;
+                if (!options.DryRun && options.Operands[0] == "update")
+                {
+                    // Read trust/language settings only if state exists so dry-run and inspect remain state-free.
+                    try
+                    {
+                        var streamlineStateStore = createStateStore?.Invoke() ?? new LibraryStateStore();
+                        if (File.Exists(streamlineStateStore.StatePath))
+                        {
+                            var streamlineState = new PersistentLibrary(streamlineStateStore).State;
+                            allowUntrusted = streamlineState.AllowUntrustedDlls;
+                            streamlineTranslations = TryLoadTranslations(streamlineState.Language);
+                        }
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+                    {
+                        Console.Error.WriteLine($"warning: Could not read library state for Streamline trust settings: {exception.Message}");
+                    }
+                }
+
+                var result = StreamlineWorkflow.Execute(
+                    options.Paths[0],
+                    options.Operands[0],
+                    options.PackageDirectory,
+                    options.DryRun,
+                    verifier: new DllSignatureVerifier(translations: streamlineTranslations),
+                    allowUntrusted: allowUntrusted);
                 Console.WriteLine(result.Message);
                 return result.Success ? 0 : 1;
             }
@@ -56,6 +82,22 @@ internal static class Program
                 eventArgs.Cancel = true;
                 cancellation.Cancel();
             };
+
+            if (library.State.Proxy is { } proxy)
+            {
+                try
+                {
+                    HttpClient.DefaultProxy = new System.Net.WebProxy(proxy.Address());
+                    var password = proxy.CredentialId is { } id
+                        ? await ProxyKeyring.ReadAsync(id, cancellation.Token).ConfigureAwait(false)
+                        : null;
+                    HttpClient.DefaultProxy = proxy.CreateProxy(password);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    Console.Error.WriteLine($"warning: Could not apply proxy settings: {exception.Message}");
+                }
+            }
 
             var discovery = new SteamDiscovery().Discover(new SteamDiscoveryOptions
             {
@@ -413,12 +455,30 @@ internal static class Program
         }
 
         using var cache = createDownloadCache();
+        var translations = TryLoadTranslations(library.State.Language);
         var results = await DllOperations.ApplyUpdatesAsync(
             plan,
             cache,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            verifier: new DllSignatureVerifier(translations: translations),
+            allowUntrusted: library.State.AllowUntrustedDlls).ConfigureAwait(false);
         WriteResults(results);
         return results.Any(result => !result.Success) ? 1 : 0;
+    }
+
+    private static Translations? TryLoadTranslations(string? language)
+    {
+        try
+        {
+            var directory = Path.Combine(AppContext.BaseDirectory, "Translations");
+            return File.Exists(Path.Combine(directory, "en-US", "Resources.resw"))
+                ? new Translations(language, directory)
+                : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Xml.XmlException)
+        {
+            return null;
+        }
     }
 
     private static DllCatalog LoadCatalog(CliOptions options, PersistentLibrary library)

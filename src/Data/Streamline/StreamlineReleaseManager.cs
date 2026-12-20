@@ -16,68 +16,78 @@ internal sealed record StreamlineRelease(string Tag, string DownloadUrl)
 
 internal static class StreamlineReleaseManager
 {
+    static StreamlineReleaseStore CreateStore() => new(
+        Path.Combine(Storage.GetStorageFolder(), "streamline"),
+        Path.Combine(Storage.GetTemp(), "streamline"),
+        App.CurrentApp.HttpClient,
+        async (url, output, token, transferProgress) =>
+        {
+            var downloader = new FileDownloader(url);
+            await downloader.DownloadFileToStreamAsync(
+                output,
+                token,
+                progressCallback: transferProgress is null
+                    ? null
+                    : (downloaded, total, _) => transferProgress(downloaded, total > 0 ? total : null),
+                maxBytes: StreamlineComponentSet.MaxArchiveBytes)
+                .ConfigureAwait(false);
+        });
+
+    static Action<long, long?>? WrapProgress(Action<long, long, double>? progress) =>
+        progress is null
+            ? null
+            : (downloaded, total) =>
+            {
+                var resolvedTotal = total ?? -1L;
+                var percent = total is > 0 ? (downloaded / (double)total.Value) * 100.0 : 0.0;
+                progress(downloaded, resolvedTotal, percent);
+            };
+
     internal static async Task<StreamlinePackage> PrepareLatestAsync(
         Action<long, long, double>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var release = await StreamlineSdkAcquisition.FetchLatestAsync(
-            App.CurrentApp.HttpClient, cancellationToken).ConfigureAwait(false);
-        return await PrepareAsync(new(release.Tag, release.DownloadUrl), progress, cancellationToken).ConfigureAwait(false);
+        var package = await CreateStore().PrepareLatestAsync(WrapProgress(progress), cancellationToken).ConfigureAwait(false);
+        return new(package.Tag, package.DirectoryPath, package.WasDownloaded);
     }
 
     internal static async Task<StreamlinePackage> PrepareAsync(StreamlineRelease release,
         Action<long, long, double>? progress = null, CancellationToken cancellationToken = default)
     {
-        var package = await StreamlineSdkAcquisition.PrepareAsync(
+        var package = await CreateStore().PrepareAsync(
             new(release.Tag, release.DownloadUrl),
-            Path.Combine(Storage.GetStorageFolder(), "streamline"),
-            Path.Combine(Storage.GetTemp(), "streamline"),
-            async (url, output, token) =>
-            {
-                var downloader = new FileDownloader(url);
-                await downloader.DownloadFileToStreamAsync(
-                    output, token, progressCallback: progress).ConfigureAwait(false);
-            },
+            WrapProgress(progress),
             cancellationToken).ConfigureAwait(false);
         return new(package.Tag, package.DirectoryPath, package.WasDownloaded);
     }
 
     internal static StreamlinePackage? FindCached(string tag)
     {
-        if (!StreamlinePackageCache.TryGetVersion(tag, out _)) return null;
-        var directory = Path.Combine(Storage.GetStorageFolder(), "streamline", tag);
-        return StreamlineSdkAcquisition.HasCompletePackage(directory) ? new(tag, directory) : null;
+        var package = CreateStore().FindCached(tag);
+        return package is null ? null : new(package.Tag, package.DirectoryPath, package.WasDownloaded);
     }
 
-    internal static IReadOnlyList<StreamlineRelease> CachedReleases()
-    {
-        var root = Path.Combine(Storage.GetStorageFolder(), "streamline");
-        return !Directory.Exists(root) ? [] : Directory.GetDirectories(root).Select(Path.GetFileName).OfType<string>()
-            .Where(tag => FindCached(tag) is not null).Select(tag => new StreamlineRelease(tag, ""))
-            .OrderByDescending(release => { StreamlinePackageCache.TryGetVersion(release.Tag, out var version); return version; }).ToArray();
-    }
+    internal static IReadOnlyList<StreamlineRelease> CachedReleases() =>
+        CreateStore().CachedReleases()
+            .Select(release => new StreamlineRelease(release.Tag, release.DownloadUrl))
+            .ToArray();
 
     internal static async Task<IReadOnlyList<StreamlineRelease>> FetchReleasesAsync(CancellationToken token = default)
     {
-        var releases = await StreamlineSdkAcquisition.FetchReleasesAsync(App.CurrentApp.HttpClient, token).ConfigureAwait(false);
-        return releases.Select(release => new StreamlineRelease(release.Tag, release.DownloadUrl))
-            .Concat(CachedReleases()).DistinctBy(release => release.Tag, StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(release => { StreamlinePackageCache.TryGetVersion(release.Tag, out var version); return version; }).ToArray();
+        var releases = await CreateStore().FetchReleasesAsync(token).ConfigureAwait(false);
+        return releases.Select(release => new StreamlineRelease(release.Tag, release.DownloadUrl)).ToArray();
     }
 
     // Metadata lookup has no package extraction or storage writes.
     internal static async Task<StreamlineRelease> FetchLatestAsync(CancellationToken cancellationToken = default)
     {
-        var release = await StreamlineSdkAcquisition.FetchLatestAsync(
-            App.CurrentApp.HttpClient, cancellationToken).ConfigureAwait(false);
+        var release = await CreateStore().FetchLatestAsync(cancellationToken).ConfigureAwait(false);
         return new(release.Tag, release.DownloadUrl);
     }
 
     internal static StreamlinePackage? FindNewestCached()
     {
-        var directory = StreamlinePackageCache.FindNewest(
-            Path.Combine(Storage.GetStorageFolder(), "streamline"),
-            StreamlineSdkAcquisition.HasCompletePackage);
-        return directory is null ? null : new(Path.GetFileName(directory), directory);
+        var package = CreateStore().FindNewestCached();
+        return package is null ? null : new(package.Tag, package.DirectoryPath, package.WasDownloaded);
     }
 }

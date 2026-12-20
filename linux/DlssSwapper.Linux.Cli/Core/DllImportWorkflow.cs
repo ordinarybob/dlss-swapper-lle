@@ -42,9 +42,8 @@ public sealed class DllImportWorkflow(DllCatalog catalog, DownloadCache cache, P
                 family = NgxModelIdentity.Identify(DlssSwapper.Shared.PeVersionInfo.Read(temporary).ProductName);
             if (family is null) throw new IOException(T("Linux_ImportModelUnrecognized", "This is not a recognized NVIDIA DLSS model. Signature settings do not override model identity."));
             var known = catalog.FindByHash(family.Type, hash);
-            var signature = known is { IsSignatureValid: true, IsImported: false }
-                ? new DllSignatureResult(true, "Trusted catalog match.")
-                : await (signatureVerifier ?? new DllSignatureVerifier(translations: translations)).VerifyAsync(temporary, token).ConfigureAwait(false);
+            var signature = await (signatureVerifier ?? new DllSignatureVerifier(translations: translations))
+                .VerifyAsync(temporary, token).ConfigureAwait(false);
             if (!signature.IsValid && !catalog.Policy.AllowUntrusted)
                 throw new IOException(T("Linux_ImportNotPerformed", "{0} Import was not performed.", signature.Message));
             var metadata = DllImportMetadata.Read(temporary);

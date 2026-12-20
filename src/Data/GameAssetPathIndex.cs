@@ -16,29 +16,10 @@ internal static class GameAssetPathIndex
 {
     const int EnumerationBufferSize = 64 * 1024;
 
-    static readonly GameAssetFileDefinition[] _assetFiles =
-    [
-        new("nvngx_dlss.dll", GameAssetType.DLSS),
-        new("nvngx_dlssg.dll", GameAssetType.DLSS_G),
-        new("nvngx_dlssd.dll", GameAssetType.DLSS_D),
-        new("amd_fidelityfx_dx12.dll", GameAssetType.FSR_31_DX12),
-        new("amd_fidelityfx_vk.dll", GameAssetType.FSR_31_VK),
-        new("libxess.dll", GameAssetType.XeSS),
-        new("libxess_dx11.dll", GameAssetType.XeSS_DX11),
-        new("libxell.dll", GameAssetType.XeLL),
-        new("libxess_fg.dll", GameAssetType.XeSS_FG),
-        new("sl.common.dll", GameAssetType.Streamline_Common),
-        new("sl.deepdvc.dll", GameAssetType.Streamline_DeepDVC),
-        new("sl.directsr.dll", GameAssetType.Streamline_DirectSR),
-        new("sl.dlss.dll", GameAssetType.Streamline_DLSS),
-        new("sl.dlss_d.dll", GameAssetType.Streamline_DLSS_D),
-        new("sl.dlss_g.dll", GameAssetType.Streamline_DLSS_G),
-        new("sl.interposer.dll", GameAssetType.Streamline_Interposer),
-        new("sl.nis.dll", GameAssetType.Streamline_NIS),
-        new("sl.nvperf.dll", GameAssetType.Streamline_NvPerf),
-        new("sl.pcl.dll", GameAssetType.Streamline_PCL),
-        new("sl.reflex.dll", GameAssetType.Streamline_Reflex),
-    ];
+    static readonly GameAssetFileDefinition[] _assetFiles = DllFamilyRegistry.All
+        .Select(static family => new GameAssetFileDefinition(family.FileName, family.Type))
+        .Concat(Streamline.StreamlineAssetMetadata.All.Select(static definition => new GameAssetFileDefinition(definition.FileName, definition.Type)))
+        .ToArray();
 
     static readonly object _sessionLock = new();
     static ScanSession? _currentSession;
@@ -330,8 +311,7 @@ internal static class GameAssetPathIndex
             CancellationToken cancellationToken)
         {
             var roots = requests
-                .GroupBy(static request => request.InstallPath, StringComparer.OrdinalIgnoreCase)
-                .Select(static group => new RootScan(group.Key, group.ToArray()))
+                .Select(static request => new RootScan(request.InstallPath, [request]))
                 .ToArray();
             var workerCount = Settings.Instance.RecursiveScanConcurrency;
             var activeWorkerCount = 0;
@@ -423,16 +403,49 @@ internal static class GameAssetPathIndex
                     root.Complete([]);
                 }
 
-                foreach (var failedCandidateRoot in candidateResults
+                var failedCandidateRoots = candidateResults
                     .Where(static result => result.Succeeded == false)
-                    .Select(static result => result.Root))
+                    .Select(static result => result.Root)
+                    .ToArray();
+                if (failedCandidateRoots.Length > 0)
                 {
-                    failedCandidateRoot.Complete([]);
+                    await Parallel.ForEachAsync(
+                        failedCandidateRoots,
+                        new ParallelOptions
+                        {
+                            CancellationToken = cancellationToken,
+                            MaxDegreeOfParallelism = workerCount,
+                        },
+                        (root, iterationCancellationToken) =>
+                        {
+                            try
+                            {
+                                iterationCancellationToken.ThrowIfCancellationRequested();
+                                var exhaustiveAssets = Directory.Exists(root.InstallPath)
+                                    ? EnumerateTree(root.InstallPath)
+                                    : [];
+                                root.Complete(exhaustiveAssets);
+                            }
+                            catch (OperationCanceledException err) when (cancellationToken.IsCancellationRequested)
+                            {
+                                root.Fail(err);
+                            }
+                            catch (Exception err)
+                            {
+                                Logger.Error(err, $"Unable to run exhaustive fallback scan for game root {root.InstallPath}.");
+                                root.Fail(err);
+                            }
+
+                            return ValueTask.CompletedTask;
+                        }).ConfigureAwait(false);
                 }
 
                 Logger.Info(
-                    $"Fast scan completed without exhaustive fallback; " +
-                    $"{fastScanMisses.Length:N0} candidate-negative game root(s) were not traversed recursively.");
+                    $"Fast scan completed; " +
+                    $"{fastScanMisses.Length:N0} candidate-negative game root(s) were not traversed recursively" +
+                    (failedCandidateRoots.Length == 0
+                        ? "."
+                        : $", and {failedCandidateRoots.Length:N0} failed candidate root(s) fell back to exhaustive scan."));
                 return;
             }
             else

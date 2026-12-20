@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 
@@ -25,7 +26,7 @@ internal sealed class GameCoverHydrationQueue
 
     readonly ConcurrentDictionary<(string GameId, bool RefreshFromSource), TaskCompletionSource> _queuedWork = new();
     readonly object _concurrencyLock = new();
-    TaskCompletionSource _capacityChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly Queue<TaskCompletionSource> _waiters = new();
     int _active;
     int _limit;
 
@@ -36,32 +37,38 @@ internal sealed class GameCoverHydrationQueue
         lock (queue._concurrencyLock)
         {
             queue._limit = limit;
-            queue.SignalCapacityChanged();
+            queue.DispatchWaitersLocked();
         }
     }
 
-    void SignalCapacityChanged()
+    void ReleaseSlotLocked()
     {
-        var previous = _capacityChanged;
-        _capacityChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        previous.TrySetResult();
+        --_active;
+        DispatchWaitersLocked();
     }
 
-    async Task WaitForCapacityAsync()
+    void DispatchWaitersLocked()
     {
-        while (true)
+        while (_active < _limit && _waiters.TryDequeue(out var waiter))
         {
-            Task changed;
-            lock (_concurrencyLock)
+            ++_active;
+            waiter.TrySetResult();
+        }
+    }
+
+    Task WaitForCapacityAsync()
+    {
+        lock (_concurrencyLock)
+        {
+            if (_active < _limit && _waiters.Count == 0)
             {
-                if (_active < _limit)
-                {
-                    ++_active;
-                    return;
-                }
-                changed = _capacityChanged.Task;
+                ++_active;
+                return Task.CompletedTask;
             }
-            await changed.ConfigureAwait(false);
+
+            var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _waiters.Enqueue(waiter);
+            return waiter.Task;
         }
     }
 
@@ -138,8 +145,7 @@ internal sealed class GameCoverHydrationQueue
             {
                 lock (_concurrencyLock)
                 {
-                    --_active;
-                    SignalCapacityChanged();
+                    ReleaseSlotLocked();
                 }
                 _queuedWork.TryRemove((workItem.Game.ID, workItem.RefreshFromSource), out _);
                 if (failure is null)

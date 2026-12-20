@@ -214,8 +214,15 @@ internal class FileSystemHelper
 
                         PWSTR filename;
                         ppsi.GetDisplayName(SIGDN.SIGDN_FILESYSPATH, &filename);
-                        var pathName = filename.ToString();
-                        results.Add(pathName);
+                        try
+                        {
+                            var pathName = filename.ToString();
+                            results.Add(pathName);
+                        }
+                        finally
+                        {
+                            Marshal.FreeCoTaskMem((nint)filename.Value);
+                        }
                     }
                 }
             }
@@ -232,8 +239,15 @@ internal class FileSystemHelper
                 {
                     PWSTR filename;
                     ppsi.GetDisplayName(SIGDN.SIGDN_FILESYSPATH, &filename);
-                    var pathName = filename.ToString();
-                    results.Add(pathName);
+                    try
+                    {
+                        var pathName = filename.ToString();
+                        results.Add(pathName);
+                    }
+                    finally
+                    {
+                        Marshal.FreeCoTaskMem((nint)filename.Value);
+                    }
                 }
             }
 
@@ -312,8 +326,15 @@ internal class FileSystemHelper
             {
                 PWSTR filename;
                 ppsi.GetDisplayName(SIGDN.SIGDN_FILESYSPATH, &filename);
-                var pathName = filename.ToString();
-                return pathName;
+                try
+                {
+                    var pathName = filename.ToString();
+                    return pathName;
+                }
+                finally
+                {
+                    Marshal.FreeCoTaskMem((nint)filename.Value);
+                }
             }
         }
         catch (COMException ex) when (ex.HResult == ERROR_CANCELLED)
@@ -378,11 +399,18 @@ internal class FileSystemHelper
     internal static void OpenFolderInExplorerSelectFile(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        foreach (var ch in path)
+        {
+            if (ch == '"' || char.IsControl(ch))
+            {
+                throw new ArgumentException("File path contains invalid characters.", nameof(path));
+            }
+        }
         var startInfo = new ProcessStartInfo("explorer.exe")
         {
             UseShellExecute = true,
+            Arguments = $"/select,\"{path}\"",
         };
-        startInfo.ArgumentList.Add($"/select,{path}");
         using var process = Process.Start(startInfo);
     }
 }

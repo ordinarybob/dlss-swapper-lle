@@ -27,14 +27,19 @@ public sealed class LibraryScanService
         IReadOnlyList<SelectedGame> games,
         LinuxLibraryState state,
         IProgress<LibraryScanProgress>? progress = null,
-        CancellationToken cancellationToken = default) =>
-        ScanAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return ScanAsync(
             games,
-            state,
+            state.CustomScanPatterns.ToArray(),
+            state.IgnoredPaths.ToArray(),
+            state.Performance,
             deepScan: false,
             library: null,
             progress,
             cancellationToken);
+    }
 
     public async Task<LibraryScanResult> ScanDeepAsync(
         IReadOnlyList<SelectedGame> games,
@@ -43,9 +48,13 @@ public sealed class LibraryScanService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(library);
+        var (customPatterns, ignoredPaths, performance) = library.ReadState(state =>
+            (state.CustomScanPatterns.ToArray(), state.IgnoredPaths.ToArray(), state.Performance));
         var result = await ScanAsync(
             games,
-            library.State,
+            customPatterns,
+            ignoredPaths,
+            performance,
             deepScan: true,
             library,
             progress,
@@ -55,31 +64,32 @@ public sealed class LibraryScanService
 
     private async Task<LibraryScanResult> ScanAsync(
         IReadOnlyList<SelectedGame> games,
-        LinuxLibraryState state,
+        string[] customPatterns,
+        string[] ignoredPaths,
+        PerformanceLimits performance,
         bool deepScan,
         PersistentLibrary? library,
         IProgress<LibraryScanProgress>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(games);
-        ArgumentNullException.ThrowIfNull(state);
         var started = System.Diagnostics.Stopwatch.StartNew();
         var results = new ConcurrentDictionary<string, ScanResult>(
             PathComparers.FileSystemPath);
         var learnedPatterns = new ConcurrentBag<string>();
         var processed = 0;
-        var customPatterns = state.CustomScanPatterns.ToArray();
+        var ignoredPolicyState = new LinuxLibraryState { IgnoredPaths = ignoredPaths.ToList() };
         var options = new ParallelOptions
         {
             CancellationToken = cancellationToken,
-            MaxDegreeOfParallelism = state.Performance.ScanConcurrency,
+            MaxDegreeOfParallelism = performance.ScanConcurrency,
         };
 
         await Parallel.ForEachAsync(games, options, (game, token) =>
         {
             try
             {
-                if (GameViewPolicy.IsIgnored(state, game.RootPath))
+                if (GameViewPolicy.IsIgnored(ignoredPolicyState, game.RootPath))
                 {
                     results[game.RootPath] = new ScanResult(game, [], ["Game folder is excluded by ignored paths."]);
                 }

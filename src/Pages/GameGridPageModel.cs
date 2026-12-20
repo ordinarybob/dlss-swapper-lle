@@ -425,7 +425,7 @@ public partial class GameGridPageModel : ObservableObject
             {
                 if (game.GameLibrary == Interfaces.GameLibrary.ManuallyAdded)
                 {
-                    if (await game.DeleteAsync() == false)
+                    if (await game.DeleteAsync(deleteBackups: false) == false)
                     {
                         failedGames.Add(game);
                     }
@@ -845,7 +845,7 @@ public partial class GameGridPageModel : ObservableObject
             }
 
             var manuallyAddGameControl = new ManuallyAddGameControl(installPath);
-            var addGameDialog = new FakeContentDialog() //XamlRoot
+            var addGameDialog = new FakeContentDialog()
             {
                 CloseButtonText = ResourceHelper.GetString("General_Cancel"),
                 PrimaryButtonText = ResourceHelper.GetString("GamesPage_AddGame"),
@@ -870,7 +870,7 @@ public partial class GameGridPageModel : ObservableObject
                 else
                 {
                     // Cleanup if user is going back.
-                    await manuallyAddGameModel.Game.DeleteAsync();
+                    await manuallyAddGameModel.Game.DeleteAsync(deleteBackups: false);
                 }
             }
         }

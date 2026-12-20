@@ -95,8 +95,9 @@ public sealed partial class StreamlineComponentsControl : UserControl
         {
             var releases = await StreamlineReleaseManager.FetchReleasesAsync(timeout.Token);
             if (_unloaded) return;
-            VersionPicker.ItemsSource = releases.Where(release => !Settings.Instance.OnlyShowDownloadedDlls || StreamlineReleaseManager.FindCached(release.Tag) is not null).ToArray();
-            VersionPicker.SelectedIndex = 0;
+            var filteredReleases = releases.Where(release => !Settings.Instance.OnlyShowDownloadedDlls || StreamlineReleaseManager.FindCached(release.Tag) is not null).ToArray();
+            VersionPicker.ItemsSource = filteredReleases;
+            VersionPicker.SelectedIndex = filteredReleases.Length > 0 ? 0 : -1;
             _selectedRelease = VersionPicker.SelectedItem as StreamlineRelease;
             _latestTag = _selectedRelease?.Tag;
             _latestCheckError = null;
@@ -105,8 +106,9 @@ public sealed partial class StreamlineComponentsControl : UserControl
         {
             if (_unloaded) return;
             _latestCheckError = exception is OperationCanceledException ? "request timed out" : exception.Message;
-            VersionPicker.ItemsSource = StreamlineReleaseManager.CachedReleases();
-            VersionPicker.SelectedIndex = 0;
+            var cachedReleases = StreamlineReleaseManager.CachedReleases();
+            VersionPicker.ItemsSource = cachedReleases;
+            VersionPicker.SelectedIndex = cachedReleases.Count > 0 ? 0 : -1;
             _selectedRelease = VersionPicker.SelectedItem as StreamlineRelease;
             _latestTag = _selectedRelease?.Tag;
         }
@@ -293,22 +295,29 @@ public sealed partial class StreamlineComponentsControl : UserControl
 
         var selected = _selectedPaths.ToArray();
         if (!applyAll && selected.Length == 0) return;
-        if (NeedsPackageDownload && !await DownloadLatestPackageAsync()) return;
-        await RefreshInstalledAsync(reloadPackage: false);
+        var downloaded = false;
+        if (NeedsPackageDownload)
+        {
+            if (!await DownloadLatestPackageAsync()) return;
+            downloaded = true;
+        }
+        if (_unloaded) return;
+        if (!downloaded)
+        {
+            await RefreshInstalledAsync(reloadPackage: false);
+            if (_unloaded) return;
+        }
         try
         {
             var scope = applyAll ? _preview : _preview?.SelectTargets(selected);
             if (scope?.CanUpdate != true || !IsTrusted(scope) || _hasPendingRecovery) return;
-            if (scope.Components.Count < _preview!.Components.Count)
-            {
-                ShowConfirmation(PendingOperation.Update, MixedVersionWarning +
-                    $" Update only {scope.Components.Count} selected components? Close the game first.", scope, applyAll);
-                return;
-            }
-            _pendingOperation = PendingOperation.Update;
-            _confirmedPreview = scope;
-            _pendingAll = applyAll;
-            await ExecuteOperationAsync();
+            var partial = scope.Components.Count < _preview!.Components.Count;
+            var packageLabel = _package?.Tag is not null ? $" ({_package.Tag})" : string.Empty;
+            var summary = DescribeChanges(scope, restore: false);
+            var message = partial
+                ? MixedVersionWarning + $" Update only {scope.Components.Count} selected components{packageLabel}: {summary}. Close the game first."
+                : $"Update all {scope.Components.Count} components{packageLabel}: {summary}. Review the versions above before continuing. Close the game first.";
+            ShowConfirmation(PendingOperation.Update, message, scope, applyAll);
         }
         catch (Exception exception) { StatusText.Text = exception.Message; }
     }
@@ -400,18 +409,39 @@ public sealed partial class StreamlineComponentsControl : UserControl
                     return new StreamlineComponentOperationResult(false, 0,
                         "Files changed since the comparison. Nothing was applied; review the refreshed versions and confirm again.");
                 var targets = confirmed.Components.Select(item => item.TargetPath).ToArray();
-                if (operation == PendingOperation.Restore) return StreamlineComponentSet.RestoreOriginals(targets, expectedPreview: confirmed);
-                if (!allowUntrusted)
+                if (operation == PendingOperation.Restore) return StreamlineComponentSet.RestoreOriginals(targets, expectedPreview: confirmed, boundaryRoot: _game.InstallPath);
+                var packageLeases = new List<FileStream>();
+                try
                 {
-                    foreach (var path in confirmed.Components.Select(item => item.Package.Path).Distinct(StringComparer.OrdinalIgnoreCase))
+                    var packagePaths = confirmed.Components
+                        .Select(item => item.Package.Path)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                    foreach (var path in packagePaths)
                     {
-                        if (!WinTrust.VerifyEmbeddedSignature(path))
-                            return new StreamlineComponentOperationResult(false, 0,
-                                $"Cannot verify the signature of {Path.GetFileName(path)}. No game files were changed. " +
-                                "The existing Allow Untrusted setting controls whether unsigned components can be used.");
+                        packageLeases.Add(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
+                    }
+
+                    if (!allowUntrusted)
+                    {
+                        foreach (var path in packagePaths)
+                        {
+                            if (!WinTrust.VerifyEmbeddedSignature(path))
+                                return new StreamlineComponentOperationResult(false, 0,
+                                    $"Cannot verify the signature of {Path.GetFileName(path)}. No game files were changed. " +
+                                    "The existing Allow Untrusted setting controls whether unsigned components can be used.");
+                        }
+                    }
+
+                    return StreamlineComponentSet.UpdateExisting(package!.DirectoryPath, targets, expectedPreview: confirmed, boundaryRoot: _game.InstallPath);
+                }
+                finally
+                {
+                    foreach (var lease in packageLeases)
+                    {
+                        lease.Dispose();
                     }
                 }
-                return StreamlineComponentSet.UpdateExisting(package!.DirectoryPath, targets, expectedPreview: confirmed);
             });
             var historyWarning = operation == PendingOperation.Recover
                 ? null

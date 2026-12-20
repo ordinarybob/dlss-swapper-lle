@@ -405,10 +405,18 @@ public sealed record CacheAcquisition(string Path, bool WasDownloaded);
 
 public sealed class DownloadCache : IDisposable
 {
+    private const long MaximumExtractedDllBytes = 256L * 1024 * 1024;
     private readonly HttpClient _httpClient;
     private readonly string _cacheRoot;
     private readonly bool _ownsHttpClient;
-    private readonly Dictionary<(DllType Type, string Version, string Md5), SemaphoreSlim> _downloads = [];
+    private bool _disposed;
+    private readonly Dictionary<(DllType Type, string Version, string Md5), DownloadGate> _downloads = [];
+
+    private sealed class DownloadGate
+    {
+        public SemaphoreSlim Semaphore { get; } = new(1, 1);
+        public int RefCount { get; set; }
+    }
 
     public DownloadCache(HttpClient? httpClient = null, string? cacheRoot = null)
     {
@@ -440,30 +448,77 @@ public sealed class DownloadCache : IDisposable
         ArgumentNullException.ThrowIfNull(entry);
         var key = (entry.Type, entry.Version, entry.Md5);
         cancellationToken.ThrowIfCancellationRequested();
-        SemaphoreSlim gate;
+        DownloadGate gate;
         lock (_downloads)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (!_downloads.TryGetValue(key, out gate!))
             {
-                gate = new SemaphoreSlim(1, 1);
+                gate = new DownloadGate();
                 _downloads.Add(key, gate);
             }
+            gate.RefCount++;
         }
 
         // Each caller owns its cancellation. A later caller revalidates the completed cache.
-        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await GetCoreAsync(entry, cancellationToken, transferProgress).ConfigureAwait(false);
+            await gate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await GetCoreAsync(entry, cancellationToken, transferProgress).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate.Semaphore.Release();
+            }
         }
         finally
         {
-            gate.Release();
+            bool shouldDispose;
+            lock (_downloads)
+            {
+                gate.RefCount--;
+                shouldDispose = gate.RefCount == 0;
+                if (shouldDispose)
+                {
+                    _downloads.Remove(key);
+                }
+            }
+
+            if (shouldDispose)
+            {
+                gate.Semaphore.Dispose();
+            }
         }
     }
 
     public void Dispose()
     {
+        List<DownloadGate> idleGates = [];
+        lock (_downloads)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            foreach (var pair in _downloads.ToArray())
+            {
+                if (pair.Value.RefCount == 0)
+                {
+                    idleGates.Add(pair.Value);
+                    _downloads.Remove(pair.Key);
+                }
+            }
+        }
+
+        foreach (var gate in idleGates)
+        {
+            gate.Semaphore.Dispose();
+        }
+
         if (_ownsHttpClient) _httpClient.Dispose();
     }
 
@@ -544,6 +599,16 @@ public sealed class DownloadCache : IDisposable
         }
 
         if (entry.IsImported || entry.DownloadUri is null) throw new IOException("The imported DLL is missing or changed. Import it again from the original source.");
+        if (!entry.DownloadUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrEmpty(entry.DownloadUri.UserInfo))
+        {
+            throw new InvalidDataException("The catalog download URL must use HTTPS without credentials.");
+        }
+        if (entry.FileSize <= 0 || entry.FileSize > MaximumExtractedDllBytes)
+        {
+            throw new InvalidDataException(
+                $"Manifest DLL size exceeds the supported limit for {definition.DisplayName} {entry.Version}.");
+        }
         using var request = new HttpRequestMessage(HttpMethod.Get, entry.DownloadUri);
         using var response = await _httpClient.SendAsync(
             request,
@@ -620,7 +685,7 @@ public sealed class DownloadCache : IDisposable
                     definition.FileName,
                     StringComparison.OrdinalIgnoreCase))
                 .ToArray();
-            if (matches.Length != 1 || matches[0].Length != entry.FileSize)
+            if (matches.Length != 1 || matches[0].Length < 0 || matches[0].Length != entry.FileSize)
             {
                 throw new InvalidDataException(
                     $"Archive does not contain the expected {definition.FileName} payload.");
@@ -628,8 +693,33 @@ public sealed class DownloadCache : IDisposable
 
             await using var payload = await matches[0].OpenAsync(cancellationToken)
                 .ConfigureAwait(false);
-            using var buffer = new MemoryStream((int)matches[0].Length);
-            await payload.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            long extracted = 0;
+            while (true)
+            {
+                var read = await payload.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                if (extracted > MaximumExtractedDllBytes - read || extracted + read > entry.FileSize)
+                {
+                    throw new InvalidDataException(
+                        $"Extracted DLL exceeds its allowed size for {definition.DisplayName} {entry.Version}.");
+                }
+
+                await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                extracted += read;
+            }
+
+            if (extracted != entry.FileSize)
+            {
+                throw new InvalidDataException(
+                    $"Extracted DLL size does not match {definition.DisplayName} {entry.Version}.");
+            }
+
             dllBytes = buffer.ToArray();
         }
 
@@ -674,139 +764,190 @@ public static class DllOperations
     public static async Task<IReadOnlyList<OperationResult>> ApplyUpdatesAsync(
         IReadOnlyList<UpdatePlanItem> plan,
         DownloadCache cache,
-        CancellationToken cancellationToken, Translations? translations = null)
+        CancellationToken cancellationToken,
+        Translations? translations = null,
+        IDllSignatureVerifier? verifier = null,
+        bool allowUntrusted = false)
     {
         ArgumentNullException.ThrowIfNull(cache);
         return await ApplyUpdatesAsync(
             plan,
             cache.GetAsync,
-            cancellationToken, translations).ConfigureAwait(false);
+            cancellationToken,
+            translations,
+            verifier,
+            allowUntrusted).ConfigureAwait(false);
     }
 
     public static async Task<IReadOnlyList<OperationResult>> ApplyUpdatesAsync(
         IReadOnlyList<UpdatePlanItem> plan,
         Func<DllCatalogEntry, CancellationToken, Task<string>> getPayloadAsync,
-        CancellationToken cancellationToken, Translations? translations = null)
+        CancellationToken cancellationToken,
+        Translations? translations = null,
+        IDllSignatureVerifier? verifier = null,
+        bool allowUntrusted = false)
     {
         string T(string key, string fallback, params object?[] args) => translations?.Format(key, fallback, args) ?? string.Format(fallback, args);
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(getPayloadAsync);
         var results = new List<OperationResult>();
-        foreach (var item in plan.Where(item => item.Status == UpdatePlanStatus.Ready))
+        var verifiedLeases = new Dictionary<(DllType Type, string Md5, string NormalizedPath), FileStream>();
+        try
         {
-            string sourcePath;
-            try
+            foreach (var item in plan.Where(item => item.Status == UpdatePlanStatus.Ready))
             {
-                sourcePath = await getPayloadAsync(item.Candidate, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                results.Add(new OperationResult(
-                    item.Game,
-                    item.Family.DisplayName,
-                    item.Game.RootPath,
-                    false,
-                    T("Linux_OperationDownloadFailed", "Download failed: {0}", exception.Message)));
-                continue;
-            }
-
-            try
-            {
-                if (!DllScanner.ComputeMd5(sourcePath).Equals(
-                        item.Candidate.Md5,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidDataException(
-                        T("Linux_OperationHashChanged", "Downloaded DLL hash no longer matches the selected manifest entry."));
-                }
-            }
-            catch (Exception exception) when (exception is InvalidDataException
-                or IOException
-                or UnauthorizedAccessException)
-            {
-                results.Add(new OperationResult(
-                    item.Game,
-                    item.Family.DisplayName,
-                    item.Game.RootPath,
-                    false,
-                    T("Linux_OperationPayloadFailed", "Payload validation failed: {0}", exception.Message)));
-                continue;
-            }
-
-            foreach (var target in item.Targets)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
+                string sourcePath;
                 try
                 {
-                    var targetPath = ValidateMutationPath(
-                        item.Game,
-                        target.Path,
-                        mustExist: true,
-                        "DLL target");
-                    var backupPath = ValidateMutationPath(
-                        item.Game,
-                        targetPath + ".dlsss",
-                        mustExist: false,
-                        "DLL backup");
-                    if (DllScanner.ComputeMd5(targetPath).Equals(
-                            item.Candidate.Md5,
-                            StringComparison.OrdinalIgnoreCase))
-                    {
-                        results.Add(new OperationResult(
-                            item.Game,
-                            item.Family.DisplayName,
-                            target.RelativePath,
-                            true,
-                            T("Linux_OperationCurrent", "Already current."), OperationOutcome.AlreadyCurrent));
-                        continue;
-                    }
-
-                    if (!File.Exists(backupPath))
-                    {
-                        ValidateMutationPath(
-                            item.Game,
-                            targetPath,
-                            mustExist: true,
-                            "DLL target");
-                        ValidateMutationPath(
-                            item.Game,
-                            backupPath,
-                            mustExist: false,
-                            "DLL backup");
-                        await DllFileReplacement.CopyAsync(targetPath, backupPath, DllScanner.ComputeMd5(targetPath), false, () =>
-                        {
-                            ValidateMutationPath(item.Game, targetPath, true, "DLL target");
-                            ValidateMutationPath(item.Game, backupPath, false, "DLL backup");
-                        }, cancellationToken).ConfigureAwait(false);
-                    }
-
-                    ValidateMutationPath(
-                        item.Game,
-                        targetPath,
-                        mustExist: true,
-                        "DLL target");
-                    await DllFileReplacement.CopyAsync(sourcePath, targetPath, item.Candidate.Md5, true, () =>
-                    {
-                        ValidateMutationPath(item.Game, targetPath, true, "DLL target");
-                    }, cancellationToken).ConfigureAwait(false);
+                    sourcePath = await getPayloadAsync(item.Candidate, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
                     results.Add(new OperationResult(
                         item.Game,
                         item.Family.DisplayName,
-                        target.RelativePath,
-                        true,
-                        T("Linux_OperationUpdated", "Updated to {0}.", item.Candidate.Version)));
+                        item.Game.RootPath,
+                        false,
+                        T("Linux_OperationDownloadFailed", "Download failed: {0}", exception.Message)));
+                    continue;
                 }
-                catch (Exception exception) when (exception is IOException
+
+                try
+                {
+                    var fullSourcePath = Path.GetFullPath(sourcePath);
+                    var normalizedKeyPath = OperatingSystem.IsWindows()
+                        ? fullSourcePath.ToUpperInvariant()
+                        : fullSourcePath;
+                    var leaseKey = (item.Candidate.Type, item.Candidate.Md5.ToUpperInvariant(), normalizedKeyPath);
+                    if (!verifiedLeases.ContainsKey(leaseKey))
+                    {
+                        var sourceLease = new FileStream(fullSourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        try
+                        {
+                            var computedMd5 = Convert.ToHexString(MD5.HashData(sourceLease));
+                            sourceLease.Position = 0;
+                            if (!computedMd5.Equals(item.Candidate.Md5, StringComparison.OrdinalIgnoreCase))
+                            {
+                                throw new InvalidDataException(
+                                    T("Linux_OperationHashChanged", "Downloaded DLL hash no longer matches the selected manifest entry."));
+                            }
+
+                            if (verifier is not null && !allowUntrusted)
+                            {
+                                var signature = await verifier.VerifyAsync(fullSourcePath, cancellationToken)
+                                    .ConfigureAwait(false);
+                                if (!signature.IsValid)
+                                {
+                                    throw new InvalidDataException(signature.Message);
+                                }
+                            }
+
+                            verifiedLeases.Add(leaseKey, sourceLease);
+                        }
+                        catch
+                        {
+                            sourceLease.Dispose();
+                            throw;
+                        }
+                    }
+
+                    sourcePath = fullSourcePath;
+                }
+                catch (Exception exception) when (exception is InvalidDataException
+                    or IOException
                     or UnauthorizedAccessException)
                 {
                     results.Add(new OperationResult(
                         item.Game,
                         item.Family.DisplayName,
-                        target.RelativePath,
+                        item.Game.RootPath,
                         false,
-                        exception.Message));
+                        T("Linux_OperationPayloadFailed", "Payload validation failed: {0}", exception.Message)));
+                    continue;
                 }
+
+                foreach (var target in item.Targets)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        var targetPath = ValidateMutationPath(
+                            item.Game,
+                            target.Path,
+                            mustExist: true,
+                            "DLL target");
+                        var backupPath = ValidateMutationPath(
+                            item.Game,
+                            targetPath + ".dlsss",
+                            mustExist: false,
+                            "DLL backup");
+                        if (DllScanner.ComputeMd5(targetPath).Equals(
+                                item.Candidate.Md5,
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            results.Add(new OperationResult(
+                                item.Game,
+                                item.Family.DisplayName,
+                                target.RelativePath,
+                                true,
+                                T("Linux_OperationCurrent", "Already current."), OperationOutcome.AlreadyCurrent));
+                            continue;
+                        }
+
+                        if (!File.Exists(backupPath))
+                        {
+                            ValidateMutationPath(
+                                item.Game,
+                                targetPath,
+                                mustExist: true,
+                                "DLL target");
+                            ValidateMutationPath(
+                                item.Game,
+                                backupPath,
+                                mustExist: false,
+                                "DLL backup");
+                            await DllFileReplacement.CopyAsync(targetPath, backupPath, DllScanner.ComputeMd5(targetPath), false, () =>
+                            {
+                                ValidateMutationPath(item.Game, targetPath, true, "DLL target");
+                                ValidateMutationPath(item.Game, backupPath, false, "DLL backup");
+                            }, cancellationToken).ConfigureAwait(false);
+                        }
+
+                        ValidateMutationPath(
+                            item.Game,
+                            targetPath,
+                            mustExist: true,
+                            "DLL target");
+                        await DllFileReplacement.CopyAsync(sourcePath, targetPath, item.Candidate.Md5, true, () =>
+                        {
+                            ValidateMutationPath(item.Game, targetPath, true, "DLL target");
+                        }, cancellationToken).ConfigureAwait(false);
+                        results.Add(new OperationResult(
+                            item.Game,
+                            item.Family.DisplayName,
+                            target.RelativePath,
+                            true,
+                            T("Linux_OperationUpdated", "Updated to {0}.", item.Candidate.Version)));
+                    }
+                    catch (Exception exception) when (exception is IOException
+                        or UnauthorizedAccessException)
+                    {
+                        results.Add(new OperationResult(
+                            item.Game,
+                            item.Family.DisplayName,
+                            target.RelativePath,
+                            false,
+                            exception.Message));
+                    }
+                }
+            }
+        }
+        finally
+        {
+            foreach (var lease in verifiedLeases.Values)
+            {
+                lease.Dispose();
             }
         }
 

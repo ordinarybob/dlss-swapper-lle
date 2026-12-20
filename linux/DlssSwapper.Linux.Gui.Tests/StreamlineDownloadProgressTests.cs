@@ -6,12 +6,15 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Gui;
 using DLSS_Swapper.Data.Streamline;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class StreamlineDownloadProgressTests
+[Collection("Avalonia")]
+public sealed class StreamlineDownloadProgressTests(AvaloniaHeadlessFixture fixture)
 {
-    internal static void Run(Window owner, string root)
+    [Fact]
+    public void StreamlineDownload_ShowsProgressClearsStaleErrorsCancelsAndRetries() => fixture.RunWithOwner((owner, root) =>
     {
         var game = Path.Combine(root, "progress-game"); Directory.CreateDirectory(game);
         File.WriteAllBytes(Path.Combine(game, "sl.common.dll"), StreamlineMutationDialogTests.DllBytes("old"));
@@ -42,7 +45,7 @@ internal static class StreamlineDownloadProgressTests
         Check(!progress.IsVisible && !Text("503") && !Text("Downloading Streamline"), "Late progress replaced the completion result");
         Click("Close"); Check(closed.IsCompleted, "Progress dialog did not close");
         Console.WriteLine("PASS Streamline progress, stale error clearing, cancellation and retry");
-    }
+    });
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     private static void Until(Func<bool> condition)
     {
@@ -59,7 +62,7 @@ internal static class StreamlineDownloadProgressTests
             if (request.RequestUri!.Host == "api.github.com") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 RequestMessage = request,
-                Content = new StringContent("[{\"tag_name\":\"v2.12.0\",\"assets\":[{\"name\":\"streamline-sdk-v2.12.0.zip\",\"browser_download_url\":\"https://fixture.invalid/sdk.zip\"}]}]")
+                Content = new StringContent("[{\"tag_name\":\"v2.12.0\",\"assets\":[{\"name\":\"streamline-sdk-v2.12.0.zip\",\"browser_download_url\":\"https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.12.0/sdk.zip\"}]}]")
             });
             if (++_downloads == 1) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { RequestMessage = request });
             using var buffer = new MemoryStream();

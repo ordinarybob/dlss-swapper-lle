@@ -6,13 +6,17 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Gui;
+using Xunit;
 
 namespace DlssSwapper.Linux.Gui.Tests;
 
-internal static class LanguageDialogTests
+[Collection("Avalonia")]
+public sealed class LanguageDialogTests(AvaloniaHeadlessFixture fixture)
 {
-    public static void Run(Window owner, PersistentLibrary library)
+    [Fact]
+    public void LanguageDialog_UpdatesLiveXamlGeneratedControlsAndRtlReset() => fixture.RunWithOwner((owner, root) =>
     {
+        var library = new PersistentLibrary(new LibraryStateStore(Path.Combine(root, "language-state")));
         var settings = new SettingsWindow(library);
         var report = new OperationReportWindow("Fixture", []);
         var proxy = new ProxySettingsWindow(library);
@@ -153,7 +157,7 @@ internal static class LanguageDialogTests
             Console.WriteLine("PASS live XAML/generated translations and RTL reset (not native layout acceptance)");
         }
         finally { LanguageAppearance.Apply("en-US"); proxy.Close(); settings.Close(); report.Close(); }
-    }
+    });
 
     private static void CheckNetworkLabels(Window owner)
     {

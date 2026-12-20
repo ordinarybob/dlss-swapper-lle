@@ -39,6 +39,7 @@ public interface IArtworkImageProcessor
 public sealed class ArtworkService : IDisposable
 {
     private const long MaximumCoverBytes = 15L * 1024 * 1024;
+    private const long MaximumJsonBytes = 4L * 1024 * 1024;
     private static readonly TimeSpan MissingRetryInterval = TimeSpan.FromDays(7);
 
     private readonly HttpClient _httpClient;
@@ -130,7 +131,9 @@ public sealed class ArtworkService : IDisposable
         foreach (var source in sources.Distinct(StringComparer.Ordinal))
         {
             token.ThrowIfCancellationRequested();
-            if (!Uri.TryCreate(source, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) continue;
+            if (!Uri.TryCreate(source, UriKind.Absolute, out var uri)
+                || uri.Scheme != Uri.UriSchemeHttps
+                || !string.IsNullOrEmpty(uri.UserInfo)) continue;
             var directory = GetLookupDirectory(game.RootPath);
             var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(uri.AbsoluteUri)));
             var cached = Path.Combine(directory, "provider_" + key + ".png");
@@ -200,31 +203,14 @@ public sealed class ArtworkService : IDisposable
     public static string NormalizeTitle(string title)
     {
         ArgumentNullException.ThrowIfNull(title);
-        var decomposed = title.Normalize(NormalizationForm.FormD);
-        var normalized = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
+        if (title.Contains('Δ') || title.Contains('δ'))
         {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
-            {
-                continue;
-            }
-
-            if (!char.IsLetterOrDigit(character))
-            {
-                continue;
-            }
-
-            if (character is 'Δ' or 'δ')
-            {
-                normalized.Append("delta");
-            }
-            else
-            {
-                normalized.Append(char.ToLowerInvariant(character));
-            }
+            title = title
+                .Replace("Δ", "delta", StringComparison.Ordinal)
+                .Replace("δ", "delta", StringComparison.Ordinal);
         }
 
-        return normalized.ToString();
+        return DlssSwapper.Shared.TitleNormalizer.Normalize(title);
     }
 
     public static string GetDefaultCacheRoot()
@@ -369,9 +355,8 @@ public sealed class ArtworkService : IDisposable
                 return null;
             }
 
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken)
-                .ConfigureAwait(false);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken)
+            EnsureSafeHttpsResponse(response);
+            using var document = await ReadBoundedJsonAsync(response, cancellationToken)
                 .ConfigureAwait(false);
             if (!document.RootElement.TryGetProperty("items", out var items)
                 || items.ValueKind != JsonValueKind.Array)
@@ -401,7 +386,8 @@ public sealed class ArtworkService : IDisposable
         }
         catch (Exception exception) when (exception is HttpRequestException
             or IOException
-            or JsonException)
+            or JsonException
+            or InvalidDataException)
         {
             return null;
         }
@@ -549,10 +535,8 @@ public sealed class ArtworkService : IDisposable
             return null;
         }
 
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken)
-            .ConfigureAwait(false);
-        return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
+        EnsureSafeHttpsResponse(response);
+        return await ReadBoundedJsonAsync(response, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<ReadOnlyMemory<byte>?> DownloadImageAsync(
@@ -568,6 +552,8 @@ public sealed class ArtworkService : IDisposable
         {
             return null;
         }
+
+        EnsureSafeHttpsResponse(response);
 
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (mediaType is not null
@@ -746,6 +732,7 @@ public sealed class ArtworkService : IDisposable
                     || !mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
                     || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
                     || uri.Scheme != Uri.UriSchemeHttps
+                    || !string.IsNullOrEmpty(uri.UserInfo)
                     || !uri.Host.Equals(allowedHost, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
@@ -890,6 +877,51 @@ public sealed class ArtworkService : IDisposable
                 File.Delete(temporaryPath);
             }
         }
+    }
+
+    private static void EnsureSafeHttpsResponse(HttpResponseMessage response)
+    {
+        var finalUri = response.RequestMessage?.RequestUri;
+        if (finalUri is null
+            || !finalUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrEmpty(finalUri.UserInfo))
+        {
+            throw new InvalidDataException("The artwork request redirected to an unsafe URL.");
+        }
+    }
+
+    private static async Task<JsonDocument> ReadBoundedJsonAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        if (response.Content.Headers.ContentLength is long contentLength && contentLength > MaximumJsonBytes)
+        {
+            throw new InvalidDataException("Artwork metadata response exceeds the 4 MiB limit.");
+        }
+
+        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken)
+            .ConfigureAwait(false);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[64 * 1024];
+        while (true)
+        {
+            var read = await source.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                break;
+            }
+
+            if (buffer.Length > MaximumJsonBytes - read)
+            {
+                throw new InvalidDataException("Artwork metadata response exceeds the 4 MiB limit.");
+            }
+
+            await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+        }
+
+        buffer.Position = 0;
+        return await JsonDocument.ParseAsync(buffer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static int GetInt32(JsonElement element, string name) =>

@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -483,7 +484,7 @@ internal class DLLManager
                 foreach (var dllRecord in importedDllRecordsToDelete)
                 {
                     var dllRecordPath = dllRecord.LocalRecord?.ExpectedPath;
-                    if (string.IsNullOrWhiteSpace(dllRecordPath) == true && File.Exists(dllRecordPath))
+                    if (string.IsNullOrWhiteSpace(dllRecordPath) == false && File.Exists(dllRecordPath))
                     {
                         try
                         {
@@ -608,9 +609,11 @@ internal class DLLManager
         var importedManifestFile = Storage.GetImportedManifestPath();
         try
         {
-            using (var stream = File.Open(importedManifestFile, FileMode.Create))
+            Storage.CreateDirectoryForFileIfNotExists(importedManifestFile);
+            using (var staged = new StagedOutputFile(importedManifestFile))
             {
-                await JsonSerializer.SerializeAsync(stream, ImportedManifest, SourceGenerationContext.Default.Manifest);
+                await JsonSerializer.SerializeAsync(staged.Stream, ImportedManifest, SourceGenerationContext.Default.Manifest).ConfigureAwait(false);
+                staged.Commit();
             }
             return true;
         }
@@ -638,20 +641,38 @@ internal class DLLManager
         return Path.Combine(dllPath, dllName);
 
     }
+    static void ValidatePathSegment(string value, string fieldName)
+    {
+        if (string.IsNullOrWhiteSpace(value) ||
+            value is "." or ".." ||
+            value.Contains("..", StringComparison.Ordinal) ||
+            value.Contains('/') ||
+            value.Contains('\\') ||
+            value.Contains(':') ||
+            value.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new InvalidDataException($"Invalid {fieldName} in DLL record path.");
+        }
+    }
+
     static string GetExpectedDllPath(DLLRecord dllRecord, bool isImported)
     {
         var recordType = dllRecord.GetRecordSimpleType();
+        ValidatePathSegment(recordType, "record type");
+        ValidatePathSegment(dllRecord.Version, "version");
+        ValidatePathSegment(dllRecord.MD5Hash, "MD5 hash");
 
-        var dllsPath = Path.Combine(Storage.GetStorageFolder(), "dlls", (isImported ? $"imported" : string.Empty), recordType);
+        var dllsPath = Path.Combine(Storage.GetStorageFolder(), "dlls", (isImported ? "imported" : string.Empty), recordType);
         if (string.IsNullOrWhiteSpace(dllsPath))
         {
             return string.Empty;
         }
 
-        var individualDllPath = Path.Combine(dllsPath, $"{recordType}_v{dllRecord.Version}_{dllRecord.MD5Hash}");
-        if (string.IsNullOrWhiteSpace(individualDllPath))
+        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dllsPath)) + Path.DirectorySeparatorChar;
+        var individualDllPath = Path.GetFullPath(Path.Combine(fullRoot, $"{recordType}_v{dllRecord.Version}_{dllRecord.MD5Hash}"));
+        if (!individualDllPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
         {
-            return string.Empty;
+            throw new InvalidDataException("DLL record path escaped the allowed storage directory.");
         }
 
         return individualDllPath;
@@ -669,7 +690,7 @@ internal class DLLManager
         Game game,
         DLLRecord dllRecord)
     {
-        var existingAssets = game.GameAssets
+        var existingAssets = game.GetGameAssetsSnapshot()
             .Where(asset => asset.AssetType == dllRecord.AssetType)
             .ToList();
         if (existingAssets.Count == 0)
@@ -719,43 +740,49 @@ internal class DLLManager
             return DLLImportResult.FromFail(zippedDllFullName ?? filePath, ResourceHelper.GetString("DllManager_UnknownTypeDll"));
         }
 
-        var versionInfo = FileVersionInfo.GetVersionInfo(filePath);
-        // A caller-assigned NGX family must agree with the payload, regardless of trust policy.
-        if (overrideFileName is not null && !NgxPayloadIdentity.Matches(filePath, versionInfo.ProductName, gameAssetType.Value))
-        {
-            return DLLImportResult.FromFail(zippedDllFullName ?? filePath, ResourceHelper.GetString("DllManager_UnknownTypeDll"));
-        }
-        var isTrusted = WinTrust.VerifyEmbeddedSignature(filePath);
-
-        if (Settings.Instance.AllowUntrusted == false && isTrusted == false)
-        {
-            return DLLImportResult.FromFail(zippedDllFullName ?? filePath, ResourceHelper.GetString("DllManager_UntrustedDll"));
-        }
-
-        var dllHash = versionInfo.GetMD5Hash();
-
-        var importingAsDownloadedDll = false;
-
-        // We only need to check recordList and not importedRecordList as imported DLLs are in both lists.
-        var existingDll = recordList.FirstOrDefault(x => string.Equals(x.MD5Hash, dllHash, StringComparison.InvariantCultureIgnoreCase));
-        if (existingDll is not null)
-        {
-            if (existingDll.LocalRecord?.IsDownloaded == true)
-            {
-                return DLLImportResult.FromSucces(zippedDllFullName ?? filePath, $"{fileName} {ResourceHelper.GetString("DllManager_AlreadyImported")}", false);
-            }
-            importingAsDownloadedDll = true;
-        }
-
         try
         {
-            var fileInfo = new FileInfo(filePath);
+            using var sourceStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            var versionInfo = FileVersionInfo.GetVersionInfo(filePath);
+            // A caller-assigned NGX family must agree with the payload, regardless of trust policy.
+            if (overrideFileName is not null && !NgxPayloadIdentity.Matches(filePath, versionInfo.ProductName, gameAssetType.Value))
+            {
+                return DLLImportResult.FromFail(zippedDllFullName ?? filePath, ResourceHelper.GetString("DllManager_UnknownTypeDll"));
+            }
+            var isTrusted = WinTrust.VerifyEmbeddedSignature(filePath);
+
+            if (Settings.Instance.AllowUntrusted == false && isTrusted == false)
+            {
+                return DLLImportResult.FromFail(zippedDllFullName ?? filePath, ResourceHelper.GetString("DllManager_UntrustedDll"));
+            }
+
+            var dllHash = sourceStream.GetMD5Hash();
+
+            var importingAsDownloadedDll = false;
+            DLLRecord? existingDll = null;
+            App.CurrentApp.RunOnUIThreadAsync(() =>
+            {
+                // We only need to check recordList and not importedRecordList as imported DLLs are in both lists.
+                existingDll = recordList.FirstOrDefault(x => string.Equals(x.MD5Hash, dllHash, StringComparison.OrdinalIgnoreCase));
+                return Task.CompletedTask;
+            }).GetAwaiter().GetResult();
+
+            if (existingDll is not null)
+            {
+                if (existingDll.LocalRecord?.IsDownloaded == true)
+                {
+                    return DLLImportResult.FromSucces(zippedDllFullName ?? filePath, $"{fileName} {ResourceHelper.GetString("DllManager_AlreadyImported")}", false);
+                }
+                importingAsDownloadedDll = true;
+            }
+
             var dllRecord = existingDll ?? new DLLRecord()
             {
                 Version = versionInfo.GetFormattedFileVersion(),
                 VersionNumber = versionInfo.GetFileVersionNumber(),
                 MD5Hash = dllHash,
-                FileSize = fileInfo.Length,
+                FileSize = sourceStream.Length,
                 ZipFileSize = 0,
                 ZipMD5Hash = string.Empty,
                 IsSignatureValid = isTrusted,
@@ -770,31 +797,48 @@ internal class DLLManager
             }
             Storage.CreateDirectoryForFileIfNotExists(expectedPath);
 
-            File.Copy(filePath, expectedPath, true);
-            var newLocalRecord = LocalRecord.FromExpectedPath(expectedPath, !importingAsDownloadedDll);
-
-            App.CurrentApp.RunOnUIThread(() =>
+            using (var staged = new StagedOutputFile(expectedPath))
             {
+                sourceStream.Position = 0;
+                sourceStream.CopyTo(staged.Stream);
+                if (!string.Equals(staged.Stream.GetMD5Hash(), dllHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new IOException("The staged DLL failed verification during import.");
+                }
+                staged.Commit(overwrite: true);
+            }
+
+            var newLocalRecord = LocalRecord.FromExpectedPath(expectedPath, !importingAsDownloadedDll);
+            var alreadyImported = false;
+            var importedAsExisting = importingAsDownloadedDll;
+
+            App.CurrentApp.RunOnUIThreadAsync(() =>
+            {
+                var currentExisting = recordList.FirstOrDefault(x => string.Equals(x.MD5Hash, dllHash, StringComparison.OrdinalIgnoreCase));
+                if (currentExisting is not null)
+                {
+                    if (currentExisting.LocalRecord?.IsDownloaded == true)
+                    {
+                        alreadyImported = true;
+                        return Task.CompletedTask;
+                    }
+
+                    currentExisting.LocalRecord = null;
+                    currentExisting.LocalRecord = newLocalRecord;
+                    importedAsExisting = true;
+                    return Task.CompletedTask;
+                }
+
                 dllRecord.LocalRecord = null;
                 dllRecord.LocalRecord = newLocalRecord;
-            });
 
-            if (importingAsDownloadedDll == true)
-            {
-                // NOOP - DLL is already in the list, we just updated the LocalRecord for it.
-            }
-            else
-            {
                 var tempList = new List<DLLRecord>(recordList);
                 var insertIndex = tempList.BinarySearch(dllRecord);
                 if (insertIndex < 0)
                 {
                     insertIndex = ~insertIndex;
                 }
-                App.CurrentApp.RunOnUIThread(() =>
-                {
-                    recordList.Insert(insertIndex, dllRecord);
-                });
+                recordList.Insert(insertIndex, dllRecord);
 
                 var importedInsertIndex = importedRecordList.BinarySearch(dllRecord);
                 if (importedInsertIndex < 0)
@@ -802,9 +846,15 @@ internal class DLLManager
                     importedInsertIndex = ~importedInsertIndex;
                 }
                 importedRecordList.Insert(importedInsertIndex, dllRecord);
+                return Task.CompletedTask;
+            }).GetAwaiter().GetResult();
+
+            if (alreadyImported)
+            {
+                return DLLImportResult.FromSucces(zippedDllFullName ?? filePath, $"{fileName} {ResourceHelper.GetString("DllManager_AlreadyImported")}", false);
             }
 
-            return DLLImportResult.FromSucces(zippedDllFullName ?? filePath, fileName, importingAsDownloadedDll);
+            return DLLImportResult.FromSucces(zippedDllFullName ?? filePath, fileName, importedAsExisting);
         }
         catch (Exception err)
         {
@@ -838,6 +888,8 @@ internal class DLLManager
     /// </summary>
     internal static void HandleExtractFromZip(ZipArchive zipArchive, DLLRecord dllRecord)
     {
+        const long MaxExtractedDllBytes = 256L * 1024 * 1024;
+
         if (dllRecord.LocalRecord is null)
         {
             throw new Exception("LocalRecord was null when attempting to extract dll from zip.");
@@ -849,11 +901,37 @@ internal class DLLManager
         {
             throw new Exception("Could not find dll in zip.");
         }
-        else
+
+        if (entry.Length < 0 || entry.Length > MaxExtractedDllBytes)
         {
-            Storage.CreateDirectoryForFileIfNotExists(dllRecord.LocalRecord.ExpectedPath);
-            entry.ExtractToFile(dllRecord.LocalRecord.ExpectedPath, true);
+            throw new InvalidDataException($"The DLL entry '{entry.FullName}' exceeds the maximum allowed size (256 MiB).");
         }
+
+        Storage.CreateDirectoryForFileIfNotExists(dllRecord.LocalRecord.ExpectedPath);
+        using var staged = new StagedOutputFile(dllRecord.LocalRecord.ExpectedPath);
+        using var entryStream = entry.Open();
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
+        try
+        {
+            long totalBytes = 0;
+            int bytesRead;
+            while ((bytesRead = entryStream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (totalBytes > MaxExtractedDllBytes - bytesRead)
+                {
+                    throw new InvalidDataException($"The DLL entry '{entry.FullName}' exceeds the maximum allowed size (256 MiB).");
+                }
+
+                staged.Stream.Write(buffer, 0, bytesRead);
+                totalBytes += bytesRead;
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        staged.Commit(overwrite: true);
     }
 
 }

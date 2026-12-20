@@ -44,9 +44,13 @@ public partial class FileDownloader : ObservableObject
         _timerInterval = timerInterval;
     }
 
-    public async Task<bool> DownloadFileToStreamAsync(Stream outputStream, CancellationToken cancellationToken = default(CancellationToken), Action<HttpStatusCode>? statusCodeCallback = null, Action<long, long, double>? progressCallback = null, string? userAgent = null)
+    public async Task<bool> DownloadFileToStreamAsync(Stream outputStream, CancellationToken cancellationToken = default(CancellationToken), Action<HttpStatusCode>? statusCodeCallback = null, Action<long, long, double>? progressCallback = null, string? userAgent = null, long? maxBytes = null)
     {
         ArgumentNullException.ThrowIfNull(outputStream);
+        if (maxBytes.HasValue)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(maxBytes.Value, nameof(maxBytes));
+        }
 
         var totalBytesRead = 0L;
         var lastReportedPercent = 0.0;
@@ -71,18 +75,20 @@ public partial class FileDownloader : ObservableObject
             {
                 var shouldUpdate = false;
                 var newPercent = 0.0;
-                // If we don't have a content length we don't calculate percent, but we do calculate bytes changed
-                if (contentLength == -1)
+                var currentTotal = Interlocked.Read(ref contentLength);
+                var currentRead = Interlocked.Read(ref totalBytesRead);
+                // If we don't have a positive content length we don't calculate percent, but we do calculate bytes changed
+                if (currentTotal <= 0)
                 {
-                    if (totalBytesRead != lastReportedBytes)
+                    if (currentRead != lastReportedBytes)
                     {
-                        lastReportedBytes = totalBytesRead;
+                        lastReportedBytes = currentRead;
                         shouldUpdate = true;
                     }
                 }
                 else
                 {
-                    newPercent = (totalBytesRead / (double)TotalBytesToDownload) * 100.0;
+                    newPercent = (currentRead / (double)currentTotal) * 100.0;
                     if (lastReportedPercent != newPercent)
                     {
                         lastReportedPercent = newPercent;
@@ -95,7 +101,7 @@ public partial class FileDownloader : ObservableObject
                     App.CurrentApp.RunOnUIThread(() =>
                     {
                         if (Volatile.Read(ref transferCompleted) != 0) return;
-                        DownloadedBytes = totalBytesRead;
+                        DownloadedBytes = currentRead;
                         Percent = newPercent;
 
                         progressCallback?.Invoke(DownloadedBytes, TotalBytesToDownload, Percent);
@@ -120,6 +126,12 @@ public partial class FileDownloader : ObservableObject
                 statusCodeCallback?.Invoke(response.StatusCode);
 
                 response.EnsureSuccessStatusCode();
+
+                var finalUri = response.RequestMessage?.RequestUri;
+                if (finalUri is not null && !string.Equals(finalUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"Refusing non-HTTPS download URL scheme '{finalUri.Scheme}'.");
+                }
 
                 if (Settings.Instance.LoggingLevel == LoggingLevel.Verbose)
                 {
@@ -149,40 +161,52 @@ public partial class FileDownloader : ObservableObject
                     }
                 }
 
-                contentLength = response.Content.Headers?.ContentLength ?? -1;
+                var responseContentLength = response.Content.Headers?.ContentLength ?? -1;
+                if (maxBytes.HasValue && responseContentLength > maxBytes.Value)
+                {
+                    throw new InvalidDataException($"Download exceeds the maximum allowed size ({maxBytes.Value} bytes).");
+                }
+                Interlocked.Exchange(ref contentLength, responseContentLength);
 
                 App.CurrentApp.RunOnUIThread(() =>
                 {
                     Percent = 0.0;
                     // Stay on IsIndeterminate if there is no content length
-                    IsIndeterminate = contentLength == -1;
-                    TotalBytesToDownload = contentLength;
+                    IsIndeterminate = responseContentLength <= 0;
+                    TotalBytesToDownload = responseContentLength;
                 });
 
                 uiUpdateTimer?.Start();
 
-                using (var responseStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                using (var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
                 {
                     var bytesRead = 0;
                     while ((bytesRead = await responseStream.ReadAsync(buffer.AsMemory(0, BufferSize), cancellationToken).ConfigureAwait(false)) > 0)
                     {
+                        if (maxBytes.HasValue && Interlocked.Read(ref totalBytesRead) > maxBytes.Value - bytesRead)
+                        {
+                            throw new InvalidDataException($"Download exceeds the maximum allowed size ({maxBytes.Value} bytes).");
+                        }
+
                         await outputStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken).ConfigureAwait(false);
-                        totalBytesRead += bytesRead;
+                        Interlocked.Add(ref totalBytesRead, bytesRead);
                     }
                 }
             }
 
-            Volatile.Write(ref transferCompleted, 1);
+            Interlocked.Exchange(ref transferCompleted, 1);
+            var finalBytesRead = Interlocked.Read(ref totalBytesRead);
+            var finalContentLength = Interlocked.Read(ref contentLength);
             App.CurrentApp.RunOnUIThread(() =>
             {
-                DownloadedBytes = totalBytesRead;
-                TotalBytesToDownload = contentLength > 0 ? contentLength : totalBytesRead;
+                DownloadedBytes = finalBytesRead;
+                TotalBytesToDownload = finalContentLength > 0 ? finalContentLength : finalBytesRead;
                 IsIndeterminate = false;
                 Percent = 100.0;
                 progressCallback?.Invoke(DownloadedBytes, TotalBytesToDownload, Percent);
             });
 
-            Logger.Verbose($"{LogPrefix}Complete. Read {totalBytesRead} bytes from {_url}");
+            Logger.Verbose($"{LogPrefix}Complete. Read {finalBytesRead} bytes from {_url}");
             return true;
         }
         catch (TaskCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -205,8 +229,10 @@ public partial class FileDownloader : ObservableObject
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            Interlocked.Exchange(ref transferCompleted, 1);
+            uiUpdateTimer?.Stop();
             uiUpdateTimer?.Dispose();
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 }
