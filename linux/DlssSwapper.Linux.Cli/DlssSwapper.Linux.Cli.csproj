@@ -7,7 +7,7 @@
     <AssemblyName>dlss-swapper-linux</AssemblyName>
     <Version>1.0.2</Version>
     <Product>DLSS Swapper LLE</Product>
-    <Description>DLSS Swapper LLE Linux CLI checkpoint</Description>
+    <Description>DLSS Swapper LLE Linux CLI</Description>
     <RootNamespace>DlssSwapper.Linux.Cli</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>

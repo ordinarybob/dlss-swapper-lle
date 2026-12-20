@@ -26,6 +26,8 @@ dotnet publish "%csproj_file%" ^
     --configuration Release_Portable ^
     -p:PublishDir=bin\publish\portable\ %source_revision_arg% || goto :error
 
+for /r "..\src\bin\publish\portable" %%f in (*.pdb) do del /f /q "%%f"
+
 goto :end
 
 :error

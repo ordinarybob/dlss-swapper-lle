@@ -11,4 +11,4 @@ Run the Windows scripts from this directory:
 The [Linux packaging script](../linux/Package-Portable.ps1) creates one archive
 containing the desktop application, CLI and shared runtime.
 
-See the [release notes](RELEASE_NOTES.md) for LLE V1.
+See the [changelog](../CHANGELOG-LLE.md) and [GitHub Releases](https://github.com/ordinarybob/dlss-swapper-lle/releases).

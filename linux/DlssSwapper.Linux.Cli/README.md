@@ -29,6 +29,10 @@ dlss-swapper-linux state add-legendary-config /path/to/legendary
 dlss-swapper-linux state add-heroic-config /path/to/heroic
 dlss-swapper-linux state restore-providers
 
+dlss-swapper-linux preset show <game|global>
+dlss-swapper-linux preset set <game|global> [--sr VAL] [--rr VAL] [--fg VAL]
+dlss-swapper-linux preset clear <game|global>
+
 dlss-swapper-linux scan
 dlss-swapper-linux scan --app-id 123 --path /games/Example --root /games/groups
 
@@ -55,7 +59,7 @@ Options may be repeated:
 - `--family KEY` limits update or restore to a DLL type, such as `dlss`.
 - `--version KEY=VERSION` chooses an exact catalog version. If that version
   has multiple builds, use `KEY=VERSION@MD5PREFIX`.
-- `--manifest PATH` overrides the bundled `Assets/static_manifest.json`.
+- `--manifest PATH` overrides the bundled `Assets/static_manifest.json` (default catalog loading and refresh enforce ECDSA P-384/SHA-384 signature verification; explicit `--manifest` allows custom manifests).
 
 `scan` with no game selector scans the saved library. DLL update and restore
 commands require an explicit selector or `--all`, and require `--yes` unless
@@ -93,6 +97,18 @@ absolute. `state restore-steam` and `state restore-providers` clear the respecti
 launcher exclusions.
 
 `filesystems` reports the backing filesystem and warns about NTFS/FUSE libraries.
+
+Lutris (`pga.db` read-only + YAML fallback) and Bottles (`bottle.yml`) are discovered automatically alongside Steam, Legendary, Heroic, and configured Wine prefixes (including Epic v2 and Ubisoft `uplay_install.state` fallbacks). Configure extra `lutrisDirectories` / `bottlesDirectories` in `state.json` or the GUI Settings page.
+
+## DLSS presets (`dxvk-nvapi`)
+
+Manage per-game and global `DXVK_NVAPI_DRS_SETTINGS` overrides shared with the Linux desktop app:
+
+- **SR (`--sr`):** `default`, `a`–`f`, `j`–`m`, `latest` (or `inherit` per game)
+- **RR (`--rr`):** `default`, `a`–`f`, `latest` (or `inherit` per game)
+- **FG (`--fg`):** `default`, `a`–`c`, `latest` (or `inherit` per game)
+
+`preset show <game|global>` prints effective values, the `DXVK_NVAPI_DRS_SETTINGS` string, and copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`). `preset clear <game|global>` removes saved overrides.
 
 ## Streamline components
 

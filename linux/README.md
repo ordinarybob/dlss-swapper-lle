@@ -8,7 +8,7 @@ patterns, artwork and history.
 
 ## Install and start
 
-The [Linux x64 archive](https://github.com/ordinarybob/dlss-swapper-lle/releases)
+The [latest Linux x64 archive](https://github.com/ordinarybob/dlss-swapper-lle/releases/latest)
 includes the desktop application, CLI and .NET runtime.
 
 Requirements: x86-64, glibc 2.38 or newer, and a graphical desktop session for the GUI.
@@ -25,7 +25,7 @@ Extract the archive into an empty folder, retaining executable permissions:
 
 ```sh
 mkdir -p /path/to/lle
-tar -xzf DLSS.Swapper-LLE-1.0.0-linux-x64.tar.gz -C /path/to/lle
+tar -xzf DLSS.Swapper-LLE-<version>-linux-x64.tar.gz -C /path/to/lle
 cd /path/to/lle
 ./dlss-swapper-linux-gui
 ./dlss-swapper-linux --help
@@ -36,8 +36,9 @@ Run LLE as your normal user, not with `sudo`.
 ## Game discovery and setup
 
 - Native and Flatpak Steam libraries are discovered automatically.
+- Native and Flatpak Lutris (`pga.db` read-only + YAML fallback, cover art) and Bottles (`bottle.yml` `External_Programs` + Wine `drive_c` mapping) are discovered automatically, with custom directories configurable in Settings.
 - Epic installations can be found through Legendary/Heroic, and GOG through Heroic.
-- Configured Wine prefixes support Epic, GOG, Ubisoft Connect, EA App and Battle.net discovery.
+- Configured Wine prefixes support Epic (legacy `.item` and `com.epicgames.eglv2`), GOG, Ubisoft Connect (with `uplay_install.state` fallback), EA App and Battle.net discovery.
 
 On first launch, enable the HDD option for games on a mechanical hard drive;
 leave it off for SSD or NVMe storage. The initial Deep Scan searches game folders
@@ -75,13 +76,13 @@ chosen operation with `--yes`. See the [CLI reference](DlssSwapper.Linux.Cli/REA
 
 ## Platform details
 
-NVIDIA driver-profile presets, DLSS indicators and driver logging controls
-are Windows-only.
+Linux provides per-game, global, and batch **DLSS SR/RR/FG preset overrides via `dxvk-nvapi` (`DXVK_NVAPI_DRS_SETTINGS`)**: overrides are merged into Wine/Proton/Provider launches automatically without overwriting unrelated keys, shown as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), and configurable via the CLI `preset` commands. NVIDIA Windows driver overlays (DLSS indicators) and Windows NVAPI driver logging remain Windows-only.
+
+Downloaded and cached `manifest.json` catalogs are verified via ECDSA P-384/SHA-384. Optional GitHub release update notifications check `ordinarybob/dlss-swapper-lle` and open the release page in your browser (never auto-downloading or executing binaries); disable in Settings if undesired.
 
 The app reports backing filesystems and warns about NTFS/FUSE game libraries.
 
-The package includes osslsigncode and its supporting libraries for signature
-verification. Certificates remain app-local. See [verifier sources](Runtime/VERIFIER-SOURCES.md),
+The package includes `osslsigncode` and its supporting libraries for signature verification, plus bundled `SQLite-net`/`SQLitePCLRaw` license notices for read-only Lutris `pga.db` discovery. Certificates remain app-local. See [verifier sources](Runtime/VERIFIER-SOURCES.md),
 [trust bundles](Runtime/trust/README.md) and [acknowledgements](Acknowledgements).
 
 For compilation and packaging, see [building from source](../docs/BUILDING.md).

@@ -5,8 +5,10 @@ support, manual multi-game import, and batch launch setup to DLSS Swapper.
 Built for large game collections, it also brings a redesigned
 Windows interface, parallel DLL updates and Streamline version management.
 
-**LLE V1** is based on upstream **DLSS Swapper v1.2.5.0**, with selected fixes,
-DLL catalog updates and translations from later upstream releases.
+**DLSS Swapper LLE** is forked from upstream **DLSS Swapper v1.2.5.0** with parity
+updates through **v1.2.8.0** (ECDSA-signed manifest verification, Epic Games Store v2
+& local artwork cache, Ubisoft Connect `uplay_install.state` fallback, DLSS Frame
+Generation Preset C, and MIT-licensed SkiaSharp).
 
 [Releases](https://github.com/ordinarybob/dlss-swapper-lle/releases) ·
 [Complete feature list](docs/FEATURE_CLUSTERS.md) ·
@@ -24,8 +26,10 @@ DLL catalog updates and translations from later upstream releases.
   import games in batches, configure launch executables, and update or restore
   DLLs from a native Linux desktop application. Terminal commands support
   discovery, scanning, updates and restoration using the same saved library.
-  Supports native/Flatpak Steam, Legendary/Heroic and launchers in configured
-  Wine prefixes. [Linux guide](linux/README.md).
+  Supports native/Flatpak Steam, Lutris, Bottles, Legendary/Heroic, and launchers
+  in configured Wine prefixes (including Epic v2 and Ubisoft Connect fallbacks),
+  plus per-game, global, and batch **DLSS preset overrides** via `dxvk-nvapi`
+  (`DXVK_NVAPI_DRS_SETTINGS`). [Linux guide](linux/README.md).
 - **Manual multi-game import.** Select several game installation folders, or a
   parent directory containing them, to add the games in one operation. Duplicate
   entries are skipped and the imported games are scanned for supported DLLs.
@@ -59,8 +63,11 @@ DLL catalog updates and translations from later upstream releases.
 
 ## Downloads
 
-- **Windows x64 portable:** [Download ZIP](https://github.com/ordinarybob/dlss-swapper-lle/releases/download/v1.0.0/DLSS.Swapper-LLE-1.0.0-windows-x64-portable.zip)
-- **Linux x64 desktop and CLI:** [Download tar.gz](https://github.com/ordinarybob/dlss-swapper-lle/releases/download/v1.0.0/DLSS.Swapper-LLE-1.0.0-linux-x64.tar.gz)
+Download the latest release from [GitHub Releases](https://github.com/ordinarybob/dlss-swapper-lle/releases/latest):
+
+- `DLSS.Swapper-LLE-<version>-windows-x64-portable.zip` — Windows x64 portable
+- `DLSS.Swapper-LLE-<version>-linux-x64.tar.gz` — Linux x64 desktop and CLI
+- `SHA256SUMS.txt` — SHA-256 checksums for both archives
 
 Both packages include the .NET runtime. Extract the Windows ZIP and run
 `DLSS Swapper LLE.exe`; extract the Linux archive and run
@@ -92,19 +99,22 @@ Game updates, file verification and anti-cheat systems may reject modified DLLs.
 
 | Platform | Requirements | Discovery |
 | --- | --- | --- |
-| Windows x64 | Windows 10 build 19041 or newer | Steam, GOG, Epic, Ubisoft Connect, Xbox App, Battle.net and manual imports |
-| Linux x64 | glibc 2.38 or newer and a desktop session for the GUI | Native/Flatpak Steam, Legendary/Heroic, supported launchers in configured Wine prefixes and manual imports |
+| Windows x64 | Windows 10 build 19041 or newer | Steam, GOG, Epic Games Store (legacy + v2), Ubisoft Connect (with `uplay_install.state` fallback), EA App, Xbox App, Battle.net and manual imports |
+| Linux x64 | glibc 2.38 or newer and a desktop session for the GUI | Native/Flatpak Steam, Lutris, Bottles, Legendary/Heroic, Wine-prefix Epic (legacy + v2)/GOG/Ubisoft/EA/Battle.net and manual imports |
 
 Linux signature verification checks cryptographic chains offline (`-ignore-crl`)
 against the bundled root snapshot and falls back to system `osslsigncode` if the
-bundled OpenSSL requires a newer glibc than the host.
+bundled OpenSSL requires a newer glibc than the host. Both platforms verify
+downloaded and cached `manifest.json` files via ECDSA P-384/SHA-384.
 
-See the [Linux guide](linux/README.md) for
-dependencies, launcher setup and Windows-only controls.
+See the [Linux guide](linux/README.md) for dependencies, launcher setup, and
+`dxvk-nvapi` preset controls.
 
 ## Release policy
 
-LLE is a standalone release with no application updater or ongoing support commitment.
+LLE includes optional GitHub release notifications (checks `ordinarybob/dlss-swapper-lle`
+and opens the release page in your browser; never auto-downloads or executes binaries)
+and can be disabled in Settings. There is no ongoing support commitment.
 See [security and safe use](SECURITY.md).
 
 ## Credits and license
@@ -114,4 +124,4 @@ The batch-selection foundation comes from RafaelHGOliveira's
 [PR #913](https://github.com/beeradmoore/dlss-swapper/pull/913).
 
 Distributed under [GPL-3.0](LICENSE). See [attribution](ATTRIBUTION.md) for
-upstream and third-party credits, and the [changelog](CHANGELOG-LLE.md) for LLE V1.
+upstream and third-party credits, and the [changelog](CHANGELOG-LLE.md) for release history.

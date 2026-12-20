@@ -18,7 +18,7 @@
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
     <Version>1.0.2</Version>
     <Product>DLSS Swapper LLE</Product>
-    <Description>Single-checkpoint DLSS Swapper LLE release</Description>
+    <Description>DLSS Swapper — Large Library Edition</Description>
     <Nullable>enable</Nullable>
     <LangVersion>preview</LangVersion>
     <PublishSingleFile>false</PublishSingleFile>
@@ -32,6 +32,7 @@
     <Optimize>True</Optimize>
     <DebugType>None</DebugType>
     <DebugSymbols>false</DebugSymbols>
+    <AllowedReferenceRelatedFileExtensions>.none</AllowedReferenceRelatedFileExtensions>
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))=/_/</PathMap>
   </PropertyGroup>
 

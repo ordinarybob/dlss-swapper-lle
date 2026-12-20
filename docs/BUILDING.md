@@ -19,8 +19,8 @@ Set-Location package
 .\package_Portable.cmd
 ```
 
-The archive is written to `package/Output`. NSIS is required only for the separate
-installer scripts.
+The archive is written to `package/Output`. Windows Release packaging strips `.pdb`
+debug symbols automatically. NSIS is required only for the separate installer scripts.
 
 ## Linux
 
@@ -38,7 +38,7 @@ Package the desktop application and CLI with one shared runtime using PowerShell
 pwsh -File linux/Package-Portable.ps1 -Dotnet dotnet
 ```
 
-`linux/Package-Portable.ps1` automatically runs `dotnet restore` for `DlssSwapper.Linux.Gui.csproj -r linux-x64` unless `-SkipRestore` is supplied, and writes the archive to `package/Output/DLSS.Swapper-LLE-1.0.0-linux-x64.tar.gz` by default (override with `-OutputPath`).
+`linux/Package-Portable.ps1` automatically runs `dotnet restore` for `DlssSwapper.Linux.Gui.csproj -r linux-x64` unless `-SkipRestore` is supplied, and writes the archive to `package/Output/DLSS.Swapper-LLE-<version>-linux-x64.tar.gz` by default (override with `-OutputPath`).
 
 ## Tests
 

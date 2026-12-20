@@ -1,6 +1,6 @@
 # DLSS Swapper LLE features
 
-LLE features grouped with their source files and commits, relative to upstream `v1.2.5.0`. See [upstream contributions](COMMITS.md#upstream-imports-and-adaptations) for imported changes.
+LLE features grouped with their source files and commits, relative to upstream `v1.2.5.0` (with parity updates through `v1.2.8.0`). See [upstream contributions](COMMITS.md#upstream-imports-and-adaptations) for imported changes and [CHANGELOG-LLE.md](../CHANGELOG-LLE.md) for releases after V1.
 
 ## F02 Ultra fast library scanning and parsing
 
@@ -20,7 +20,7 @@ View and edit the learned folder patterns, or add custom paths for Fast Scan to 
 
 Linux x64.
 
-A native Linux desktop application for scanning game libraries, importing several games at once, setting their launch executables, downloading DLL versions and updating or restoring game files. Finds games in native/Flatpak Steam, Legendary/Heroic and supported launchers in configured Wine prefixes.
+A native Linux desktop application for scanning game libraries, importing several games at once, setting their launch executables, downloading DLL versions, configuring `dxvk-nvapi` DLSS presets, and updating or restoring game files. Finds games in native/Flatpak Steam, Lutris, Bottles, Legendary/Heroic and supported launchers in configured Wine prefixes (including Epic v2 and Ubisoft Connect fallbacks), with optional GitHub release update notifications.
 
 Includes list and cover-grid views, sorting and filtering, game details, parallel batch updates and per-game result reports. Streamline controls download a chosen SDK release, compare component versions and apply or restore them. Settings control simultaneous scans, cover loads and game updates; toolbars rearrange to fit narrow windows.
 
@@ -32,7 +32,7 @@ Includes list and cover-grid views, sorting and filtering, game details, paralle
 
 Linux x64.
 
-Discover and scan games, add or remove saved library entries, select exact DLL versions, update game files and restore originals from the terminal. Commands can target individual games, the game folders inside a parent directory, or the saved library. Dry-run previews show planned DLL changes before writing files.
+Discover and scan games, add or remove saved library entries, select exact DLL versions, configure `dxvk-nvapi` DLSS presets (`preset show|set|clear`), update game files and restore originals from the terminal. Commands can target individual games, the game folders inside a parent directory, or the saved library. Dry-run previews show planned DLL changes before writing files.
 
 Shares saved games, settings and history with the Linux desktop. Streamline commands inspect installed components, replace them from an extracted SDK package, restore originals or recover interrupted updates. A filesystem report identifies the storage used by game libraries. See the [command reference](../linux/DlssSwapper.Linux.Cli/README.md).
 
@@ -84,7 +84,7 @@ Saved launch settings can also be reopened for an individual manually added game
 
 Windows and Linux.
 
-Linux discovery supports native and Flatpak Steam, Epic through Legendary/Heroic, GOG through Heroic, and Epic, GOG, Ubisoft Connect, EA App and Battle.net installations in configured Wine prefixes.
+Linux discovery supports native and Flatpak Steam, Lutris (`pga.db` read-only + YAML fallback), Bottles (`bottle.yml`), Epic through Legendary/Heroic, GOG through Heroic, and Epic (legacy + `com.epicgames.eglv2`), GOG, Ubisoft Connect (with `uplay_install.state` fallback), EA App and Battle.net installations in configured Wine prefixes. Windows discovery likewise supports both legacy and v2 Epic Games Store plus Ubisoft `uplay_install.state` fallback.
 
 Finds installed games when Steam library indexes are missing or outdated. Keeps cached games visible when their launcher data is temporarily unavailable and uses available installation records when other metadata is missing.
 
@@ -218,11 +218,13 @@ Results list changed files, already-current files, skipped items and errors for 
 
 **Implementation references:** [src/Data/DllUpdateWorkflow.cs](../src/Data/DllUpdateWorkflow.cs); [src/Helpers/VerifiedDllSource.cs](../src/Helpers/VerifiedDllSource.cs); [src/UserControls/BatchSwapSummaryControl.xaml.cs](../src/UserControls/BatchSwapSummaryControl.xaml.cs); [src/UserControls/EasyContentDialog.cs](../src/UserControls/EasyContentDialog.cs); [linux/DlssSwapper.Linux.Cli/Core/BatchUpdateWorkflow.cs](../linux/DlssSwapper.Linux.Cli/Core/BatchUpdateWorkflow.cs); [linux/DlssSwapper.Linux.Gui/OperationReportWindow.cs](../linux/DlssSwapper.Linux.Gui/OperationReportWindow.cs).
 
-## F15 NVIDIA batch preset checks and per-game results
+## F15 DLSS preset controls (Windows NVAPI & Linux `dxvk-nvapi`)
 
-Extends PR #913; Windows only.
+Extends PR #913; Windows and Linux.
 
-Batch preset changes check each game for the matching DLSS component and an NVIDIA driver profile before changing the setting. Games without a matching profile are skipped. Results identify changed settings, settings already selected, skipped games and failures.
+On Windows, batch preset changes check each game for the matching DLSS component and an NVIDIA driver profile before changing the setting (including Frame Generation Preset C and `0x00FFFFFE` translation handling). Games without a matching profile are skipped. Results identify changed settings, settings already selected, skipped games and failures.
+
+On Linux, per-game, global, and batch SR/RR/FG preset overrides are saved in `state.json`, merged into `DXVK_NVAPI_DRS_SETTINGS` for Wine/Proton/Provider launches without overwriting unrelated keys, exposed as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), and managed via CLI `preset show|set|clear` commands.
 
 **Commits:** [aa7ec4b](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa7ec4b0a2427fe79bf99a7d7642cd201844ffff), [4beeead](https://github.com/ordinarybob/dlss-swapper-lle/commit/4beeead33b164cde0376266775b23fdc0835594f), [5595e31](https://github.com/ordinarybob/dlss-swapper-lle/commit/5595e317a4ecd4f75c2ef8e1d876d143e934954f), [ed6a2e7](https://github.com/ordinarybob/dlss-swapper-lle/commit/ed6a2e77df0f818b58734bc08ee5452d612cffd7).
 
@@ -271,3 +273,19 @@ Adds a full reset of saved library data, settings and application caches.
 **Commits:** [1d9ab27](https://github.com/ordinarybob/dlss-swapper-lle/commit/1d9ab27dd1bafa7a680b9b75e4ee71f1f41f7666), [3e73147](https://github.com/ordinarybob/dlss-swapper-lle/commit/3e73147a7e4a546fa87ac1f4631d98a5990341f8), [ed6a2e7](https://github.com/ordinarybob/dlss-swapper-lle/commit/ed6a2e77df0f818b58734bc08ee5452d612cffd7), [4f8f447](https://github.com/ordinarybob/dlss-swapper-lle/commit/4f8f4478d62f2c61f10d9930238d7196441d2e47).
 
 **Implementation references:** [src/AppDataReset.cs](../src/AppDataReset.cs); [linux/DlssSwapper.Linux.Cli/Core/LocalDataResetService.cs](../linux/DlssSwapper.Linux.Cli/Core/LocalDataResetService.cs).
+
+## F22 Signed manifest verification and SkiaSharp imaging
+
+Windows and Linux.
+
+Both platforms verify downloaded and cached `manifest.json` catalogs via ECDSA P-384/SHA-384 (`ManifestSignatureVerifier`) before accepting or replacing the catalog, and refresh stale on-disk catalogs when a newer signed bundled `static_manifest.json` ships. Windows replaces `SixLabors.ImageSharp` with MIT-licensed `SkiaSharp` for cover resizing.
+
+**Implementation references:** [shared/DlssSwapper.Shared/ManifestSignatureVerifier.cs](../shared/DlssSwapper.Shared/ManifestSignatureVerifier.cs); [src/Data/DLLManager.cs](../src/Data/DLLManager.cs); [src/Data/Game.cs](../src/Data/Game.cs); [linux/DlssSwapper.Linux.Cli/Core/DllCatalogRefresh.cs](../linux/DlssSwapper.Linux.Cli/Core/DllCatalogRefresh.cs).
+
+## F23 Optional GitHub release update notifier
+
+Windows and Linux.
+
+Checks `ordinarybob/dlss-swapper-lle/releases/latest` over HTTPS with strict GitHub host validation, displays a dismissible update banner when a newer release exists, and provides manual check buttons and opt-out toggles in Settings. Opens the release page in the browser and never auto-downloads or executes binaries.
+
+**Implementation references:** [shared/DlssSwapper.Shared/LleUpdateChecker.cs](../shared/DlssSwapper.Shared/LleUpdateChecker.cs); [src/MainWindow.xaml.cs](../src/MainWindow.xaml.cs); [linux/DlssSwapper.Linux.Gui/MainWindow.axaml.cs](../linux/DlssSwapper.Linux.Gui/MainWindow.axaml.cs).

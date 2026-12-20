@@ -1,5 +1,9 @@
 # LLE V1 commit inventory
 
+Covers the initial LLE V1 (`v1.0.0`) baseline. Subsequent releases (`v1.0.1`+)
+are tracked in [CHANGELOG-LLE.md](../CHANGELOG-LLE.md) and
+[GitHub Releases](https://github.com/ordinarybob/dlss-swapper-lle/releases).
+
 Based on upstream [v1.2.5.0](https://github.com/beeradmoore/dlss-swapper/commit/4c58e1969ea39b35f21754e4f81e4e3baed5f8ca).
 The [feature list](FEATURE_CLUSTERS.md) groups these commits by functionality.
 
@@ -123,5 +127,6 @@ The [feature list](FEATURE_CLUSTERS.md) groups these commits by functionality.
 1. [aa7ec4b](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa7ec4b0a2427fe79bf99a7d7642cd201844ffff) — Batch selection, update execution and result reporting from RafaelHGOliveira's [PR #913](https://github.com/beeradmoore/dlss-swapper/pull/913), with LLE-specific extensions in the same commit.
 2. [21adc8c](https://github.com/ordinarybob/dlss-swapper-lle/commit/21adc8c7c04f16120a0637e51957a0eff5b73b9b) — Official DLL catalog through DLSS 310.7.129 and XeLL 1.3.2.10 from upstream [9c757eb](https://github.com/beeradmoore/dlss-swapper/commit/9c757eb); Ray Reconstruction Preset F from [935534b](https://github.com/beeradmoore/dlss-swapper/commit/935534b).
 3. [8abfd44](https://github.com/ordinarybob/dlss-swapper-lle/commit/8abfd44ed8b58cfa14745ad4bb08ac5ca7e28f68) — Scan/loading correction from [#933](https://github.com/beeradmoore/dlss-swapper/pull/933), eleven additional DLSS SR/RR/FG catalog records through 310.9.1, Japanese translations from [9015474](https://github.com/beeradmoore/dlss-swapper/commit/9015474) and [9c757eb](https://github.com/beeradmoore/dlss-swapper/commit/9c757eb), and Hebrew from [#950](https://github.com/beeradmoore/dlss-swapper/pull/950).
+4. [ddc43e2](https://github.com/ordinarybob/dlss-swapper-lle/commit/ddc43e21aeabb84145f96cfaa82313f316b696f0) (`v1.0.2`) — Upstream `v1.2.7.0`–`v1.2.8.0` parity: DLSS FG Preset C ([#961](https://github.com/beeradmoore/dlss-swapper/pull/961)), Epic Games Store v2 & local image cache ([#978](https://github.com/beeradmoore/dlss-swapper/pull/978), [#987](https://github.com/beeradmoore/dlss-swapper/pull/987)), RR/FG preset translation fixes ([#983](https://github.com/beeradmoore/dlss-swapper/pull/983)), Ubisoft Connect `uplay_install.state` fallback ([#991](https://github.com/beeradmoore/dlss-swapper/pull/991)), and ECDSA P-384/SHA-384 manifest verification ([#992](https://github.com/beeradmoore/dlss-swapper/pull/992)).
 
 [Attribution](../ATTRIBUTION.md) · [Reusing LLE changes](../UPSTREAMING.md)

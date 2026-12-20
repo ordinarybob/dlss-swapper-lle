@@ -44,6 +44,30 @@ jobs:
           call package_Portable.cmd
           if errorlevel 1 exit /b %errorlevel%
 
+      - name: Smoke-test Windows portable archive
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zipPath = [IO.Path]::GetFullPath('package/Output/DLSS.Swapper-LLE-1.0.2-windows-x64-portable.zip')
+          $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $names = $zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') }
+            $pdbs = $names | Where-Object { $_ -like '*.pdb' }
+            if ($pdbs) { throw "Unexpected PDB debug symbols in Windows portable archive: $($pdbs -join ', ')" }
+            foreach ($required in @('DLSS Swapper LLE.exe', 'libSkiaSharp.dll', 'e_sqlite3.dll', 'DlssSwapper.Shared.dll', 'Assets/dlss_g_presets.json')) {
+              if ($names -notcontains $required) { throw "Missing required archive entry: $required" }
+            }
+            $presetEntry = $zip.Entries | Where-Object { $_.FullName.Replace('\', '/') -eq 'Assets/dlss_g_presets.json' } | Select-Object -First 1
+            $reader = [IO.StreamReader]::new($presetEntry.Open())
+            try { $presets = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+            $presetC = $presets | Where-Object { $_.value -eq '0x00000003' }
+            if (-not $presetC -or $presetC.used -ne $true) { throw 'DLSS FG Preset C (0x00000003) is not enabled in packaged dlss_g_presets.json' }
+            $sizeMb = [Math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 1)
+            Write-Host "Windows portable archive verified: $sizeMb MB, 0 PDBs, Preset C enabled."
+          } finally {
+            $zip.Dispose()
+          }
+
       - name: Upload Windows portable archive
         uses: actions/upload-artifact@v4
         with:
@@ -94,6 +118,101 @@ jobs:
           SOURCE_REVISION_ID: ${{ github.sha }}
         run: |
           ./linux/Package-Portable.ps1 -Dotnet dotnet -SourceRevisionId $env:SOURCE_REVISION_ID -OutputPath DLSS.Swapper-LLE-1.0.2-linux-x64.tar.gz
+
+      - name: Smoke-test Linux portable archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(mktemp -d /tmp/lle-smoke-XXXXXX)"
+          trap 'rm -rf "$ROOT"' EXIT
+          mkdir -p "$ROOT/app" "$ROOT/cfg" "$ROOT/cache" "$ROOT/data" "$ROOT/run" "$ROOT/home" "$ROOT/fixtures"
+          chmod 700 "$ROOT/run"
+          tar -xzf DLSS.Swapper-LLE-1.0.2-linux-x64.tar.gz -C "$ROOT/app"
+
+          for bin in "$ROOT/app/dlss-swapper-linux" "$ROOT/app/dlss-swapper-linux-gui" "$ROOT/app/libe_sqlite3.so" "$ROOT/app/libSkiaSharp.so"; do
+            if ldd "$bin" | grep -q 'not found'; then
+              echo "Unresolved shared library in $bin:" >&2
+              ldd "$bin" | grep 'not found' >&2
+              exit 1
+            fi
+          done
+          if LD_LIBRARY_PATH="$ROOT/app/tools/lib" ldd "$ROOT/app/tools/osslsigncode" | grep -q 'not found'; then
+            echo "Unresolved shared library in bundled osslsigncode" >&2
+            exit 1
+          fi
+          LD_LIBRARY_PATH="$ROOT/app/tools/lib" "$ROOT/app/tools/osslsigncode" --version | head -n 2
+
+          if grep -q '1\.0\.0' "$ROOT/app/README.md"; then
+            echo "Stale 1.0.0 reference found in packaged Linux README.md" >&2
+            exit 1
+          fi
+          if grep -q 'presets, DLSS indicators and driver logging controls' "$ROOT/app/README.md"; then
+            echo "Stale Windows-only preset statement found in packaged Linux README.md" >&2
+            exit 1
+          fi
+
+          export XDG_CONFIG_HOME="$ROOT/cfg"
+          export XDG_CACHE_HOME="$ROOT/cache"
+          export XDG_DATA_HOME="$ROOT/data"
+          export XDG_RUNTIME_DIR="$ROOT/run"
+          export HOME="$ROOT/home"
+
+          "$ROOT/app/dlss-swapper-linux" --help > /dev/null
+          "$ROOT/app/dlss-swapper-linux" preset set global --sr k --rr f --fg c
+          "$ROOT/app/dlss-swapper-linux" preset show global | grep -q 'render_preset_k'
+          "$ROOT/app/dlss-swapper-linux" preset clear global
+
+          python3 - "$ROOT/fixtures" "$XDG_CONFIG_HOME" <<'PY'
+          import json, os, sqlite3, sys
+          root, cfg = sys.argv[1], sys.argv[2]
+          lutris_dir = os.path.join(root, "lutris")
+          lutris_game = os.path.join(root, "games", "LutrisCyberGame")
+          os.makedirs(lutris_dir, exist_ok=True)
+          os.makedirs(lutris_game, exist_ok=True)
+          with open(os.path.join(lutris_game, "nvngx_dlss.dll"), "wb") as f:
+              f.write(b"MZ" + b"\x00" * 128)
+          db = sqlite3.connect(os.path.join(lutris_dir, "pga.db"))
+          db.execute("CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT, slug TEXT, runner TEXT, executable TEXT, directory TEXT, configpath TEXT, installed INTEGER)")
+          db.execute("INSERT INTO games VALUES (7, 'Lutris Runtime Game', 'lutris-runtime-game', 'wine', 'game.exe', ?, '', 1)", (lutris_game,))
+          db.commit()
+          db.close()
+
+          bottles_root = os.path.join(root, "bottles")
+          bottle_game = os.path.join(bottles_root, "GamingBottle", "drive_c", "Games", "BottleGame")
+          os.makedirs(bottle_game, exist_ok=True)
+          with open(os.path.join(bottles_root, "GamingBottle", "bottle.yml"), "w") as f:
+              f.write("Name: GamingBottle\nExternal_Programs:\n  prog-1:\n    name: Bottle Runtime Game\n    executable: game.exe\n    folder: C:\\\\Games\\\\BottleGame\n    path: C:\\\\Games\\\\BottleGame\\\\game.exe\n    removed: false\n")
+
+          prefix = os.path.join(root, "wineprefix")
+          epic_v2 = os.path.join(prefix, "drive_c", "users", "steamuser", "AppData", "Local", "com.epicgames.eglv2")
+          os.makedirs(os.path.join(epic_v2, "cache", "prod"), exist_ok=True)
+          os.makedirs(os.path.join(prefix, "drive_c", "Games", "EpicV2Game"), exist_ok=True)
+          os.makedirs(os.path.join(prefix, "drive_c", "Games", "UbiVdatGame"), exist_ok=True)
+          with open(os.path.join(epic_v2, "installations.jsonl"), "w") as f:
+              f.write(json.dumps({"installationId": "inst-1", "complete": True, "dir": "C:\\Games\\EpicV2Game", "namespace": "ns1", "itemId": "epic-item-1", "artifactId": "art-1", "parentInstallationId": ""}) + "\n")
+          with open(os.path.join(epic_v2, "cache", "prod", "catalog-cache.json"), "w") as f:
+              json.dump({"items": {"ns1:epic-item-1": {"item": {"id": "epic-item-1", "title": "Epic V2 Runtime Game", "categories": [{"path": "games"}]}}}}, f)
+          with open(os.path.join(prefix, "system.reg"), "w") as f:
+              f.write('WINE REGISTRY Version 2\n[Software\\\\Wow6432Node\\\\Ubisoft\\\\Launcher\\\\Installs\\\\9001] 1234\n"InstallDir"="C:\\\\Games\\\\UbiVdatGame"\n')
+          name_bytes = b"Ubisoft Vdat Fallback Game"
+          with open(os.path.join(prefix, "drive_c", "Games", "UbiVdatGame", "uplay_install.state"), "wb") as f:
+              f.write(bytes([0x08, 0x01, 0xB2, 0x01, len(name_bytes)]) + name_bytes)
+
+          state_dir = os.path.join(cfg, "dlss-swapper-lle")
+          os.makedirs(state_dir, exist_ok=True)
+          with open(os.path.join(state_dir, "state.json"), "w") as f:
+              json.dump({"schemaVersion": 2, "providerWinePrefixes": [prefix], "lutrisDirectories": [lutris_dir], "bottlesDirectories": [bottles_root]}, f)
+          PY
+
+          discover_out="$("$ROOT/app/dlss-swapper-linux" discover)"
+          echo "$discover_out"
+          for expected in "Lutris Runtime Game" "Bottle Runtime Game" "Epic V2 Runtime Game" "Ubisoft Vdat Fallback Game"; do
+            grep -qF "$expected" <<< "$discover_out" || { echo "Missing discovered game: $expected" >&2; exit 1; }
+          done
+          scan_out="$("$ROOT/app/dlss-swapper-linux" scan --all)"
+          echo "$scan_out"
+          grep -qF 'nvngx_dlss.dll' <<< "$scan_out" || { echo "Missing scanned nvngx_dlss.dll" >&2; exit 1; }
+          echo "Linux portable archive smoke test passed."
 
       - name: Upload Linux portable archive
         uses: actions/upload-artifact@v4
