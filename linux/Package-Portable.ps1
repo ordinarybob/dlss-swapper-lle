@@ -10,7 +10,7 @@ if (!$Dotnet) {
     $Dotnet = 'dotnet'
 }
 $output = if ($OutputPath) { [IO.Path]::GetFullPath($OutputPath) } else {
-    [IO.Path]::GetFullPath((Join-Path $repo 'package/Output/DLSS.Swapper-LLE-1.0.4-linux-x64.tar.gz'))
+    [IO.Path]::GetFullPath((Join-Path $repo 'package/Output/DLSS.Swapper-LLE-1.0.5-linux-x64.tar.gz'))
 }
 $stageRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'obj'))
 $stage = Join-Path $stageRoot ('package-' + [Guid]::NewGuid().ToString('N'))

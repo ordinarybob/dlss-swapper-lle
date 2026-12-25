@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>dlss-swapper-linux</AssemblyName>
-    <Version>1.0.4</Version>
+    <Version>1.0.5</Version>
     <Product>DLSS Swapper LLE</Product>
     <Description>DLSS Swapper LLE Linux CLI</Description>
     <RootNamespace>DlssSwapper.Linux.Cli</RootNamespace>

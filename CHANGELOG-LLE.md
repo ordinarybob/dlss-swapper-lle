@@ -1,5 +1,12 @@
 # DLSS Swapper LLE changelog
 
+## V1.0.5
+
+### Windows NSIS installer data-safety hardening
+
+- **Block overwriting portable installations (`package/NSIS/Installer.nsi`):** Added interactive (`OnDirectoryPageLeave`) and pre-flight section guards (covering silent `/S /D=...` installs as well) that reject installing into any folder containing a portable `StoredData` directory or an unmanaged `DLSS Swapper LLE.exe` without an installer `uninstall.log` (exiting with code `3` without touching disk or planting `uninstall.log`).
+- **Eliminate blind `RMDir /r "$INSTDIR"` on upgrades:** Replaced recursive directory deletion during upgrades with `uninstall.log`-scoped file/directory removal (`RemoveLoggedFilesFromInstDir`), moved `uninstall.log` creation after all pre-flight checks, enforced the `"dlss"` path guard in silent mode, and preserved command-line `/D=...` targets in `.onInit`.
+
 ## V1.0.4
 
 ### End-to-end functional audit fixes (Linux, Windows, NSIS & shared core)

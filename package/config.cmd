@@ -1,6 +1,6 @@
 @echo off
 
-set app_version=1.0.4
+set app_version=1.0.5
 set initial_directory=%cd%
 
 set csproj_file=..\src\DLSS Swapper.csproj

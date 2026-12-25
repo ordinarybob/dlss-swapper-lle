@@ -145,5 +145,10 @@ public sealed class SourceCallSiteTests
         var nsis = ReadNormalized(root, "package/NSIS/Installer.nsi");
         Assert.Contains("SetRegView 64", nsis);
         Assert.Contains("SetShellVarContext all", nsis);
+        Assert.DoesNotContain("RMDir /r \"$INSTDIR\"", nsis);
+        Assert.Contains("StoredData", nsis);
+        Assert.Contains("SetErrorLevel 3", nsis);
+        Assert.Contains("MUI_PAGE_CUSTOMFUNCTION_LEAVE OnDirectoryPageLeave", nsis);
+        Assert.DoesNotContain("Section -openlogfile", nsis);
     }
 }
