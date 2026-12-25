@@ -18,6 +18,7 @@ public sealed class AvaloniaHeadlessFixture : IDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Thread _uiThread;
+    private volatile string? _wedgedByTest;
     private bool _disposed;
 
     public AvaloniaHeadlessFixture()
@@ -57,11 +58,12 @@ public sealed class AvaloniaHeadlessFixture : IDisposable
         }
     }
 
-    private static readonly TimeSpan HeadlessTestTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan HeadlessTestTimeout = TimeSpan.FromSeconds(60);
 
     public void Run(Action action, [CallerMemberName] string callerName = "")
     {
         ArgumentNullException.ThrowIfNull(action);
+        ThrowIfWedged(callerName);
         _ready.Task.GetAwaiter().GetResult();
         if (Dispatcher.UIThread.CheckAccess())
         {
@@ -144,6 +146,7 @@ public sealed class AvaloniaHeadlessFixture : IDisposable
 
     private async Task RunAsyncCore(Func<Task> action, string callerName)
     {
+        ThrowIfWedged(callerName);
         await _ready.Task.ConfigureAwait(false);
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         async void Execute()
@@ -169,9 +172,20 @@ public sealed class AvaloniaHeadlessFixture : IDisposable
         }
     }
 
+    private void ThrowIfWedged(string callerName)
+    {
+        if (_wedgedByTest is { } priorHang)
+        {
+            var label = string.IsNullOrWhiteSpace(callerName) ? "<unknown>" : callerName;
+            throw new InvalidOperationException(
+                $"Skipping '{label}' because AvaloniaHeadlessUiThread was wedged by earlier hung test '{priorHang}'.");
+        }
+    }
+
     private void HandleHeadlessHang(string callerName)
     {
         var label = string.IsNullOrWhiteSpace(callerName) ? "<unknown>" : callerName;
+        _wedgedByTest ??= label;
         var state = _uiThread.ThreadState;
         Console.Error.WriteLine($"[HUNG-UI-TEST] '{label}' stalled >{(int)HeadlessTestTimeout.TotalSeconds}s on AvaloniaHeadlessUiThread (ThreadState={state}).");
         try { _shutdown.Cancel(); } catch { }

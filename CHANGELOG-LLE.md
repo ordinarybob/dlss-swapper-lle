@@ -23,7 +23,7 @@
 
 - **Windows NSIS installer in CI & automated releases:** Wired `build_Installer.cmd` + `package_Installer.cmd` into `.github/workflows/build-lle.yml`, verifying zero `.pdb` symbols and valid PE output and publishing `DLSS.Swapper-LLE-<version>-windows-x64-installer.exe` alongside the Windows portable ZIP, Linux portable tarball, and `SHA256SUMS.txt`.
 - **Dependency security update:** Updated `YamlDotNet` from `18.1.0` to `18.1.2` across Windows and Linux to address `GHSA-r5w3-c3gf-w53h`.
-- **Built-in hung-test resolver:** Added `scripts/Invoke-TestSuite.ps1` (`--blame-hang` timeout + automatic `Sequence.xml` hung-test annotation/reporting) across all four test suites in CI plus an in-process 30-second watchdog in `AvaloniaHeadlessFixture`.
+- **Built-in hung-test resolver:** Added `scripts/Invoke-TestSuite.ps1` (`--blame-hang` timeout + automatic `Sequence.xml` hung-test annotation/reporting) across all four test suites in CI plus an in-process 60-second fail-fast watchdog in `AvaloniaHeadlessFixture`.
 
 ## V1.0.2
 

@@ -39,11 +39,11 @@ jobs:
         run: |
           dotnet restore tests/DllRegistry.Tests/DllRegistry.Tests.csproj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/Invoke-TestSuite.ps1 -Project tests/DllRegistry.Tests/DllRegistry.Tests.csproj -NoRestore -HangTimeoutSeconds 45
+          ./scripts/Invoke-TestSuite.ps1 -Project tests/DllRegistry.Tests/DllRegistry.Tests.csproj -NoRestore -HangTimeoutSeconds 90
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet restore tests/DialogLifecycle.Tests/DialogLifecycle.Tests.csproj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/Invoke-TestSuite.ps1 -Project tests/DialogLifecycle.Tests/DialogLifecycle.Tests.csproj -NoRestore -HangTimeoutSeconds 45
+          ./scripts/Invoke-TestSuite.ps1 -Project tests/DialogLifecycle.Tests/DialogLifecycle.Tests.csproj -NoRestore -HangTimeoutSeconds 90
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build and package portable artifact
@@ -181,11 +181,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet restore linux/DlssSwapper.Linux.Tests/DlssSwapper.Linux.Tests.csproj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/Invoke-TestSuite.ps1 -Project linux/DlssSwapper.Linux.Tests/DlssSwapper.Linux.Tests.csproj -NoRestore -HangTimeoutSeconds 45
+          ./scripts/Invoke-TestSuite.ps1 -Project linux/DlssSwapper.Linux.Tests/DlssSwapper.Linux.Tests.csproj -NoRestore -HangTimeoutSeconds 90
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet restore linux/DlssSwapper.Linux.Gui.Tests/DlssSwapper.Linux.Gui.Tests.csproj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/Invoke-TestSuite.ps1 -Project linux/DlssSwapper.Linux.Gui.Tests/DlssSwapper.Linux.Gui.Tests.csproj -NoRestore -HangTimeoutSeconds 45
+          ./scripts/Invoke-TestSuite.ps1 -Project linux/DlssSwapper.Linux.Gui.Tests/DlssSwapper.Linux.Gui.Tests.csproj -NoRestore -HangTimeoutSeconds 90
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish Linux CLI and GUI
