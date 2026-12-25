@@ -37,8 +37,8 @@ public sealed class V103GuiFeaturesTests(AvaloniaHeadlessFixture fixture)
             var validation = tagsWindow.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ValidationTextBlock");
             var saveButton = tagsWindow.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SaveTagsButton");
 
-            // Invalid control character stays open with inline validation error.
-            newTagsBox.Text = "Bad\u0001Tag";
+            // Overlong tag stays open with inline validation error.
+            newTagsBox.Text = new string('a', DlssSwapper.Shared.GameTagRules.MaxTagLength + 1);
             saveButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             TestUi.Flush();
             Assert.False(tagsTask.IsCompleted);

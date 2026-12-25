@@ -141,10 +141,11 @@
             </Button.Content>
             <Button.Flyout>
               <Flyout Opening="FilterFlyout_Opening">
-                <ScrollViewer MaxHeight="480"
+                <ScrollViewer Width="340"
+                              MaxHeight="480"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                  <StackPanel Width="320" Spacing="4">
+                  <StackPanel Margin="0,0,12,0" Spacing="4">
                     <TextBlock Text="{DynamicResource General_Options}" FontWeight="SemiBold" />
                     <CheckBox x:Name="HideNonSwappableCheckBox" Content="{DynamicResource GamesPage_HideGamesWithNoSwappableItems}" IsCheckedChanged="FilterOptions_Changed" />
                     <CheckBox x:Name="ShowHiddenCheckBox" Content="{DynamicResource GamesPage_ShowHiddenGamesText}" IsCheckedChanged="FilterOptions_Changed" />

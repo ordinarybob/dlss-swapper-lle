@@ -45,13 +45,15 @@ pwsh -File linux/Package-Portable.ps1 -Dotnet dotnet
 
 ## Tests
 
-The four xUnit test suites are executed via `dotnet test`:
+The four xUnit test suites are executed via `scripts/Invoke-TestSuite.ps1` (which
+wraps `dotnet test` with `--blame-hang` detection and automatic `Sequence.xml`
+hung-test reporting) or directly via `dotnet test`:
 
 ```sh
-dotnet test tests/DllRegistry.Tests/DllRegistry.Tests.csproj -c Release
-dotnet test tests/DialogLifecycle.Tests/DialogLifecycle.Tests.csproj -c Release
-dotnet test linux/DlssSwapper.Linux.Tests/DlssSwapper.Linux.Tests.csproj -c Release
-dotnet test linux/DlssSwapper.Linux.Gui.Tests/DlssSwapper.Linux.Gui.Tests.csproj -c Release
+pwsh -File scripts/Invoke-TestSuite.ps1 -Project tests/DllRegistry.Tests/DllRegistry.Tests.csproj
+pwsh -File scripts/Invoke-TestSuite.ps1 -Project tests/DialogLifecycle.Tests/DialogLifecycle.Tests.csproj
+pwsh -File scripts/Invoke-TestSuite.ps1 -Project linux/DlssSwapper.Linux.Tests/DlssSwapper.Linux.Tests.csproj
+pwsh -File scripts/Invoke-TestSuite.ps1 -Project linux/DlssSwapper.Linux.Gui.Tests/DlssSwapper.Linux.Gui.Tests.csproj
 ```
 
 `DlssSwapper.Linux.StateWorker` is a test-support subprocess helper built transitively by `DlssSwapper.Linux.Tests`.

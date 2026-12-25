@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -56,7 +57,9 @@ public sealed class AvaloniaHeadlessFixture : IDisposable
         }
     }
 
-    public void Run(Action action)
+    private static readonly TimeSpan HeadlessTestTimeout = TimeSpan.FromSeconds(30);
+
+    public void Run(Action action, [CallerMemberName] string callerName = "")
     {
         ArgumentNullException.ThrowIfNull(action);
         _ready.Task.GetAwaiter().GetResult();
@@ -79,10 +82,15 @@ public sealed class AvaloniaHeadlessFixture : IDisposable
                 tcs.SetException(ex);
             }
         });
+        if (!tcs.Task.Wait(HeadlessTestTimeout))
+        {
+            HandleHeadlessHang(callerName);
+        }
+
         tcs.Task.GetAwaiter().GetResult();
     }
 
-    public void Run(Action<string> action)
+    public void Run(Action<string> action, [CallerMemberName] string callerName = "")
     {
         ArgumentNullException.ThrowIfNull(action);
         Run(() =>
@@ -97,10 +105,10 @@ public sealed class AvaloniaHeadlessFixture : IDisposable
                 TestUi.Flush();
                 CleanupTempDirectory(root);
             }
-        });
+        }, callerName);
     }
 
-    public void RunWithOwner(Action<Window, string> action)
+    public void RunWithOwner(Action<Window, string> action, [CallerMemberName] string callerName = "")
     {
         ArgumentNullException.ThrowIfNull(action);
         Run(() =>
@@ -125,16 +133,16 @@ public sealed class AvaloniaHeadlessFixture : IDisposable
                     CleanupTempDirectory(root);
                 }
             }
-        });
+        }, callerName);
     }
 
-    public Task RunAsync(Func<Task> action)
+    public Task RunAsync(Func<Task> action, [CallerMemberName] string callerName = "")
     {
         ArgumentNullException.ThrowIfNull(action);
-        return RunAsyncCore(action);
+        return RunAsyncCore(action, callerName);
     }
 
-    private async Task RunAsyncCore(Func<Task> action)
+    private async Task RunAsyncCore(Func<Task> action, string callerName)
     {
         await _ready.Task.ConfigureAwait(false);
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -151,7 +159,24 @@ public sealed class AvaloniaHeadlessFixture : IDisposable
             }
         }
         Dispatcher.UIThread.Post(Execute);
-        await tcs.Task.ConfigureAwait(false);
+        try
+        {
+            await tcs.Task.WaitAsync(HeadlessTestTimeout).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            HandleHeadlessHang(callerName);
+        }
+    }
+
+    private void HandleHeadlessHang(string callerName)
+    {
+        var label = string.IsNullOrWhiteSpace(callerName) ? "<unknown>" : callerName;
+        var state = _uiThread.ThreadState;
+        Console.Error.WriteLine($"[HUNG-UI-TEST] '{label}' stalled >{(int)HeadlessTestTimeout.TotalSeconds}s on AvaloniaHeadlessUiThread (ThreadState={state}).");
+        try { _shutdown.Cancel(); } catch { }
+        throw new TimeoutException(
+            $"Headless Avalonia UI test '{label}' timed out after {(int)HeadlessTestTimeout.TotalSeconds}s (UI thread state: {state}).");
     }
 
     internal static string CreateTempDirectory()
