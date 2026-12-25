@@ -200,6 +200,7 @@ namespace DLSS_Swapper.Data
         internal string ID { get; init; } = "";
         internal string Title { get; init; } = "";
         internal string InstallPath { get; init; } = "";
+        internal void RefreshStreamlineFlags(IReadOnlyList<string>? installedStreamlineFiles = null) { }
     }
 }
 
