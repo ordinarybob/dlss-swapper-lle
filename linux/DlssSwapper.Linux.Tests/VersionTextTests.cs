@@ -17,5 +17,10 @@ public sealed class VersionTextTests
 
         Assert.Equal(0, comparer.Compare("v2.12", "2.12.0.0"));
         Assert.True(comparer.Compare(null, "1.0") < 0);
+
+        // Non-ASCII Unicode digits (Arabic-Indic / fullwidth) must not throw FormatException.
+        Assert.Equal(0, comparer.Compare("١٢٣", "١٢٣"));
+        Assert.True(comparer.Compare("3.1.4", "3.١.2") > 0);
+        Assert.True(comparer.Compare("3.1.4", "１２３") > 0);
     }
 }

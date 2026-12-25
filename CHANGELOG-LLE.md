@@ -1,5 +1,17 @@
 # DLSS Swapper LLE changelog
 
+## V1.0.4
+
+### End-to-end functional audit fixes (Linux, Windows, NSIS & shared core)
+
+- **Ubuntu 25.10 / 26.04 LTS HarfBuzz native symbol isolation (`Program.PreloadIsolatedHarfBuzz`):** Eagerly loads bundled `libHarfBuzzSharp.so` with `RTLD_NOW | RTLD_LOCAL | RTLD_DEEPBIND` and registers a `NativeLibrary` resolver for `HarfBuzzSharp` before Avalonia/Skia loads system `libfreetype.so.6`, preventing `free(): invalid pointer` (`SIGABRT`) crashes caused by system `libharfbuzz.so.0` interposing `hb_ot_font_set_funcs`.
+- **Linux portable tarball `.NET Runtime` notices (`Package-Portable.ps1` & CI):** Fixed `Get-ChildItem -Recurse` omitting hidden dot-prefixed `Acknowledgements/.NET Runtime/` on Linux by adding `-Force`, added post-archive `TarReader` notice verification and CI smoke-test checks for all seven required third-party notices, and added a `$(NetCoreRoot)` / `ThirdPartyNotices.txt` fallback in `DlssSwapper.Linux.Gui.csproj` so `DlssSwapper.Linux.Gui.Tests` passes cleanly on fresh machines without a prior `-r linux-x64` restore.
+- **Windows `NVAPIHelper` reliability & startup safety:** Anchored `dlss_presets.json`, `dlss_d_presets.json`, and `dlss_g_presets.json` paths to `AppContext.BaseDirectory` (fixing preset-loading failures when launched from an alternate working directory), replaced `AsParallel().ToDictionary(...)` on the native `DriverSettingsSession` handle with sequential `TryAdd`, published `IsSupported = true` before `_isInitialized = true`, and switched `FindGameProfile` executable scanning to `Directory.EnumerateFiles` with `IgnoreInaccessible = true` and `AttributesToSkip = FileAttributes.ReparsePoint`.
+- **Windows NSIS installer all-users scope & 64-bit registry view (`Installer.nsi`):** Added `SetRegView 64` and `UserInfo::GetAccountType` (`SetShellVarContext all` when elevated as Admin, `current` otherwise) in both `.onInit` and `un.onInit` so machine-wide installs under `C:\Program Files\DLSS Swapper LLE` register 64-bit `HKLM` Uninstall entries and All Users Start Menu shortcuts visible to non-admin accounts, while preserving legacy `HKCU` upgrade path lookup.
+- **FSR 3.1 outdated triage & latest-release ordering (Windows & Linux):** Fixed FSR 3.1 version inversion where `1.0.2.38022` (FSR `3.1.2`) outranked `1.0.1.41314` (FSR `3.1.4`) by ordering and comparing FSR 3.1 releases by `DisplayVersion`/`InternalName` before `VersionNumber`, short-circuiting exact MD5 matches, and matching DLSS v1 major lines on Linux `GameTriageFilter.HasUpdatesAvailable`.
+- **Shared input hardening:** Restricted `VersionTextComparer` digit matching from `\d+` to ASCII `[0-9]+` so non-ASCII Unicode digits never throw `FormatException` in `BigInteger.Parse`, and rejected Windows UNC/device `workingDirectory` paths in `ManualLaunchManifest.Validate` before calling `Directory.Exists`.
+- **Linux GUI cancellation & live triage refresh:** Propagated `_lifetime.Token` to `OverlappingRootScheduler.RunAsync` in `MainWindow.BatchRestore.cs` and called `ApplyGameView()` after `SetScanResult` across batch update, single-game update/restore, Streamline, and reload flows so active triage filters and version sorts update immediately.
+
 ## V1.0.3
 
 ### Arbitrary user tags, batch tagging, triage filters & GUI batch restore

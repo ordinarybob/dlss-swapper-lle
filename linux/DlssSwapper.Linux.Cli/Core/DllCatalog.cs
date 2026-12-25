@@ -116,10 +116,9 @@ public sealed class DllCatalog
                     $"Manifest is missing array '{definition.ManifestKey}'.");
             }
 
-            var familyEntries = section.EnumerateArray()
-                .Select(item => ParseEntry(definition.Type, item))
-                .OrderByDescending(entry => entry.VersionNumber)
-                .ThenBy(entry => entry.Md5, StringComparer.Ordinal)
+            var familyEntries = OrderEntries(
+                    section.EnumerateArray().Select(item => ParseEntry(definition.Type, item)),
+                    definition.Type)
                 .ToArray();
             entries.Add(definition.Type, familyEntries);
             foreach (var entry in familyEntries)
@@ -217,9 +216,20 @@ public sealed class DllCatalog
     }
 
     private IEnumerable<DllCatalogEntry> GetEligibleEntries(DllType type) =>
-        _entries[type].Concat(_imports.Values.Where(entry => entry.Type == type && !_entries[type].Any(known => known.Md5 == entry.Md5)))
-            .Where(entry => (Policy.AllowUntrusted || entry.IsSignatureValid) && (Policy.AllowDebug || !entry.IsDevFile))
-            .OrderByDescending(entry => entry.VersionNumber);
+        OrderEntries(
+            _entries[type].Concat(_imports.Values.Where(entry => entry.Type == type && !_entries[type].Any(known => known.Md5 == entry.Md5)))
+                .Where(entry => (Policy.AllowUntrusted || entry.IsSignatureValid) && (Policy.AllowDebug || !entry.IsDevFile)),
+            type);
+
+    private static IOrderedEnumerable<DllCatalogEntry> OrderEntries(IEnumerable<DllCatalogEntry> entries, DllType type) =>
+        type is DllType.Fsr31Dx12 or DllType.Fsr31Vulkan
+            ? entries
+                .OrderByDescending(entry => entry.InternalName ?? entry.Version, VersionTextComparer.Instance)
+                .ThenByDescending(entry => entry.VersionNumber)
+                .ThenBy(entry => entry.Md5, StringComparer.Ordinal)
+            : entries
+                .OrderByDescending(entry => entry.VersionNumber)
+                .ThenBy(entry => entry.Md5, StringComparer.Ordinal);
 
     private static DllCatalogEntry ParseEntry(DllType type, JsonElement item)
     {

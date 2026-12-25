@@ -1166,6 +1166,8 @@ public sealed partial class MainWindow : Window
                     row.SetScanResult(scan);
                 }
 
+                ApplyGameView();
+
                 var succeeded = results.Count(result => result.Success);
                 _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesOperation12", "Updated {0} DLL file{1} in {2}.", succeeded, Plural(succeeded), row.Name);
             });
@@ -2079,6 +2081,7 @@ public sealed partial class MainWindow : Window
             }
 
             row.SetScanResult(scans[0].Scan);
+            ApplyGameView();
             if (recordHistory && _library is not null)
             {
                 var summaries = scans[0].Scan.Dlls

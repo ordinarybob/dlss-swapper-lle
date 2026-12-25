@@ -27,6 +27,6 @@ public sealed partial class VersionTextComparer : IComparer<string?>
         DigitsRegex().Matches(text ?? string.Empty)
             .Select(match => BigInteger.Parse(match.Value, CultureInfo.InvariantCulture)).ToArray();
 
-    [GeneratedRegex(@"\d+")]
+    [GeneratedRegex(@"[0-9]+")]
     private static partial Regex DigitsRegex();
 }

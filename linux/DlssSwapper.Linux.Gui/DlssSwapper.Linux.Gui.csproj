@@ -55,6 +55,9 @@
       <_NetRuntimeDirs Condition="'$(_NetRuntimePackDir)' == '' and Exists('$(_NuGetRoot)microsoft.netcore.app.runtime.linux-x64')">$([System.IO.Directory]::GetDirectories('$(_NuGetRoot)microsoft.netcore.app.runtime.linux-x64'))</_NetRuntimeDirs>
       <_NetRuntimePackDir Condition="'$(_NetRuntimePackDir)' == '' and '$(_NetRuntimeDirs)' != '' and $(_NetRuntimeDirs.Contains(';'))">$(_NetRuntimeDirs.Substring(0, $(_NetRuntimeDirs.IndexOf(';'))))</_NetRuntimePackDir>
       <_NetRuntimePackDir Condition="'$(_NetRuntimePackDir)' == '' and '$(_NetRuntimeDirs)' != ''">$(_NetRuntimeDirs)</_NetRuntimePackDir>
+      <_NetSdkRoot Condition="'$(NETCoreSdkDirectory)' != ''">$([System.IO.Path]::GetFullPath('$(NETCoreSdkDirectory)/../..'))</_NetSdkRoot>
+      <_NetRuntimePackDir Condition="'$(_NetRuntimePackDir)' == '' and '$(NetCoreRoot)' != '' and (Exists('$(NetCoreRoot)LICENSE.txt') or Exists('$(NetCoreRoot)LICENSE.TXT'))">$(NetCoreRoot)</_NetRuntimePackDir>
+      <_NetRuntimePackDir Condition="'$(_NetRuntimePackDir)' == '' and '$(_NetSdkRoot)' != '' and (Exists('$(_NetSdkRoot)/LICENSE.txt') or Exists('$(_NetSdkRoot)/LICENSE.TXT'))">$(_NetSdkRoot)</_NetRuntimePackDir>
       <_NetRuntimePackDir Condition="'$(_NetRuntimePackDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(_NetRuntimePackDir)'))</_NetRuntimePackDir>
     </PropertyGroup>
 
@@ -95,8 +98,9 @@
       <_NetRuntimeLicenseOther Include="$(_NetRuntimePackDir)LICENSE*" Exclude="$(_NetRuntimePackDir)LICENSE.txt;$(_NetRuntimePackDir)LICENSE.TXT;$(_NetRuntimePackDir)license.txt" Condition="'@(_NetRuntimeLicense)' == ''" />
       <_NetRuntimeThirdParty Include="$(_NetRuntimePackDir)THIRD-PARTY-NOTICES.txt" Condition="Exists('$(_NetRuntimePackDir)THIRD-PARTY-NOTICES.txt')" />
       <_NetRuntimeThirdParty Include="$(_NetRuntimePackDir)THIRD-PARTY-NOTICES.TXT" Condition="'@(_NetRuntimeThirdParty)' == '' and Exists('$(_NetRuntimePackDir)THIRD-PARTY-NOTICES.TXT')" />
+      <_NetRuntimeThirdParty Include="$(_NetRuntimePackDir)ThirdPartyNotices.txt" Condition="'@(_NetRuntimeThirdParty)' == '' and Exists('$(_NetRuntimePackDir)ThirdPartyNotices.txt')" />
       <_NetRuntimeThirdParty Include="$(_NetRuntimePackDir)third-party-notices.txt" Condition="'@(_NetRuntimeThirdParty)' == '' and Exists('$(_NetRuntimePackDir)third-party-notices.txt')" />
-      <_NetRuntimeThirdPartyOther Include="$(_NetRuntimePackDir)THIRD-PARTY-NOTICES*" Exclude="$(_NetRuntimePackDir)THIRD-PARTY-NOTICES.txt;$(_NetRuntimePackDir)THIRD-PARTY-NOTICES.TXT;$(_NetRuntimePackDir)third-party-notices.txt" Condition="'@(_NetRuntimeThirdParty)' == ''" />
+      <_NetRuntimeThirdPartyOther Include="$(_NetRuntimePackDir)THIRD-PARTY-NOTICES*" Exclude="$(_NetRuntimePackDir)THIRD-PARTY-NOTICES.txt;$(_NetRuntimePackDir)THIRD-PARTY-NOTICES.TXT;$(_NetRuntimePackDir)ThirdPartyNotices.txt;$(_NetRuntimePackDir)third-party-notices.txt" Condition="'@(_NetRuntimeThirdParty)' == ''" />
       <Content Include="@(_NetRuntimeLicense)" Link="Acknowledgements/.NET Runtime/license.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
       <Content Include="@(_NetRuntimeLicenseOther)" Link="Acknowledgements/.NET Runtime/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
       <Content Include="@(_NetRuntimeThirdParty)" Link="Acknowledgements/.NET Runtime/third-party-notices.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -109,7 +113,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>dlss-swapper-linux-gui</AssemblyName>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <Product>DLSS Swapper LLE</Product>
     <Description>DLSS Swapper LLE Linux GUI</Description>
     <RootNamespace>DlssSwapper.Linux.Gui</RootNamespace>

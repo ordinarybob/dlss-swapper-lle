@@ -176,7 +176,7 @@ public sealed partial class MainWindow
                 static plan => plan.Row.RootPath,
                 concurrency,
                 (plan, _) => Task.FromResult(RestoreSingleGame(plan, token, translations)),
-                CancellationToken.None);
+                token);
             var combined = new List<OperationResult>();
             foreach (var batch in batches)
             {

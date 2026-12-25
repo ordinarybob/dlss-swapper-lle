@@ -18,12 +18,25 @@ Var UninstLog
 Var DEFAULT_INSTALL_PATH
 
 Function .onInit
+  SetRegView 64
+  UserInfo::GetAccountType
+  Pop $0
+  ${If} $0 == "Admin"
+    SetShellVarContext all
+  ${Else}
+    SetShellVarContext current
+  ${EndIf}
+
   ; Set default install location
   StrCpy $INSTDIR "$PROGRAMFILES64\DLSS Swapper LLE\"
   ; The missing \ is intentional
   StrCpy $DEFAULT_INSTALL_PATH "$PROGRAMFILES64\DLSS Swapper LLE"
   ClearErrors
   ReadRegStr $0 SHCTX "${UNINST_KEY}" "InstallLocation"
+  ${If} ${Errors}
+    ClearErrors
+    ReadRegStr $0 HKCU "${UNINST_KEY}" "InstallLocation"
+  ${EndIf}
   ${If} ${Errors}
     ; No-op
   ${Else}
@@ -39,7 +52,15 @@ FunctionEnd
 
 ; On uninstall, confirm you want to uninstall. Shared app data is confirmed separately and preserved on silent uninstall.
 Function un.onInit
-  
+  SetRegView 64
+  UserInfo::GetAccountType
+  Pop $0
+  ${If} $0 == "Admin"
+    SetShellVarContext all
+  ${Else}
+    SetShellVarContext current
+  ${EndIf}
+
   FindProcDLL::FindProc "DLSS Swapper LLE.exe"
   StrCmp $R0 0 NotRunning
     MessageBox MB_OK|MB_ICONSTOP "DLSS Swapper LLE is currently running. Please close it before attempting to uninstall." /SD IDOK
@@ -94,13 +115,13 @@ RequestExecutionLevel highest
 ; App version information
 Name "DLSS Swapper LLE"
 !define MUI_ICON "..\..\src\Assets\icon.ico"
-!define MUI_VERSION "1.0.3"
+!define MUI_VERSION "1.0.4"
 !define MUI_PRODUCT "DLSS Swapper LLE"
-VIProductVersion "1.0.3.0"
+VIProductVersion "1.0.4.0"
 VIAddVersionKey "ProductName" "DLSS Swapper LLE"
-VIAddVersionKey "ProductVersion" "1.0.3"
+VIAddVersionKey "ProductVersion" "1.0.4"
 VIAddVersionKey "FileDescription" "DLSS Swapper LLE installer"
-VIAddVersionKey "FileVersion" "1.0.3.0"
+VIAddVersionKey "FileVersion" "1.0.4.0"
 VIAddVersionKey "LegalCopyright" "Copyright (c) DLSS Swapper contributors"
 
 ; Pages
@@ -210,7 +231,7 @@ Section
   CreateShortcut "$SMPROGRAMS\DLSS Swapper LLE.lnk" "$INSTDIR\DLSS Swapper LLE.exe"
 
   WriteRegStr SHCTX "${UNINST_KEY}" "DisplayName" "DLSS Swapper LLE"
-  WriteRegStr SHCTX "${UNINST_KEY}" "DisplayVersion" "1.0.3"
+  WriteRegStr SHCTX "${UNINST_KEY}" "DisplayVersion" "1.0.4"
   WriteRegStr SHCTX "${UNINST_KEY}" "Publisher" "ordinarybob"
   WriteRegStr SHCTX "${UNINST_KEY}" "DisplayIcon" "$\"$INSTDIR\DLSS Swapper LLE.exe$\""
   WriteRegStr SHCTX "${UNINST_KEY}" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""

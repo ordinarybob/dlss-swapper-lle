@@ -122,6 +122,8 @@ public sealed class ManualLaunchBehaviorTests
             {
                 Assert.Throws<IOException>(() => ManualLaunchManifest.Validate(@"\\server\share\game.exe", "", ""));
                 Assert.Throws<IOException>(() => ManualLaunchManifest.Validate(@"\\?\UNC\server\share\game.exe", "", ""));
+                Assert.Throws<IOException>(() => ManualLaunchManifest.Validate(exe, "", @"\\server\share\workdir"));
+                Assert.Throws<IOException>(() => ManualLaunchManifest.Validate(exe, "", @"\\?\UNC\server\share\workdir"));
             }
 
             Assert.Throws<IOException>(() => ManualLaunchManifest.Validate(exe, "arg\0injected", root));

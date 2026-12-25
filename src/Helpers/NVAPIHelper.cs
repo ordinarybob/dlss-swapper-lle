@@ -119,7 +119,7 @@ internal partial class NVAPIHelper : ObservableObject
     {
         try
         {
-            var dlssPresetsJsonPath = @"Assets\dlss_presets.json";
+            var dlssPresetsJsonPath = Path.Combine(AppContext.BaseDirectory, "Assets", "dlss_presets.json");
             if (File.Exists(dlssPresetsJsonPath) == true)
             {
                 var dlssPresetOptions = JsonSerializer.Deserialize(File.ReadAllText(dlssPresetsJsonPath), SourceGenerationContext.Default.ListPresetOption)?.Where(x => x.Used == true)?.ToList();
@@ -162,7 +162,7 @@ internal partial class NVAPIHelper : ObservableObject
 
         try
         {
-            var dlssDPresetsJsonPath = @"Assets\dlss_d_presets.json";
+            var dlssDPresetsJsonPath = Path.Combine(AppContext.BaseDirectory, "Assets", "dlss_d_presets.json");
             if (File.Exists(dlssDPresetsJsonPath) == true)
             {
                 var dlssDPresetOptions = JsonSerializer.Deserialize(File.ReadAllText(dlssDPresetsJsonPath), SourceGenerationContext.Default.ListPresetOption)?.Where(x => x.Used == true)?.ToList();
@@ -206,7 +206,7 @@ internal partial class NVAPIHelper : ObservableObject
 
         try
         {
-            var dlssgPresetsJsonPath = @"Assets\dlss_g_presets.json";
+            var dlssgPresetsJsonPath = Path.Combine(AppContext.BaseDirectory, "Assets", "dlss_g_presets.json");
             if (File.Exists(dlssgPresetsJsonPath) == true)
             {
                 var dlssGPresetOptions = JsonSerializer.Deserialize(File.ReadAllText(dlssgPresetsJsonPath), SourceGenerationContext.Default.ListPresetOption)?.Where(x => x.Used == true)?.ToList();
@@ -274,7 +274,14 @@ internal partial class NVAPIHelper : ObservableObject
                 NVIDIA.Initialize();
 
                 session = DriverSettingsSession.CreateAndLoad();
-                profiles = session.Profiles.AsParallel().ToDictionary(profile => profile.Name);
+                profiles = new Dictionary<string, DriverSettingsProfile>(StringComparer.Ordinal);
+                foreach (var profile in session.Profiles)
+                {
+                    if (!string.IsNullOrEmpty(profile.Name))
+                    {
+                        profiles.TryAdd(profile.Name, profile);
+                    }
+                }
                 supported = true;
             }
         }
@@ -293,12 +300,12 @@ internal partial class NVAPIHelper : ObservableObject
                 }
             }
 
-            _isInitialized = true;
-        }
+            if (supported && !PermissionIssue)
+            {
+                IsSupported = true;
+            }
 
-        if (supported && !PermissionIssue)
-        {
-            IsSupported = true;
+            _isInitialized = true;
         }
     }
 
@@ -372,7 +379,18 @@ internal partial class NVAPIHelper : ObservableObject
         // Title similarity orders candidates; executable names confirm the match.
         var possibleProfiles = cachedProfiles.OrderBy(entry => CommonHelpers.LevenshteinDistance(entry.Key, game.Title)).Select(x => x.Value).ToList();
 
-        var executables = Directory.GetFiles(game.InstallPath, "*.exe", SearchOption.AllDirectories).Select(x => Path.GetFileName(x)).ToList();
+        var executables = Directory.EnumerateFiles(
+                game.InstallPath,
+                "*.exe",
+                new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    IgnoreInaccessible = true,
+                    AttributesToSkip = FileAttributes.ReparsePoint,
+                })
+            .Select(Path.GetFileName)
+            .Where(name => !string.IsNullOrEmpty(name))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         lock (_sessionLock)
         {
@@ -380,7 +398,7 @@ internal partial class NVAPIHelper : ObservableObject
             {
                 foreach (var application in possibleProfile.Applications)
                 {
-                    if (executables.Contains(application.ApplicationName, StringComparer.OrdinalIgnoreCase))
+                    if (executables.Contains(application.ApplicationName))
                     {
                         game.DriverSettingsProfile = possibleProfile;
                         return possibleProfile;

@@ -24,6 +24,7 @@ public sealed partial class MainWindow
                 dialog.Results,
                 result => (result.Family, null, result.Message));
             foreach (var (updatedRow, scan) in await ScanRowsAsync([row], catalog)) updatedRow.SetScanResult(scan);
+            ApplyGameView();
             _viewModel.StatusText = dialog.Results.Count == 0 ? LanguageAppearance.Get("Linux_DllPickerClosed", "DLL picker closed without applying changes.") : OperationReport.Describe(dialog.Results, LanguageAppearance.Current);
             if (historyError is not null) _viewModel.StatusText += "\n" + LanguageAppearance.Format("Linux_HistorySaveFailed", "History could not be saved: {0}", historyError);
         });
@@ -45,6 +46,7 @@ public sealed partial class MainWindow
                 dialog.Results,
                 result => (result.Family, null, result.Message));
             foreach (var (updatedRow, scan) in await ScanRowsAsync([row], catalog)) updatedRow.SetScanResult(scan);
+            ApplyGameView();
             _viewModel.StatusText = dialog.Results.Count == 0 ? LanguageAppearance.Get("Linux_RestoreClosed", "Restore closed without changing files.")
                 : LanguageAppearance.Format("Linux_RestoreFinished", "Restore finished: {0} restored, {1} failed.", dialog.Results.Count(result => result.Success), dialog.Results.Count(result => !result.Success))
                     + (historyError is null ? "" : " " + LanguageAppearance.Format("Linux_HistorySaveFailed", "History could not be saved: {0}", historyError));

@@ -58,6 +58,7 @@ public sealed partial class MainWindow
                     try { _library?.RecordOperationHistory(dialog.Results, "Batch update result"); }
                     catch (Exception ex) { historyError = ex.Message; }
                     foreach (var (row, scan) in await ScanRowsAsync(rows, catalog)) row.SetScanResult(scan);
+                    ApplyGameView();
                 }
                 if (dialog.Results.Count == 0)
                 {

@@ -90,16 +90,83 @@ public static class GameTriageFilter
                 continue;
             }
 
-            var latest = catalog.GetEntries(dll.Type).FirstOrDefault();
-            if (latest is not null
-                && !string.IsNullOrWhiteSpace(latest.Version)
-                && VersionTextComparer.Instance.Compare(latest.Version, dll.Version) > 0)
+            var isDlssV1 = dll.Type == DllType.Dlss
+                && dll.Version.StartsWith("1.", StringComparison.Ordinal);
+            var entries = catalog.GetEntries(dll.Type);
+            var latest = entries.FirstOrDefault(entry => dll.Type != DllType.Dlss
+                || entry.Version.StartsWith("1.", StringComparison.Ordinal) == isDlssV1);
+            if (latest is null || string.IsNullOrWhiteSpace(latest.Version))
+            {
+                continue;
+            }
+
+            if (dll.HasHash && latest.Md5.Equals(dll.Md5, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (dll.Type is DllType.Fsr31Dx12 or DllType.Fsr31Vulkan)
+            {
+                var currentInternal = ResolveFsr31InternalVersion(dll, catalog, entries);
+                var latestInternal = latest.InternalName ?? latest.Version;
+                if (!string.IsNullOrWhiteSpace(currentInternal) && !string.IsNullOrWhiteSpace(latestInternal))
+                {
+                    var internalComparison = VersionTextComparer.Instance.Compare(latestInternal, currentInternal);
+                    if (internalComparison != 0)
+                    {
+                        if (internalComparison > 0)
+                        {
+                            return true;
+                        }
+
+                        continue;
+                    }
+                }
+            }
+
+            if (VersionTextComparer.Instance.Compare(latest.Version, dll.Version) > 0)
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static string? ResolveFsr31InternalVersion(
+        DetectedDll dll,
+        DllCatalog catalog,
+        IReadOnlyList<DllCatalogEntry> entries)
+    {
+        if (dll.HasHash)
+        {
+            var matchedByHash = catalog.FindByHash(dll.Type, dll.Md5);
+            if (!string.IsNullOrWhiteSpace(matchedByHash?.InternalName))
+            {
+                return matchedByHash.InternalName;
+            }
+        }
+
+        string? matchedByVersion = null;
+        foreach (var entry in entries)
+        {
+            if (!entry.Version.Equals(dll.Version, StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(entry.InternalName))
+            {
+                continue;
+            }
+
+            if (matchedByVersion is null)
+            {
+                matchedByVersion = entry.InternalName;
+            }
+            else if (!matchedByVersion.Equals(entry.InternalName, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+
+        return matchedByVersion;
     }
 
     public static bool MatchesFamilies(ScanResult? scan, IReadOnlySet<string>? families)

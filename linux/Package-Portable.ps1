@@ -10,7 +10,7 @@ if (!$Dotnet) {
     $Dotnet = 'dotnet'
 }
 $output = if ($OutputPath) { [IO.Path]::GetFullPath($OutputPath) } else {
-    [IO.Path]::GetFullPath((Join-Path $repo 'package/Output/DLSS.Swapper-LLE-1.0.3-linux-x64.tar.gz'))
+    [IO.Path]::GetFullPath((Join-Path $repo 'package/Output/DLSS.Swapper-LLE-1.0.4-linux-x64.tar.gz'))
 }
 $stageRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'obj'))
 $stage = Join-Path $stageRoot ('package-' + [Guid]::NewGuid().ToString('N'))
@@ -34,7 +34,7 @@ try {
     # Keep one shared runtime. Never silently choose between different dependencies.
     $duplicates = 0
     $duplicateBytes = 0L
-    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $stage 'cli') -Recurse -File) {
+    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $stage 'cli') -Recurse -File -Force) {
         if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link: $($file.FullName)" }
         $name = [IO.Path]::GetRelativePath((Join-Path $stage 'cli'), $file.FullName)
         $target = Join-Path $package $name
@@ -57,14 +57,15 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination (Join-Path $package 'README.md')
     # Notices cover the entire archive, including the CLI/runtime.
-    foreach ($notice in @(
-            'Acknowledgements/SkiaSharp/license.txt',
-            'Acknowledgements/SkiaSharp/third-party-notices.txt',
-            'Acknowledgements/HarfBuzzSharp/license.txt',
-            'Acknowledgements/HarfBuzzSharp/third-party-notices.txt',
-            'Acknowledgements/.NET Runtime/license.txt',
-            'Acknowledgements/.NET Runtime/third-party-notices.txt',
-            'Acknowledgements/osslsigncode/COPYING.txt')) {
+    $requiredNotices = @(
+        'Acknowledgements/SkiaSharp/license.txt',
+        'Acknowledgements/SkiaSharp/third-party-notices.txt',
+        'Acknowledgements/HarfBuzzSharp/license.txt',
+        'Acknowledgements/HarfBuzzSharp/third-party-notices.txt',
+        'Acknowledgements/.NET Runtime/license.txt',
+        'Acknowledgements/.NET Runtime/third-party-notices.txt',
+        'Acknowledgements/osslsigncode/COPYING.txt')
+    foreach ($notice in $requiredNotices) {
         if (!(Test-Path -LiteralPath (Join-Path $package $notice) -PathType Leaf)) {
             throw "Required notice file was not published: $notice"
         }
@@ -74,7 +75,8 @@ try {
     $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionLevel]::Optimal)
     $writer = [System.Formats.Tar.TarWriter]::new($gzip, $true)
     try {
-        foreach ($file in Get-ChildItem -LiteralPath $package -Recurse | Sort-Object FullName) {
+        # Include hidden/dot-prefixed directories on Linux (e.g. Acknowledgements/.NET Runtime).
+        foreach ($file in Get-ChildItem -LiteralPath $package -Recurse -Force | Sort-Object FullName) {
             if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link: $($file.FullName)" }
             $name = [IO.Path]::GetRelativePath($package, $file.FullName).Replace('\', '/')
             $type = if ($file.PSIsContainer) { [System.Formats.Tar.TarEntryType]::Directory } else { [System.Formats.Tar.TarEntryType]::RegularFile }
@@ -86,6 +88,21 @@ try {
             try { $entry.DataStream = $payloadStream; $writer.WriteEntry($entry) } finally { $payloadStream.Dispose() }
         }
     } finally { $writer.Dispose(); $gzip.Dispose(); $stream.Dispose() }
+    # Verify required notice entries (including dot-prefixed directories) were written to the tarball.
+    $archivedEntries = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $verifyStream = [IO.File]::OpenRead($temporary)
+    $verifyGzip = [IO.Compression.GZipStream]::new($verifyStream, [IO.Compression.CompressionMode]::Decompress)
+    $verifyReader = [System.Formats.Tar.TarReader]::new($verifyGzip, $true)
+    try {
+        while ($null -ne ($tarEntry = $verifyReader.GetNextEntry($false))) {
+            [void]$archivedEntries.Add($tarEntry.Name.TrimStart('./'))
+        }
+    } finally { $verifyReader.Dispose(); $verifyGzip.Dispose(); $verifyStream.Dispose() }
+    foreach ($notice in $requiredNotices) {
+        if (!$archivedEntries.Contains($notice)) {
+            throw "Required notice file is missing from generated archive: $notice"
+        }
+    }
     # Only replace the stable archive after publish and archive generation succeed.
     [IO.File]::Move($temporary, $output, $true)
     Get-FileHash -LiteralPath $output -Algorithm SHA256

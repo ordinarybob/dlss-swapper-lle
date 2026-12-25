@@ -189,7 +189,7 @@ public abstract partial class Game
                         }
                     }
 
-                    if (latest is not null && IsAssetOutdated(asset, latest))
+                    if (latest is not null && IsAssetOutdated(asset, latest, records))
                     {
                         return true;
                     }
@@ -283,8 +283,21 @@ public abstract partial class Game
         notifyAction();
     }
 
+    static bool IsFsr31AssetType(GameAssetType assetType) =>
+        assetType is GameAssetType.FSR_31_DX12 or GameAssetType.FSR_31_VK
+            or GameAssetType.FSR_31_DX12_BACKUP or GameAssetType.FSR_31_VK_BACKUP;
+
     static bool IsRecordNewer(DLLRecord candidate, DLLRecord current)
     {
+        if (IsFsr31AssetType(candidate.AssetType))
+        {
+            var displayComparison = VersionTextComparer.Instance.Compare(candidate.DisplayVersion, current.DisplayVersion);
+            if (displayComparison != 0)
+            {
+                return displayComparison > 0;
+            }
+        }
+
         if (candidate.VersionNumber != 0 && current.VersionNumber != 0)
         {
             return candidate.VersionNumber > current.VersionNumber;
@@ -293,11 +306,31 @@ public abstract partial class Game
         return VersionTextComparer.Instance.Compare(candidate.Version, current.Version) > 0;
     }
 
-    static bool IsAssetOutdated(GameAsset asset, DLLRecord latest)
+    static bool IsAssetOutdated(GameAsset asset, DLLRecord latest, IReadOnlyCollection<DLLRecord> records)
     {
         if (string.IsNullOrWhiteSpace(asset.Version))
         {
             return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(asset.Hash)
+            && !string.IsNullOrWhiteSpace(latest.MD5Hash)
+            && string.Equals(asset.Hash, latest.MD5Hash, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (IsFsr31AssetType(asset.AssetType))
+        {
+            var assetDisplayVersion = ResolveFsr31AssetDisplayVersion(asset, records);
+            if (!string.IsNullOrWhiteSpace(assetDisplayVersion) && !string.IsNullOrWhiteSpace(latest.DisplayVersion))
+            {
+                var displayComparison = VersionTextComparer.Instance.Compare(latest.DisplayVersion, assetDisplayVersion);
+                if (displayComparison != 0)
+                {
+                    return displayComparison > 0;
+                }
+            }
         }
 
         if (latest.VersionNumber > 0 && TryParseVersionNumber(asset.Version, out var assetVersionNumber))
@@ -306,6 +339,48 @@ public abstract partial class Game
         }
 
         return VersionTextComparer.Instance.Compare(latest.Version, asset.Version) > 0;
+    }
+
+    static string? ResolveFsr31AssetDisplayVersion(GameAsset asset, IReadOnlyCollection<DLLRecord> records)
+    {
+        if (!string.IsNullOrWhiteSpace(asset.Hash))
+        {
+            var matchedByHash = records.FirstOrDefault(r =>
+                !string.IsNullOrWhiteSpace(r.MD5Hash)
+                && string.Equals(r.MD5Hash, asset.Hash, StringComparison.OrdinalIgnoreCase));
+            if (matchedByHash is not null && !string.IsNullOrWhiteSpace(matchedByHash.DisplayVersion))
+            {
+                return matchedByHash.DisplayVersion;
+            }
+        }
+
+        var rawDisplay = asset.DisplayVersion;
+        if (!string.IsNullOrWhiteSpace(rawDisplay)
+            && VersionTextComparer.Instance.Compare(rawDisplay, asset.Version) != 0)
+        {
+            return rawDisplay;
+        }
+
+        string? matchedByVersion = null;
+        foreach (var record in records)
+        {
+            if (!string.Equals(record.Version, asset.Version, StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(record.DisplayVersion))
+            {
+                continue;
+            }
+
+            if (matchedByVersion is null)
+            {
+                matchedByVersion = record.DisplayVersion;
+            }
+            else if (!string.Equals(matchedByVersion, record.DisplayVersion, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+
+        return matchedByVersion;
     }
 
     static bool TryParseVersionNumber(string? versionText, out ulong versionNumber)

@@ -19,6 +19,7 @@ public sealed partial class MainWindow
                 finally { _streamlineMutationActive = false; }
                 foreach (var (updatedRow, scan) in await ScanRowsAsync([row], _catalog ?? DllCatalog.Empty()))
                     updatedRow.SetScanResult(scan);
+                ApplyGameView();
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

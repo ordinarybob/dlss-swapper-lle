@@ -126,5 +126,24 @@ public sealed class SourceCallSiteTests
         var winTrust = ReadNormalized(root, "src/WinTrust.cs");
         Assert.Contains("WinVerifyTrust(IntPtr.Zero, policyGuid, ref winTrustData)", winTrust);
         Assert.Contains("WinTrustDataStateAction.Close", winTrust);
+
+        var nvapi = ReadNormalized(root, "src/Helpers/NVAPIHelper.cs");
+        Assert.Contains("Path.Combine(AppContext.BaseDirectory, \"Assets\", \"dlss_presets.json\")", nvapi);
+        Assert.Contains("Path.Combine(AppContext.BaseDirectory, \"Assets\", \"dlss_d_presets.json\")", nvapi);
+        Assert.Contains("Path.Combine(AppContext.BaseDirectory, \"Assets\", \"dlss_g_presets.json\")", nvapi);
+        Assert.DoesNotContain("AsParallel().ToDictionary(", nvapi);
+        Assert.Contains("AttributesToSkip = FileAttributes.ReparsePoint", nvapi);
+        var supportedPos = nvapi.IndexOf("IsSupported = true;", StringComparison.Ordinal);
+        var initializedPos = nvapi.IndexOf("_isInitialized = true;", StringComparison.Ordinal);
+        Assert.True(supportedPos >= 0 && initializedPos > supportedPos);
+
+        var triage = ReadNormalized(root, "src/Data/Game.TagsAndTriage.cs");
+        Assert.Contains("IsFsr31AssetType(", triage);
+        Assert.Contains("latest.MD5Hash", triage);
+        Assert.Contains("latest.DisplayVersion", triage);
+
+        var nsis = ReadNormalized(root, "package/NSIS/Installer.nsi");
+        Assert.Contains("SetRegView 64", nsis);
+        Assert.Contains("SetShellVarContext all", nsis);
     }
 }

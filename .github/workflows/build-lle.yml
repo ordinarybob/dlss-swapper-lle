@@ -221,6 +221,20 @@ jobs:
           fi
           LD_LIBRARY_PATH="$ROOT/app/tools/lib" "$ROOT/app/tools/osslsigncode" --version | head -n 2
 
+          for notice in \
+            "Acknowledgements/SkiaSharp/license.txt" \
+            "Acknowledgements/SkiaSharp/third-party-notices.txt" \
+            "Acknowledgements/HarfBuzzSharp/license.txt" \
+            "Acknowledgements/HarfBuzzSharp/third-party-notices.txt" \
+            "Acknowledgements/.NET Runtime/license.txt" \
+            "Acknowledgements/.NET Runtime/third-party-notices.txt" \
+            "Acknowledgements/osslsigncode/COPYING.txt"; do
+            if [[ ! -s "$ROOT/app/$notice" ]]; then
+              echo "Missing or empty required acknowledgement notice in Linux archive: $notice" >&2
+              exit 1
+            fi
+          done
+
           if grep -q '1\.0\.0' "$ROOT/app/README.md"; then
             echo "Stale 1.0.0 reference found in packaged Linux README.md" >&2
             exit 1

@@ -30,8 +30,23 @@ public sealed record ManualLaunchManifest(string Executable, string Arguments, s
         if (arguments is not null && arguments.Contains('\0')) throw new IOException("Launch arguments contain an invalid character.");
         if (!path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) throw new IOException("Choose an existing .exe file.");
         if (IsReparsePointOrLink(path)) throw new IOException("Symbolic links and reparse points are not allowed for game launching.");
-        if (!string.IsNullOrWhiteSpace(workingDirectory) && !Path.IsPathFullyQualified(workingDirectory.Trim())) throw new IOException("Choose the full path to a working folder.");
-        var folder = string.IsNullOrWhiteSpace(workingDirectory) ? Path.GetDirectoryName(path)! : Path.GetFullPath(workingDirectory.Trim());
+        string folder;
+        if (string.IsNullOrWhiteSpace(workingDirectory))
+        {
+            folder = Path.GetDirectoryName(path)!;
+        }
+        else
+        {
+            var trimmedWorkingDirectory = workingDirectory.Trim();
+            if (OperatingSystem.IsWindows() && trimmedWorkingDirectory.StartsWith(@"\\", StringComparison.Ordinal))
+                throw new IOException("UNC and device paths are not supported for game launching.");
+            if (!Path.IsPathFullyQualified(trimmedWorkingDirectory))
+                throw new IOException("Choose the full path to a working folder.");
+            folder = Path.GetFullPath(trimmedWorkingDirectory);
+            if (OperatingSystem.IsWindows() && (folder.StartsWith(@"\\", StringComparison.Ordinal)
+                || (Uri.TryCreate(folder, UriKind.Absolute, out var folderUri) && folderUri.IsUnc)))
+                throw new IOException("UNC and device paths are not supported for game launching.");
+        }
         if (!Directory.Exists(folder)) throw new IOException("Choose an existing working folder.");
         return new(path, arguments ?? string.Empty, folder);
     }
