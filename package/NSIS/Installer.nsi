@@ -41,7 +41,7 @@ Var DEFAULT_INSTALL_PATH
   ${EndIf}
 !macroend
 
-; Delete only files and empty directories recorded in uninstall.log (never RMDir /r "$INSTDIR").
+; Delete only files and empty directories recorded in uninstall.log (never recursively deleting INSTDIR).
 !macro RemoveLoggedFilesFromInstDir
   !define _RLF_ID ${__LINE__}
   Push $R0
@@ -268,7 +268,7 @@ Section
       Quit
 
     UpgradeManagedInstall:
-      ; Remove only files/directories logged by the previous NSIS install (never RMDir /r "$INSTDIR").
+      ; Remove only files/directories logged by the previous NSIS install (never recursively deleting INSTDIR).
       !insertmacro RemoveLoggedFilesFromInstDir
 
   FreshInstall:
