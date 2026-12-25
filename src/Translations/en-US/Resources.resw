@@ -1567,4 +1567,130 @@ Because of this we recommend using caution for multiplayer games.</value>
   <data name="SettingsPage_UpdateCheckFailed" xml:space="preserve">
     <value>Could not check for updates.</value>
   </data>
+  <data name="GamesPage_Sort_TagAscending" xml:space="preserve">
+    <value>Tag (A–Z)</value>
+  </data>
+  <data name="GamesPage_SelectionMode_BatchTags" xml:space="preserve">
+    <value>Tags…</value>
+  </data>
+  <data name="GamesPage_SelectionMode_BatchRestore" xml:space="preserve">
+    <value>Restore backups</value>
+  </data>
+  <data name="GamePage_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="GamePage_EditTags" xml:space="preserve">
+    <value>Edit tags…</value>
+  </data>
+  <data name="GamePage_NoTagsPlaceholder" xml:space="preserve">
+    <value>No tags assigned</value>
+  </data>
+  <data name="GameTags_EditDialog_TitleTemplate" xml:space="preserve">
+    <value>Edit tags — {0}</value>
+  </data>
+  <data name="GameTags_ExistingTags" xml:space="preserve">
+    <value>Existing tags</value>
+  </data>
+  <data name="GameTags_NoExistingTags" xml:space="preserve">
+    <value>No tags have been created yet. Add one below.</value>
+  </data>
+  <data name="GameTags_AddTagsLabel" xml:space="preserve">
+    <value>Add tags</value>
+  </data>
+  <data name="GameTags_AddTagsPlaceholder" xml:space="preserve">
+    <value>Add tags (comma-separated)...</value>
+  </data>
+  <data name="BatchTags_Title" xml:space="preserve">
+    <value>Edit tags for selected games</value>
+  </data>
+  <data name="BatchTags_SelectedCountTemplate" xml:space="preserve">
+    <value>Applying tag changes to {0} selected game(s).</value>
+  </data>
+  <data name="BatchTags_ClearExistingFirst" xml:space="preserve">
+    <value>Clear all existing tags first</value>
+  </data>
+  <data name="BatchTags_AddSectionTitle" xml:space="preserve">
+    <value>Add tags</value>
+  </data>
+  <data name="BatchTags_RemoveSectionTitle" xml:space="preserve">
+    <value>Remove tags</value>
+  </data>
+  <data name="BatchTags_NoTagsToRemove" xml:space="preserve">
+    <value>None of the selected games currently have tags.</value>
+  </data>
+  <data name="BatchTags_SaveFailedTemplate" xml:space="preserve">
+    <value>Could not save tag changes for {0} game(s). Check the logs and try again.</value>
+  </data>
+  <data name="GamesPage_Filter_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="GamesPage_Filter_OnlyOutdatedGames" xml:space="preserve">
+    <value>Only games with updates available</value>
+  </data>
+  <data name="GamesPage_Filter_OnlyModifiedGames" xml:space="preserve">
+    <value>Only modified games (backups present)</value>
+  </data>
+  <data name="GamesPage_Filter_Technology" xml:space="preserve">
+    <value>Technology</value>
+  </data>
+  <data name="GamesPage_Filter_Tech_Dlss" xml:space="preserve">
+    <value>DLSS</value>
+  </data>
+  <data name="GamesPage_Filter_Tech_DlssFg" xml:space="preserve">
+    <value>DLSS Frame Generation</value>
+  </data>
+  <data name="GamesPage_Filter_Tech_DlssRr" xml:space="preserve">
+    <value>DLSS Ray Reconstruction</value>
+  </data>
+  <data name="GamesPage_Filter_Tech_Fsr31" xml:space="preserve">
+    <value>FSR 3.1</value>
+  </data>
+  <data name="GamesPage_Filter_Tech_XeSs" xml:space="preserve">
+    <value>XeSS</value>
+  </data>
+  <data name="GamesPage_Filter_Tech_Streamline" xml:space="preserve">
+    <value>Streamline</value>
+  </data>
+  <data name="GamesPage_Filter_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="GamesPage_Filter_Untagged" xml:space="preserve">
+    <value>Untagged</value>
+  </data>
+  <data name="GamesPage_Filter_NoTagsYet" xml:space="preserve">
+    <value>No tags assigned yet.</value>
+  </data>
+  <data name="GamesPage_Filter_ClearFilters" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="GamesPage_BatchRestore_Title" xml:space="preserve">
+    <value>Restore original backups</value>
+  </data>
+  <data name="GamesPage_BatchRestore_NoBackupsFound" xml:space="preserve">
+    <value>No original DLL backups were found in the selected games.</value>
+  </data>
+  <data name="GamesPage_BatchRestore_ConfirmTemplate" xml:space="preserve">
+    <value>Restore original DLL backups across {0} selected game(s)? Found {1} DLL backup(s) across {2} game(s).</value>
+  </data>
+  <data name="GamesPage_BatchRestore_ConfirmStreamlineOnlyTemplate" xml:space="preserve">
+    <value>Found {0} Streamline original backup(s) across {1} of {2} selected game(s).</value>
+  </data>
+  <data name="GamesPage_BatchRestore_IncludeStreamlineTemplate" xml:space="preserve">
+    <value>Also restore Streamline original backups ({0} found across {1} game(s))</value>
+  </data>
+  <data name="GamesPage_BatchRestore_ConfirmButton" xml:space="preserve">
+    <value>Restore backups</value>
+  </data>
+  <data name="GamesPage_BatchRestore_SummaryTitle" xml:space="preserve">
+    <value>Batch restore summary</value>
+  </data>
+  <data name="GamesPage_BatchRestore_RestoredLabel" xml:space="preserve">
+    <value>Restored:</value>
+  </data>
+  <data name="GamesPage_BatchRestore_AlreadyOriginalLabel" xml:space="preserve">
+    <value>Already original / skipped:</value>
+  </data>
+  <data name="GamesPage_BatchRestore_ErrorsLabel" xml:space="preserve">
+    <value>Errors:</value>
+  </data>
 </root>

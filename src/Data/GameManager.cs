@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI.Collections;
+using DlssSwapper.Shared;
 using DLSS_Swapper.Data.BattleNet;
 using DLSS_Swapper.Data.Xbox;
 using DLSS_Swapper.Interfaces;
@@ -34,6 +35,31 @@ internal partial class GameManager : ObservableObject
     [ObservableProperty]
     public partial bool ShowHiddenGames { get; set; } = false;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveAdvancedFilters))]
+    public partial bool OnlyOutdatedGames { get; set; } = false;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveAdvancedFilters))]
+    public partial bool OnlyModifiedGames { get; set; } = false;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveAdvancedFilters))]
+    public partial GameTriageFamilyFilter ActiveFamilyFilter { get; set; } = GameTriageFamilyFilter.None;
+
+    public HashSet<string> SelectedFilterTags { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveAdvancedFilters))]
+    public partial bool FilterIncludeUntagged { get; set; } = false;
+
+    public bool HasActiveAdvancedFilters =>
+        OnlyOutdatedGames
+        || OnlyModifiedGames
+        || ActiveFamilyFilter != GameTriageFamilyFilter.None
+        || SelectedFilterTags.Count > 0
+        || FilterIncludeUntagged;
+
     object gameLock = new object();
 
     GameGroup allGamesGroup;
@@ -58,6 +84,79 @@ internal partial class GameManager : ObservableObject
             || game.HasSwappableItems;
     }
 
+    bool MatchesAdvancedFilters(Game game)
+    {
+        if (OnlyOutdatedGames && game.HasOutdatedAssets == false)
+        {
+            return false;
+        }
+
+        if (OnlyModifiedGames && game.HasBackupAssets == false)
+        {
+            return false;
+        }
+
+        if (ActiveFamilyFilter != GameTriageFamilyFilter.None
+            && game.MatchesFamilyFilter(ActiveFamilyFilter) == false)
+        {
+            return false;
+        }
+
+        if (GameTagRules.MatchesFilter(game.Tags, SelectedFilterTags, FilterIncludeUntagged) == false)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public IReadOnlyList<string> GetAllDistinctTags()
+    {
+        var distinct = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        lock (gameLock)
+        {
+            foreach (var game in _synchronisedAllGames)
+            {
+                foreach (var tag in game.Tags)
+                {
+                    distinct.Add(tag);
+                }
+            }
+        }
+
+        var sorted = distinct.ToList();
+        sorted.Sort(StringComparer.OrdinalIgnoreCase);
+        return sorted;
+    }
+
+    public void ClearAdvancedFilters()
+    {
+        OnlyOutdatedGames = false;
+        OnlyModifiedGames = false;
+        ActiveFamilyFilter = GameTriageFamilyFilter.None;
+        SelectedFilterTags.Clear();
+        FilterIncludeUntagged = false;
+        RefreshFilters();
+    }
+
+    public void RefreshFilters()
+    {
+        OnPropertyChanged(nameof(HasActiveAdvancedFilters));
+        foreach (var gameView in GetSortableViews())
+        {
+            gameView.RefreshFilter();
+        }
+    }
+
+    public void RefreshAfterTagChange()
+    {
+        RefreshFilters();
+        if (Settings.Instance.GameSortMode == GameSortMode.TagAscending)
+        {
+            ApplySort(GameSortMode.TagAscending);
+        }
+    }
+
     Predicate<object> GetPredicateForAllGames(bool hideNonDLSSGames, string? filterText = null)
     {
         return (obj) =>
@@ -70,7 +169,9 @@ internal partial class GameManager : ObservableObject
             }
 
             bool matchesText = string.IsNullOrEmpty(filterText) || game.Title.Contains(filterText, StringComparison.OrdinalIgnoreCase);
-            return IsVisibleForSwappableFilter(game, hideNonDLSSGames) && matchesText;
+            return IsVisibleForSwappableFilter(game, hideNonDLSSGames)
+                && matchesText
+                && MatchesAdvancedFilters(game);
         };
     }
 
@@ -86,7 +187,10 @@ internal partial class GameManager : ObservableObject
             }
 
             bool matchesText = string.IsNullOrEmpty(filterText) || game.Title.Contains(filterText, StringComparison.OrdinalIgnoreCase);
-            return game.IsFavourite && IsVisibleForSwappableFilter(game, hideNonDLSSGames) && matchesText;
+            return game.IsFavourite
+                && IsVisibleForSwappableFilter(game, hideNonDLSSGames)
+                && matchesText
+                && MatchesAdvancedFilters(game);
         };
     }
 
@@ -102,7 +206,10 @@ internal partial class GameManager : ObservableObject
             }
 
             bool matchesText = string.IsNullOrEmpty(filterText) || game.Title.Contains(filterText, StringComparison.OrdinalIgnoreCase);
-            return game.GameLibrary == library && IsVisibleForSwappableFilter(game, hideNonDLSSGames) && matchesText;
+            return game.GameLibrary == library
+                && IsVisibleForSwappableFilter(game, hideNonDLSSGames)
+                && matchesText
+                && MatchesAdvancedFilters(game);
         };
     }
 
@@ -115,6 +222,9 @@ internal partial class GameManager : ObservableObject
         FavouriteGamesView.ObserveFilterProperty(nameof(Game.HasSwappableItems));
         FavouriteGamesView.ObserveFilterProperty(nameof(Game.IsEligibilityPending));
         FavouriteGamesView.ObserveFilterProperty(nameof(Game.IsHidden));
+        FavouriteGamesView.ObserveFilterProperty(nameof(Game.TagsJson));
+        FavouriteGamesView.ObserveFilterProperty(nameof(Game.HasBackupAssets));
+        FavouriteGamesView.ObserveFilterProperty(nameof(Game.HasOutdatedAssets));
 
         AllGamesView = new AdvancedCollectionView(_allGames, true);
         AllGamesView.Filter = GetPredicateForAllGames(Settings.Instance.HideNonDLSSGames);
@@ -122,6 +232,9 @@ internal partial class GameManager : ObservableObject
         AllGamesView.ObserveFilterProperty(nameof(Game.HasSwappableItems));
         AllGamesView.ObserveFilterProperty(nameof(Game.IsEligibilityPending));
         AllGamesView.ObserveFilterProperty(nameof(Game.IsHidden));
+        AllGamesView.ObserveFilterProperty(nameof(Game.TagsJson));
+        AllGamesView.ObserveFilterProperty(nameof(Game.HasBackupAssets));
+        AllGamesView.ObserveFilterProperty(nameof(Game.HasOutdatedAssets));
 
         allGamesGroup = new GameGroup(string.Empty, null, AllGamesView);
         favouriteGamesGroup = new GameGroup("Favourites", null, FavouriteGamesView);
@@ -147,6 +260,9 @@ internal partial class GameManager : ObservableObject
             gameView.ObserveFilterProperty(nameof(Game.IsEligibilityPending));
             gameView.ObserveFilterProperty(nameof(ShowHiddenGames));
             gameView.ObserveFilterProperty(nameof(Game.IsHidden));
+            gameView.ObserveFilterProperty(nameof(Game.TagsJson));
+            gameView.ObserveFilterProperty(nameof(Game.HasBackupAssets));
+            gameView.ObserveFilterProperty(nameof(Game.HasOutdatedAssets));
 
             libraryGamesView[gameLibraryEnum] = gameView;
 
@@ -237,6 +353,14 @@ internal partial class GameManager : ObservableObject
 
                 if (sortMode == GameSortMode.NameAscending)
                 {
+                    gameView.SortDescriptions.Add(new SortDescription(nameof(Game.Title), SortDirection.Ascending));
+                    continue;
+                }
+
+                if (sortMode == GameSortMode.TagAscending)
+                {
+                    gameView.SortDescriptions.Add(new SortDescription(nameof(Game.HasTagsForSort), SortDirection.Descending));
+                    gameView.SortDescriptions.Add(new SortDescription(nameof(Game.TagSortKey), SortDirection.Ascending));
                     gameView.SortDescriptions.Add(new SortDescription(nameof(Game.Title), SortDirection.Ascending));
                     continue;
                 }

@@ -362,6 +362,7 @@ public sealed partial class MainWindow : Window
     async void MainContentHost_Loaded(object sender, RoutedEventArgs e)
     {
         Logger.Info("Main window content loaded.");
+        _ = NVAPIHelper.Instance.InitializeAsync();
         await DLLManager.Instance.LoadManifestsAsync();
 
         if (Settings.Instance.HasSelectedSystemPerformance == false)

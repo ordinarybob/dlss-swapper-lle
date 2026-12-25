@@ -60,11 +60,18 @@ After import, choose launch setup to scan all added games and preselect suggeste
 executables. Review and save every selection in one window, or adjust native/Wine
 executables, arguments and working folders individually.
 
-## Updates and restoration
+## Tags, filtering, updates and restoration
 
-Open a game or select several games, choose DLL versions, then update the selected
-games simultaneously. The Library lists versions available to download and
-packages already downloaded.
+Organize large libraries with arbitrary per-game and batch **tags** (**Edit tags…**
+from a game's right-click menu or details window, or **Tags…** in the Batch
+Selection bar), sort by **Tag (A–Z)**, and filter the library by updates
+available, modified backups, DLL/SDK technology, or tags (**Untagged** included).
+
+Open a game or select several games, choose DLL versions, then update or
+**Restore backups** across the selected games simultaneously. The Library lists
+versions available to download, packages already downloaded, and local NVIDIA NGX
+OTA models discovered across native configs plus Proton `compatdata`, Wine, and
+Bottles prefixes.
 
 For Streamline, choose an SDK release and compare its DLLs with the game's
 installed components before upgrading or downgrading. Restore returns to the
@@ -76,7 +83,7 @@ chosen operation with `--yes`. See the [CLI reference](DlssSwapper.Linux.Cli/REA
 
 ## Platform details
 
-Linux provides per-game, global, and batch **DLSS SR/RR/FG preset overrides via `dxvk-nvapi` (`DXVK_NVAPI_DRS_SETTINGS`)**: overrides are merged into Wine/Proton/Provider launches automatically without overwriting unrelated keys, shown as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), and configurable via the CLI `preset` commands. NVIDIA Windows driver overlays (DLSS indicators) and Windows NVAPI driver logging remain Windows-only.
+Linux provides per-game, global, and batch **DLSS SR/RR/FG preset overrides via `dxvk-nvapi` (`DXVK_NVAPI_DRS_SETTINGS`)**: overrides are merged into Wine/Proton/Provider launches automatically without overwriting unrelated keys, shown as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), and can be safely synced directly into Steam `localconfig.vdf` (creating `.lle-bak` backups and refusing writes while Steam is running) from Game Details, Settings, or `dlss-swapper-linux preset sync-steam`. NVIDIA Windows driver overlays (DLSS indicators) and Windows NVAPI driver logging remain Windows-only.
 
 Downloaded and cached `manifest.json` catalogs are verified via ECDSA P-384/SHA-384. Optional GitHub release update notifications check `ordinarybob/dlss-swapper-lle` and open the release page in your browser (never auto-downloading or executing binaries); disable in Settings if undesired.
 

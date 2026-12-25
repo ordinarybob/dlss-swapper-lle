@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -57,11 +56,40 @@ internal partial class NVAPIHelper : ObservableObject
     const uint NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_ID = 0x10E41DF3;
     const uint NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID = 0x10E41DF1;
 
-    [ObservableProperty]
-    public partial bool IsSupported { get; set; }
+    volatile bool _isSupported;
+    public bool IsSupported
+    {
+        get => _isSupported;
+        set
+        {
+            if (_isSupported != value)
+            {
+                _isSupported = value;
+                NotifyPropertyChangedOnUIThread(nameof(IsSupported));
+            }
+        }
+    }
 
-    [ObservableProperty]
-    public partial bool PermissionIssue { get; set; }
+    volatile bool _permissionIssue;
+    public bool PermissionIssue
+    {
+        get => _permissionIssue;
+        set
+        {
+            if (_permissionIssue != value)
+            {
+                _permissionIssue = value;
+                if (value)
+                {
+                    IsSupported = false;
+                }
+                NotifyPropertyChangedOnUIThread(nameof(PermissionIssue));
+            }
+        }
+    }
+
+    volatile bool _isInitialized;
+    public bool IsInitialized => _isInitialized;
 
     public IReadOnlyList<PresetOption> DlssPresetOptions { get; init; }
 
@@ -71,8 +99,11 @@ internal partial class NVAPIHelper : ObservableObject
 
     public static NVAPIHelper Instance { get; private set; } = new NVAPIHelper();
 
-    readonly DriverSettingsSession? _driverSettingSession;
-    readonly Dictionary<string, DriverSettingsProfile> _cachedProfiles = new Dictionary<string, DriverSettingsProfile>();
+    readonly object _initLock = new();
+    readonly object _sessionLock = new();
+    Task? _initTask;
+    DriverSettingsSession? _driverSettingSession;
+    Dictionary<string, DriverSettingsProfile> _cachedProfiles = new Dictionary<string, DriverSettingsProfile>();
 
     Status? _lastErrorStatus;
 
@@ -209,6 +240,25 @@ internal partial class NVAPIHelper : ObservableObject
             ];
         }
 
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(
+            this,
+            static (recipient, _) => ((NVAPIHelper)recipient).LanguageManager_OnLanguageChanged());
+    }
+
+    public Task InitializeAsync()
+    {
+        lock (_initLock)
+        {
+            return _initTask ??= Task.Run(InitializeCore);
+        }
+    }
+
+    void InitializeCore()
+    {
+        var supported = false;
+        DriverSettingsSession? session = null;
+        Dictionary<string, DriverSettingsProfile>? profiles = null;
+
         try
         {
             // Attempt to load nvapi64 before we try use NvAPIWrapper
@@ -223,34 +273,53 @@ internal partial class NVAPIHelper : ObservableObject
 
                 NVIDIA.Initialize();
 
-                _driverSettingSession = DriverSettingsSession.CreateAndLoad();
-                // TODO: Move driver-profile enumeration off the UI thread.
-                _cachedProfiles = _driverSettingSession.Profiles.AsParallel().ToDictionary(profile => profile.Name);
-                IsSupported = true;
+                session = DriverSettingsSession.CreateAndLoad();
+                profiles = session.Profiles.AsParallel().ToDictionary(profile => profile.Name);
+                supported = true;
             }
         }
         catch (Exception err)
         {
             Logger.Error(err, "If you don't have an NVIDIA card this is expected and can be ignored.");
         }
+        finally
+        {
+            lock (_sessionLock)
+            {
+                _driverSettingSession = session;
+                if (profiles is not null)
+                {
+                    _cachedProfiles = profiles;
+                }
+            }
 
-        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(
-            this,
-            static (recipient, _) => ((NVAPIHelper)recipient).LanguageManager_OnLanguageChanged());
+            _isInitialized = true;
+        }
+
+        if (supported && !PermissionIssue)
+        {
+            IsSupported = true;
+        }
     }
 
-    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    void NotifyPropertyChangedOnUIThread(string propertyName)
     {
-        base.OnPropertyChanged(e);
-
-        if (e.PropertyName == nameof(PermissionIssue))
+        App? app = null;
+        try
         {
-            // If a permission issue arises change IsSupported to false.
-            if (PermissionIssue == true)
-            {
-                IsSupported = false;
-            }
+            app = Application.Current as App;
         }
+        catch
+        {
+            // WinUI Application.Current may be unavailable in non-UI test hosts.
+        }
+
+        if (app is not null && app.RunOnUIThread(() => OnPropertyChanged(propertyName)))
+        {
+            return;
+        }
+
+        OnPropertyChanged(propertyName);
     }
 
     void LanguageManager_OnLanguageChanged()
@@ -278,25 +347,44 @@ internal partial class NVAPIHelper : ObservableObject
             return game.DriverSettingsProfile;
         }
 
-        if (_cachedProfiles.TryGetValue(game.Title, out var exactProfile))
+        Dictionary<string, DriverSettingsProfile> cachedProfiles;
+        lock (_sessionLock)
+        {
+            cachedProfiles = _cachedProfiles;
+        }
+
+        if (cachedProfiles.Count == 0)
+        {
+            return null;
+        }
+
+        if (cachedProfiles.TryGetValue(game.Title, out var exactProfile))
         {
             game.DriverSettingsProfile = exactProfile;
             return exactProfile;
         }
 
+        if (string.IsNullOrWhiteSpace(game.InstallPath) || Directory.Exists(game.InstallPath) == false)
+        {
+            return null;
+        }
+
         // Title similarity orders candidates; executable names confirm the match.
-        var possibleProfiles = _cachedProfiles.OrderBy(entry => CommonHelpers.LevenshteinDistance(entry.Key, game.Title)).Select(x => x.Value).ToList();
+        var possibleProfiles = cachedProfiles.OrderBy(entry => CommonHelpers.LevenshteinDistance(entry.Key, game.Title)).Select(x => x.Value).ToList();
 
         var executables = Directory.GetFiles(game.InstallPath, "*.exe", SearchOption.AllDirectories).Select(x => Path.GetFileName(x)).ToList();
 
-        foreach (var possibleProfile in possibleProfiles)
+        lock (_sessionLock)
         {
-            foreach (var application in possibleProfile.Applications)
+            foreach (var possibleProfile in possibleProfiles)
             {
-                if (executables.Contains(application.ApplicationName, StringComparer.OrdinalIgnoreCase))
+                foreach (var application in possibleProfile.Applications)
                 {
-                    game.DriverSettingsProfile = possibleProfile;
-                    return possibleProfile;
+                    if (executables.Contains(application.ApplicationName, StringComparer.OrdinalIgnoreCase))
+                    {
+                        game.DriverSettingsProfile = possibleProfile;
+                        return possibleProfile;
+                    }
                 }
             }
         }
@@ -306,262 +394,280 @@ internal partial class NVAPIHelper : ObservableObject
 
     public NVAPIResult<uint> GetGlobalDLSSPreset()
     {
-        if (IsSupported == false || _driverSettingSession is null)
+        lock (_sessionLock)
         {
-            return new NVAPIResult<uint>(false, 0);
-        }
-
-        try
-        {
-            if (_driverSettingSession.CurrentGlobalProfile is null)
+            if (IsSupported == false || _driverSettingSession is null)
             {
-                Logger.Error("Current global profile is null, cannot get DLSS preset.");
                 return new NVAPIResult<uint>(false, 0);
             }
 
-            var profileSetting = _driverSettingSession.CurrentGlobalProfile.GetSetting(NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_ID);
-            if (profileSetting is null)
+            try
             {
-                Logger.Info("Current global profile setting is null, no DLSS preset exists.");
+                if (_driverSettingSession.CurrentGlobalProfile is null)
+                {
+                    Logger.Error("Current global profile is null, cannot get DLSS preset.");
+                    return new NVAPIResult<uint>(false, 0);
+                }
+
+                var profileSetting = _driverSettingSession.CurrentGlobalProfile.GetSetting(NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_ID);
+                if (profileSetting is null)
+                {
+                    Logger.Info("Current global profile setting is null, no DLSS preset exists.");
+                    return new NVAPIResult<uint>(true, 0);
+                }
+
+                if (profileSetting.CurrentValue is uint profileSettingValue)
+                {
+                    return new NVAPIResult<uint>(true, profileSettingValue);
+                }
+
                 return new NVAPIResult<uint>(true, 0);
             }
-
-            if (profileSetting.CurrentValue is uint profileSettingValue)
+            catch (NVIDIAApiException ex)
             {
-                return new NVAPIResult<uint>(true, profileSettingValue);
+                _lastErrorStatus = ex.Status;
+                if (ex.Status == Status.InvalidUserPrivilege)
+                {
+                    PermissionIssue = true;
+                }
+                Logger.Error(ex, $"Could not get setting for GetGlobalDLSSPreset. ({ex.Status})");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<uint>(false, 0, ex.Status);
             }
-
-            return new NVAPIResult<uint>(true, 0);
-        }
-        catch (NVIDIAApiException ex)
-        {
-            _lastErrorStatus = ex.Status;
-            if (ex.Status == Status.InvalidUserPrivilege)
+            catch (Exception ex)
             {
-                PermissionIssue = true;
+                Logger.Error(ex, "Could not get setting for GetGlobalDLSSPreset.");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<uint>(false, 0);
             }
-            Logger.Error(ex, $"Could not get setting for GetGlobalDLSSPreset. ({ex.Status})");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<uint>(false, 0, ex.Status);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, "Could not get setting for GetGlobalDLSSPreset.");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<uint>(false, 0);
         }
     }
 
     public NVAPIResult<uint> GetGlobalDLSSDPreset()
     {
-        if (IsSupported == false || _driverSettingSession is null)
+        lock (_sessionLock)
         {
-            return new NVAPIResult<uint>(false, 0);
-        }
-
-        try
-        {
-            if (_driverSettingSession.CurrentGlobalProfile is null)
+            if (IsSupported == false || _driverSettingSession is null)
             {
-                Logger.Error("Current global profile is null, cannot get DLSS D preset.");
                 return new NVAPIResult<uint>(false, 0);
             }
 
-            var profileSetting = _driverSettingSession.CurrentGlobalProfile.GetSetting(NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_ID);
-            if (profileSetting is null)
+            try
             {
-                Logger.Info("Current global profile setting is null; no DLSS D preset exists.");
+                if (_driverSettingSession.CurrentGlobalProfile is null)
+                {
+                    Logger.Error("Current global profile is null, cannot get DLSS D preset.");
+                    return new NVAPIResult<uint>(false, 0);
+                }
+
+                var profileSetting = _driverSettingSession.CurrentGlobalProfile.GetSetting(NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_ID);
+                if (profileSetting is null)
+                {
+                    Logger.Info("Current global profile setting is null; no DLSS D preset exists.");
+                    return new NVAPIResult<uint>(true, 0);
+                }
+
+                if (profileSetting.CurrentValue is uint currentValue)
+                {
+                    return new NVAPIResult<uint>(true, currentValue);
+                }
+
                 return new NVAPIResult<uint>(true, 0);
             }
-
-            if (profileSetting.CurrentValue is uint currentValue)
+            catch (NVIDIAApiException ex)
             {
-                return new NVAPIResult<uint>(true, currentValue);
+                _lastErrorStatus = ex.Status;
+                if (ex.Status == Status.InvalidUserPrivilege)
+                {
+                    PermissionIssue = true;
+                }
+                Logger.Error(ex, $"Could not get setting for GetGlobalDLSSDPreset. ({ex.Status})");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<uint>(false, 0, ex.Status);
             }
-
-            return new NVAPIResult<uint>(true, 0);
-        }
-        catch (NVIDIAApiException ex)
-        {
-            _lastErrorStatus = ex.Status;
-            if (ex.Status == Status.InvalidUserPrivilege)
+            catch (Exception ex)
             {
-                PermissionIssue = true;
+                Logger.Error(ex, "Could not get setting for GetGlobalDLSSDPreset.");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<uint>(false, 0);
             }
-            Logger.Error(ex, $"Could not get setting for GetGlobalDLSSDPreset. ({ex.Status})");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<uint>(false, 0, ex.Status);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, "Could not get setting for GetGlobalDLSSDPreset.");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<uint>(false, 0);
         }
     }
 
     public NVAPIResult<uint> GetGlobalDLSSGPreset()
     {
-        if (IsSupported == false || _driverSettingSession is null)
+        lock (_sessionLock)
         {
-            return new NVAPIResult<uint>(false, 0);
-        }
-
-        try
-        {
-            if (_driverSettingSession.CurrentGlobalProfile is null)
+            if (IsSupported == false || _driverSettingSession is null)
             {
-                Logger.Error("Current global profile is null, cannot get DLSS G preset.");
                 return new NVAPIResult<uint>(false, 0);
             }
 
-            var profileSetting = _driverSettingSession.CurrentGlobalProfile.GetSetting(NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID);
-            if (profileSetting is null)
+            try
             {
-                Logger.Info("Current global profile setting is null; no DLSS G preset exists.");
+                if (_driverSettingSession.CurrentGlobalProfile is null)
+                {
+                    Logger.Error("Current global profile is null, cannot get DLSS G preset.");
+                    return new NVAPIResult<uint>(false, 0);
+                }
+
+                var profileSetting = _driverSettingSession.CurrentGlobalProfile.GetSetting(NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID);
+                if (profileSetting is null)
+                {
+                    Logger.Info("Current global profile setting is null; no DLSS G preset exists.");
+                    return new NVAPIResult<uint>(true, 0);
+                }
+
+                if (profileSetting.CurrentValue is uint currentValue)
+                {
+                    return new NVAPIResult<uint>(true, currentValue);
+                }
+
                 return new NVAPIResult<uint>(true, 0);
             }
-
-            if (profileSetting.CurrentValue is uint currentValue)
+            catch (NVIDIAApiException ex)
             {
-                return new NVAPIResult<uint>(true, currentValue);
+                _lastErrorStatus = ex.Status;
+                if (ex.Status == Status.InvalidUserPrivilege)
+                {
+                    PermissionIssue = true;
+                }
+                Logger.Error(ex, $"Could not get setting for GetGlobalDLSSGPreset. ({ex.Status})");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<uint>(false, 0, ex.Status);
             }
-
-            return new NVAPIResult<uint>(true, 0);
-        }
-        catch (NVIDIAApiException ex)
-        {
-            _lastErrorStatus = ex.Status;
-            if (ex.Status == Status.InvalidUserPrivilege)
+            catch (Exception ex)
             {
-                PermissionIssue = true;
+                Logger.Error(ex, "Could not get setting for GetGlobalDLSSGPreset.");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<uint>(false, 0);
             }
-            Logger.Error(ex, $"Could not get setting for GetGlobalDLSSGPreset. ({ex.Status})");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<uint>(false, 0, ex.Status);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, "Could not get setting for GetGlobalDLSSGPreset.");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<uint>(false, 0);
         }
     }
 
     public NVAPIResult<bool> SetGlobalDLSSPreset(uint preset)
     {
-        if (IsSupported == false || _driverSettingSession is null)
+        lock (_sessionLock)
         {
-            return new NVAPIResult<bool>(false, false);
-        }
-
-        try
-        {
-            if (_driverSettingSession.CurrentGlobalProfile is null)
+            if (IsSupported == false || _driverSettingSession is null)
             {
-                Logger.Error("Current global profile is null, cannot set DLSS preset.");
                 return new NVAPIResult<bool>(false, false);
             }
 
-            _driverSettingSession.CurrentGlobalProfile.SetSetting(NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
-            _driverSettingSession.Save();
-
-            return new NVAPIResult<bool>(true, true);
-        }
-        catch (NVIDIAApiException ex)
-        {
-            _lastErrorStatus = ex.Status;
-            if (ex.Status == Status.InvalidUserPrivilege)
+            try
             {
-                PermissionIssue = true;
+                if (_driverSettingSession.CurrentGlobalProfile is null)
+                {
+                    Logger.Error("Current global profile is null, cannot set DLSS preset.");
+                    return new NVAPIResult<bool>(false, false);
+                }
+
+                _driverSettingSession.CurrentGlobalProfile.SetSetting(NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
+                _driverSettingSession.Save();
+
+                return new NVAPIResult<bool>(true, true);
             }
-            Logger.Error(ex, $"Could not set setting for SetGlobalDLSSPreset with preset {preset}. ({ex.Status})");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<bool>(false, false, ex.Status);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, $"Could not set setting for SetGlobalDLSSPreset with preset {preset}.");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<bool>(false, false);
+            catch (NVIDIAApiException ex)
+            {
+                _lastErrorStatus = ex.Status;
+                if (ex.Status == Status.InvalidUserPrivilege)
+                {
+                    PermissionIssue = true;
+                }
+                Logger.Error(ex, $"Could not set setting for SetGlobalDLSSPreset with preset {preset}. ({ex.Status})");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<bool>(false, false, ex.Status);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, $"Could not set setting for SetGlobalDLSSPreset with preset {preset}.");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<bool>(false, false);
+            }
         }
     }
 
     public NVAPIResult<bool> SetGlobalDLSSDPreset(uint preset)
     {
-        if (IsSupported == false || _driverSettingSession is null)
+        lock (_sessionLock)
         {
-            return new NVAPIResult<bool>(false, false);
-        }
-
-        try
-        {
-            if (_driverSettingSession.CurrentGlobalProfile is null)
+            if (IsSupported == false || _driverSettingSession is null)
             {
-                Logger.Error("Current global profile is null, cannot set DLSS D preset.");
                 return new NVAPIResult<bool>(false, false);
             }
 
-            _driverSettingSession.CurrentGlobalProfile.SetSetting(NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
-            _driverSettingSession.Save();
-
-            return new NVAPIResult<bool>(true, true);
-        }
-        catch (NVIDIAApiException ex)
-        {
-            _lastErrorStatus = ex.Status;
-            if (ex.Status == Status.InvalidUserPrivilege)
+            try
             {
-                PermissionIssue = true;
+                if (_driverSettingSession.CurrentGlobalProfile is null)
+                {
+                    Logger.Error("Current global profile is null, cannot set DLSS D preset.");
+                    return new NVAPIResult<bool>(false, false);
+                }
+
+                _driverSettingSession.CurrentGlobalProfile.SetSetting(NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
+                _driverSettingSession.Save();
+
+                return new NVAPIResult<bool>(true, true);
             }
-            Logger.Error(ex, $"Could not set setting for SetGlobalDLSSDPreset with preset {preset}. ({ex.Status})");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<bool>(false, false, ex.Status);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, $"Could not set setting for SetGlobalDLSSDPreset with preset {preset}.");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<bool>(false, false);
+            catch (NVIDIAApiException ex)
+            {
+                _lastErrorStatus = ex.Status;
+                if (ex.Status == Status.InvalidUserPrivilege)
+                {
+                    PermissionIssue = true;
+                }
+                Logger.Error(ex, $"Could not set setting for SetGlobalDLSSDPreset with preset {preset}. ({ex.Status})");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<bool>(false, false, ex.Status);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, $"Could not set setting for SetGlobalDLSSDPreset with preset {preset}.");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<bool>(false, false);
+            }
         }
     }
 
     public NVAPIResult<bool> SetGlobalDLSSGPreset(uint preset)
     {
-        if (IsSupported == false || _driverSettingSession is null)
+        lock (_sessionLock)
         {
-            return new NVAPIResult<bool>(false, false);
-        }
-
-        try
-        {
-            if (_driverSettingSession.CurrentGlobalProfile is null)
+            if (IsSupported == false || _driverSettingSession is null)
             {
-                Logger.Error("Current global profile is null, cannot set DLSS G preset.");
                 return new NVAPIResult<bool>(false, false);
             }
 
-            _driverSettingSession.CurrentGlobalProfile.SetSetting(NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
-            _driverSettingSession.Save();
-
-            return new NVAPIResult<bool>(true, true);
-        }
-        catch (NVIDIAApiException ex)
-        {
-            _lastErrorStatus = ex.Status;
-            if (ex.Status == Status.InvalidUserPrivilege)
+            try
             {
-                PermissionIssue = true;
+                if (_driverSettingSession.CurrentGlobalProfile is null)
+                {
+                    Logger.Error("Current global profile is null, cannot set DLSS G preset.");
+                    return new NVAPIResult<bool>(false, false);
+                }
+
+                _driverSettingSession.CurrentGlobalProfile.SetSetting(NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
+                _driverSettingSession.Save();
+
+                return new NVAPIResult<bool>(true, true);
             }
-            Logger.Error(ex, $"Could not set setting for SetGlobalDLSSGPreset with preset {preset}. ({ex.Status})");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<bool>(false, false, ex.Status);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, $"Could not set setting for SetGlobalDLSSGPreset with preset {preset}.");
-            DebuggerHelper.BreakIfAttached();
-            return new NVAPIResult<bool>(false, false);
+            catch (NVIDIAApiException ex)
+            {
+                _lastErrorStatus = ex.Status;
+                if (ex.Status == Status.InvalidUserPrivilege)
+                {
+                    PermissionIssue = true;
+                }
+                Logger.Error(ex, $"Could not set setting for SetGlobalDLSSGPreset with preset {preset}. ({ex.Status})");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<bool>(false, false, ex.Status);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, $"Could not set setting for SetGlobalDLSSGPreset with preset {preset}.");
+                DebuggerHelper.BreakIfAttached();
+                return new NVAPIResult<bool>(false, false);
+            }
         }
     }
 
@@ -581,17 +687,28 @@ internal partial class NVAPIHelper : ObservableObject
                 return new NVAPIResult<uint>(false, 0);
             }
 
-            var profileSetting = closestProfile.Settings.FirstOrDefault(x => x.SettingId == NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_ID);
-            if (profileSetting is not null && profileSetting.CurrentValue is uint currentValue)
+            lock (_sessionLock)
             {
-                return new NVAPIResult<uint>(true, currentValue);
-            }
+                if (IsSupported == false || _driverSettingSession is null)
+                {
+                    return new NVAPIResult<uint>(false, 0);
+                }
 
-            return new NVAPIResult<uint>(true, 0);
+                var profileSetting = closestProfile.Settings.FirstOrDefault(x => x.SettingId == NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_ID);
+                if (profileSetting is not null && profileSetting.CurrentValue is uint currentValue)
+                {
+                    return new NVAPIResult<uint>(true, currentValue);
+                }
+
+                return new NVAPIResult<uint>(true, 0);
+            }
         }
         catch (NVIDIAApiException ex)
         {
-            _lastErrorStatus = ex.Status;
+            lock (_sessionLock)
+            {
+                _lastErrorStatus = ex.Status;
+            }
             if (ex.Status == Status.InvalidUserPrivilege)
             {
                 PermissionIssue = true;
@@ -624,17 +741,28 @@ internal partial class NVAPIHelper : ObservableObject
                 return new NVAPIResult<uint>(false, 0);
             }
 
-            var profileSetting = closestProfile.Settings.FirstOrDefault(x => x.SettingId == NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_ID);
-            if (profileSetting is not null && profileSetting.CurrentValue is uint currentValue)
+            lock (_sessionLock)
             {
-                return new NVAPIResult<uint>(true, currentValue);
-            }
+                if (IsSupported == false || _driverSettingSession is null)
+                {
+                    return new NVAPIResult<uint>(false, 0);
+                }
 
-            return new NVAPIResult<uint>(true, 0);
+                var profileSetting = closestProfile.Settings.FirstOrDefault(x => x.SettingId == NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_ID);
+                if (profileSetting is not null && profileSetting.CurrentValue is uint currentValue)
+                {
+                    return new NVAPIResult<uint>(true, currentValue);
+                }
+
+                return new NVAPIResult<uint>(true, 0);
+            }
         }
         catch (NVIDIAApiException ex)
         {
-            _lastErrorStatus = ex.Status;
+            lock (_sessionLock)
+            {
+                _lastErrorStatus = ex.Status;
+            }
             if (ex.Status == Status.InvalidUserPrivilege)
             {
                 PermissionIssue = true;
@@ -667,17 +795,28 @@ internal partial class NVAPIHelper : ObservableObject
                 return new NVAPIResult<uint>(false, 0);
             }
 
-            var profileSetting = closestProfile.Settings.FirstOrDefault(x => x.SettingId == NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID);
-            if (profileSetting is not null && profileSetting.CurrentValue is uint currentValue)
+            lock (_sessionLock)
             {
-                return new NVAPIResult<uint>(true, currentValue);
-            }
+                if (IsSupported == false || _driverSettingSession is null)
+                {
+                    return new NVAPIResult<uint>(false, 0);
+                }
 
-            return new NVAPIResult<uint>(true, 0);
+                var profileSetting = closestProfile.Settings.FirstOrDefault(x => x.SettingId == NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID);
+                if (profileSetting is not null && profileSetting.CurrentValue is uint currentValue)
+                {
+                    return new NVAPIResult<uint>(true, currentValue);
+                }
+
+                return new NVAPIResult<uint>(true, 0);
+            }
         }
         catch (NVIDIAApiException ex)
         {
-            _lastErrorStatus = ex.Status;
+            lock (_sessionLock)
+            {
+                _lastErrorStatus = ex.Status;
+            }
             if (ex.Status == Status.InvalidUserPrivilege)
             {
                 PermissionIssue = true;
@@ -696,7 +835,7 @@ internal partial class NVAPIHelper : ObservableObject
 
     public NVAPIResult<bool> SetGameDLSSPreset(Game game, uint preset)
     {
-        if (IsSupported == false || _driverSettingSession is null)
+        if (IsSupported == false)
         {
             return new NVAPIResult<bool>(false, false);
         }
@@ -710,8 +849,16 @@ internal partial class NVAPIHelper : ObservableObject
                 return new NVAPIResult<bool>(false, false);
             }
 
-            gameProfile.SetSetting(NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
-            _driverSettingSession.Save();
+            lock (_sessionLock)
+            {
+                if (IsSupported == false || _driverSettingSession is null)
+                {
+                    return new NVAPIResult<bool>(false, false);
+                }
+
+                gameProfile.SetSetting(NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
+                _driverSettingSession.Save();
+            }
 
             game.DlssPreset = preset;
 
@@ -719,7 +866,10 @@ internal partial class NVAPIHelper : ObservableObject
         }
         catch (NVIDIAApiException ex)
         {
-            _lastErrorStatus = ex.Status;
+            lock (_sessionLock)
+            {
+                _lastErrorStatus = ex.Status;
+            }
             if (ex.Status == Status.InvalidUserPrivilege)
             {
                 PermissionIssue = true;
@@ -738,7 +888,7 @@ internal partial class NVAPIHelper : ObservableObject
 
     public NVAPIResult<bool> SetGameDLSSDPreset(Game game, uint preset)
     {
-        if (IsSupported == false || _driverSettingSession is null)
+        if (IsSupported == false)
         {
             return new NVAPIResult<bool>(false, false);
         }
@@ -752,8 +902,16 @@ internal partial class NVAPIHelper : ObservableObject
                 return new NVAPIResult<bool>(false, false);
             }
 
-            gameProfile.SetSetting(NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
-            _driverSettingSession.Save();
+            lock (_sessionLock)
+            {
+                if (IsSupported == false || _driverSettingSession is null)
+                {
+                    return new NVAPIResult<bool>(false, false);
+                }
+
+                gameProfile.SetSetting(NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
+                _driverSettingSession.Save();
+            }
 
             game.DlssDPreset = preset;
 
@@ -761,7 +919,10 @@ internal partial class NVAPIHelper : ObservableObject
         }
         catch (NVIDIAApiException ex)
         {
-            _lastErrorStatus = ex.Status;
+            lock (_sessionLock)
+            {
+                _lastErrorStatus = ex.Status;
+            }
             if (ex.Status == Status.InvalidUserPrivilege)
             {
                 PermissionIssue = true;
@@ -780,7 +941,7 @@ internal partial class NVAPIHelper : ObservableObject
 
     public NVAPIResult<bool> SetGameDLSSGPreset(Game game, uint preset)
     {
-        if (IsSupported == false || _driverSettingSession is null)
+        if (IsSupported == false)
         {
             return new NVAPIResult<bool>(false, false);
         }
@@ -794,8 +955,16 @@ internal partial class NVAPIHelper : ObservableObject
                 return new NVAPIResult<bool>(false, false);
             }
 
-            gameProfile.SetSetting(NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
-            _driverSettingSession.Save();
+            lock (_sessionLock)
+            {
+                if (IsSupported == false || _driverSettingSession is null)
+                {
+                    return new NVAPIResult<bool>(false, false);
+                }
+
+                gameProfile.SetSetting(NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID, preset);
+                _driverSettingSession.Save();
+            }
 
             game.DlssGPreset = preset;
 
@@ -803,7 +972,10 @@ internal partial class NVAPIHelper : ObservableObject
         }
         catch (NVIDIAApiException ex)
         {
-            _lastErrorStatus = ex.Status;
+            lock (_sessionLock)
+            {
+                _lastErrorStatus = ex.Status;
+            }
             if (ex.Status == Status.InvalidUserPrivilege)
             {
                 PermissionIssue = true;
@@ -831,9 +1003,15 @@ internal partial class NVAPIHelper : ObservableObject
             Content = ResourceHelper.GetString("GamePage_NVAPIError_Message"),
         };
 
-        if (_lastErrorStatus is not null)
+        Status? lastErrorStatus;
+        lock (_sessionLock)
         {
-            dialog.Title = $"{dialog.Title} - {_lastErrorStatus}";
+            lastErrorStatus = _lastErrorStatus;
+        }
+
+        if (lastErrorStatus is not null)
+        {
+            dialog.Title = $"{dialog.Title} - {lastErrorStatus}";
         }
 
         if (Environment.IsPrivilegedProcess)

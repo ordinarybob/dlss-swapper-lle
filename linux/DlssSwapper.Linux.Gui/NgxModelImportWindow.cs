@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using DlssSwapper.Linux.Cli.Core;
+using DlssSwapper.Linux.Cli.Platform;
 
 namespace DlssSwapper.Linux.Gui;
 
@@ -12,9 +13,10 @@ public sealed class NgxModelImportWindow : Window
     private readonly DllCatalog _catalog;
     private readonly DownloadCache _cache;
     private readonly PersistentLibrary _library;
+    private readonly IReadOnlyList<SteamGame> _steamGames;
     private readonly CancellationTokenSource _cancel = new();
     private readonly StackPanel _items = new() { Spacing = 12 };
-    private readonly TextBlock _status = new() { Text = LanguageAppearance.Get("Linux_NgxModelImportWindow_147", "Scanning configured NVIDIA model cache…"), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new() { Text = LanguageAppearance.Get("Linux_NgxModelImportWindow_147", "Scanning NVIDIA, Proton, Wine, and Bottles model caches…"), TextWrapping = TextWrapping.Wrap };
     private readonly Button _import = new() { Content = LanguageAppearance.Get("Linux_NgxModelImportWindow_146", "Import selected"), IsEnabled = false };
     private readonly Button _selectAll = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("GamesPage_SelectionMode_SelectAll"), IsEnabled = false };
     private readonly Button _stop = new() { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_7", "Cancel operation") };
@@ -26,9 +28,15 @@ public sealed class NgxModelImportWindow : Window
     private bool _busy = true;
     private bool _closing;
 
-    public NgxModelImportWindow(DllCatalog catalog, DownloadCache cache, PersistentLibrary library, bool fromServer = false)
+    public NgxModelImportWindow(DllCatalog catalog, DownloadCache cache, PersistentLibrary library, bool fromServer = false, IReadOnlyList<SteamGame>? steamGames = null)
     {
         _catalog = catalog; _cache = cache; _library = library;
+        IReadOnlyList<SteamGame>? resolvedSteamGames = steamGames;
+        if (resolvedSteamGames is null)
+        {
+            resolvedSteamGames = library.GetDiscoverySnapshot()?.SteamGames;
+        }
+        _steamGames = resolvedSteamGames ?? Array.Empty<SteamGame>();
         _fromServer = fromServer;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("DLSS-Swapper-LLE-Linux");
         if (fromServer) _status.Text = LanguageAppearance.Get("Linux_NgxModelImportWindow_145", "Fetching NVIDIA model versions…");
@@ -71,20 +79,49 @@ public sealed class NgxModelImportWindow : Window
                 _status.Text = LanguageAppearance.Format("Linux_NgxModelImportWindow_142", "{0} model versions available. Select versions to download and import.", _rows.Count);
                 return;
             }
-            var result = await Task.Run(() => NgxModelDiscovery.Discover(NgxModelDiscovery.ConfigurationPaths(), _cancel.Token, LanguageAppearance.Current));
+            var result = await Task.Run(() => NgxModelDiscovery.DiscoverAll(_library.State, _steamGames, _cancel.Token, LanguageAppearance.Current));
             var verifier = new DllSignatureVerifier();
+            var seenByTypeAndMd5 = new HashSet<(DllType Type, string Md5)>();
             foreach (var model in result.Models)
             {
                 _cancel.Token.ThrowIfCancellationRequested();
+                string? hash = null;
+                string? hashError = null;
+                try
+                {
+                    hash = await Task.Run(() => DllScanner.ComputeMd5(model.Path), _cancel.Token);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception error)
+                {
+                    AppLog.Write(ApplicationLogLevel.Error, error.Message);
+                    hashError = error.Message;
+                }
+
+                if (!string.IsNullOrWhiteSpace(hash))
+                {
+                    var dedupKey = (model.Type, hash.ToUpperInvariant());
+                    if (!seenByTypeAndMd5.Add(dedupKey))
+                    {
+                        continue;
+                    }
+                }
+
                 var check = new CheckBox { Content = LanguageAppearance.Format("Linux_NgxModelImportWindow_141", "{0} {1} — {2:N0} bytes", DllTypes.Get(model.Type).DisplayName, model.Version, model.Size), IsEnabled = false };
                 var status = new TextBlock { Text = LanguageAppearance.Get("Linux_NgxModelImportWindow_140", "Checking identity and signature…"), TextWrapping = TextWrapping.Wrap };
                 var card = new StackPanel(); card.Children.Add(check);
                 card.Children.Add(new TextBlock { Text = model.Path, TextWrapping = TextWrapping.Wrap }); card.Children.Add(status); _items.Children.Add(card);
                 _rows.Add((model, check, status));
                 check.IsCheckedChanged += (_, _) => UpdateButtons();
+
+                if (hashError is not null || string.IsNullOrWhiteSpace(hash))
+                {
+                    status.Text = LanguageAppearance.Format("Linux_NgxModelImportWindow_137", "Cannot import: {0}", hashError ?? "Could not compute model hash.");
+                    continue;
+                }
+
                 try
                 {
-                    var hash = await Task.Run(() => DllScanner.ComputeMd5(model.Path), _cancel.Token);
                     _hashes[model.Path] = hash;
                     var known = _catalog.FindByHash(model.Type, hash);
                     if (known is not null && _cache.IsCached(known)

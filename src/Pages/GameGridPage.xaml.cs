@@ -189,6 +189,7 @@ public sealed partial class GameGridPage : Page
 
         AddItem(actionModel.TranslationProperties.LaunchText, actionModel.LaunchCommand);
         AddItem(actionModel.TranslationProperties.NotesText, actionModel.EditNotesCommand);
+        AddItem(actionModel.TranslationProperties.EditTagsText, actionModel.EditTagsCommand);
         AddItem(actionModel.TranslationProperties.HistoryText, actionModel.ViewHistoryCommand);
         AddItem(
             game.IsFavourite
@@ -524,6 +525,10 @@ public sealed partial class GameGridPage : Page
     void FilterFlyout_Opening(object sender, object e)
     {
         _isHeaderFilterFlyoutOpen = true;
+        if (sender is Flyout { Content: GameFilterControl filterControl })
+        {
+            filterControl.RefreshDynamicTagFilters();
+        }
     }
 
     void FilterFlyout_Closed(object sender, object e)

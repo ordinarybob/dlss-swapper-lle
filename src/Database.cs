@@ -165,6 +165,7 @@ internal class Database
                 "ticks",
                 "local",
                 "cache",
+                "tags",
             };
 
             var hasIssues = false;

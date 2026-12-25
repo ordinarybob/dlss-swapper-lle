@@ -131,7 +131,7 @@ public sealed partial class MainWindow : Window
                 _artworkHttpClient,
                 new AvaloniaArtworkImageProcessor());
             _includeHidden = _library.State.ShowHiddenGames;
-            _sortMode = Math.Clamp(_library.State.GameSortMode, 0, 2);
+            _sortMode = Math.Clamp(_library.State.GameSortMode, 0, 3);
             _viewModel.IsGridView = _library.State.GridView;
             _viewModel.GridCardSize = _library.State.CardSize;
             _gridCardSizeInput.SelectedItem = _library.State.CardSize;
@@ -643,7 +643,8 @@ public sealed partial class MainWindow : Window
             var page = new SettingsPage(
                 library,
                 () => DiagnosticsReport.Capture(library, _allRows.Select(row => row.Game).ToArray()),
-                token => CheckForAppUpdateAsync(isManual: true, token));
+                token => CheckForAppUpdateAsync(isManual: true, token),
+                _ => SyncAllSteamLaunchOptionsAsync(library));
             page.EnableImmediateSettings();
             page.Changed += () =>
             {
@@ -696,7 +697,7 @@ public sealed partial class MainWindow : Window
 
         if (_libraryPage is null)
         {
-            var page = new LibraryPage(catalog, _library);
+            var page = new LibraryPage(catalog, _library, getSteamGames: () => _lastSteamGames);
             page.CatalogChanged += refreshed => { _catalog = refreshed; _scanService = new LibraryScanService(refreshed, _scanner); };
             _libraryPage = page;
             this.FindControl<ContentControl>("LibraryPageHost")!.Content = page;
@@ -769,6 +770,123 @@ public sealed partial class MainWindow : Window
         {
             _viewModel.StatusText = LanguageAppearance.Format("Linux_GamesMessage11", "Could not launch {0}: {1}", row.Name, exception.Message);
         }
+    }
+
+    private async Task<string> SyncAllSteamLaunchOptionsAsync(PersistentLibrary library)
+    {
+        try
+        {
+            var state = library.State;
+            var cachedSteamGames = _lastSteamGames.ToArray();
+            var result = await Task.Run(() =>
+            {
+                IReadOnlyList<SteamGame> games = cachedSteamGames.Length > 0
+                    ? cachedSteamGames
+                    : _steamDiscovery.Discover(new SteamDiscoveryOptions
+                    {
+                        AdditionalRoots = state.AdditionalSteamRoots,
+                    }).Games;
+                return SteamLaunchOptionsSync.Sync(state, games, dryRun: false);
+            });
+            var summary = FormatSteamLaunchSyncSummary(result);
+            _viewModel.StatusText = summary;
+            return summary;
+        }
+        catch (InvalidOperationException error)
+        {
+            _viewModel.StatusText = error.Message;
+            return error.Message;
+        }
+    }
+
+    private async void GameEditTags_Click(object? sender, RoutedEventArgs e) => await GameEditTagsAsync(sender);
+
+    private async Task GameEditTagsAsync(object? sender)
+    {
+        if (!TryGetMenuGame(sender, out var row) || !TryGetLibrary(out var library))
+        {
+            return;
+        }
+
+        try
+        {
+            var updatedTags = await new GameTagsWindow(
+                row.Name,
+                library.GetTags(row.RootPath),
+                library.GetAllDistinctTags())
+                .ShowDialog<IReadOnlyList<string>?>(GameDialogOwner);
+            if (updatedTags is null)
+            {
+                return;
+            }
+
+            library.SetTags(row.RootPath, updatedTags);
+            row.ApplyPreference(library.FindGamePreference(row.RootPath) ?? new GamePreferenceState());
+            ApplyGameView();
+            _viewModel.StatusText = updatedTags.Count == 0
+                ? $"Cleared tags for {row.Name}."
+                : $"Saved {updatedTags.Count} tag{Plural(updatedTags.Count)} for {row.Name}.";
+        }
+        catch (Exception error)
+        {
+            ReportActionError($"Could not save tags for {row.Name}", error);
+        }
+    }
+
+    private async void BatchTag_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel.IsBusy || !TryGetSelectedRows(out var rows) || !TryGetLibrary(out var library))
+        {
+            return;
+        }
+
+        try
+        {
+            var tagsOnSelected = rows
+                .SelectMany(row => row.Tags)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var result = await new BatchTagWindow(
+                rows.Length,
+                library.GetAllDistinctTags(),
+                tagsOnSelected).ShowDialog<BatchTagResult?>(this);
+            if (result is null)
+            {
+                return;
+            }
+
+            ApplyBatchTagsCore(rows, result);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            ReportActionError("Could not update tags", error);
+        }
+    }
+
+    internal int ApplyBatchTagsCore(IReadOnlyList<GameRowViewModel> rows, BatchTagResult result)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(result);
+        if (!TryGetLibrary(out var library) || rows.Count == 0)
+        {
+            return 0;
+        }
+
+        var modified = library.ApplyBatchTags(
+            rows.Select(row => row.RootPath),
+            result.AddTags,
+            result.RemoveTags,
+            result.ClearExisting);
+        foreach (var row in rows)
+        {
+            row.ApplyPreference(library.FindGamePreference(row.RootPath) ?? new GamePreferenceState());
+        }
+
+        ApplyGameView();
+        _viewModel.StatusText = $"Updated tags on {modified} of {rows.Count} selected game{Plural(rows.Count)}.";
+        return modified;
     }
 
     private async void GameNotes_Click(object? sender, RoutedEventArgs e) => await GameNotesAsync(sender);
@@ -1490,9 +1608,9 @@ public sealed partial class MainWindow : Window
                         existing.UpdateGame(normalizedGame);
                         existing.SetCardSize(_viewModel.GridItemWidth, _viewModel.GridItemHeight);
                         existing.IsBatchMode = _viewModel.IsBatchMode;
-                        if (_library?.FindGamePreference(normalizedPath) is { } preference)
+                        if (_library is not null)
                         {
-                            existing.ApplyPreference(preference);
+                            existing.ApplyPreference(_library.FindGamePreference(normalizedPath) ?? new GamePreferenceState());
                         }
                         existing.SetScanResult(scan);
                         _allRows.Add(existing);
@@ -1538,11 +1656,25 @@ public sealed partial class MainWindow : Window
             ?? new HashSet<string>(PathComparer);
         rows = rows.Where(row => GameViewPolicy.MatchesHidden(row.IsHidden, false, _includeHidden));
 
+        var triage = BuildTriageCriteria();
+        if (triage.IsActive)
+        {
+            rows = rows.Where(row => GameTriageFilter.Matches(
+                row.ScanResult,
+                row.RootPath,
+                row.Tags,
+                _catalog,
+                triage));
+        }
+
         rows = _sortMode switch
         {
             1 => rows.OrderByDescending(GetHighestVersion, DlssSwapper.Shared.VersionTextComparer.Instance)
                 .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase),
             2 => rows.OrderBy(GetHighestVersion, DlssSwapper.Shared.VersionTextComparer.Instance)
+                .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase),
+            3 => rows.OrderByDescending(row => row.HasTags)
+                .ThenBy(row => row.TagSortKey, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase),
             _ => rows.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase),
         };

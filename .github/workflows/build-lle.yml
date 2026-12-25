@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   windows:
-    name: Windows x64 portable release
+    name: Windows x64 portable and installer release
     runs-on: windows-2025
 
     steps:
@@ -54,7 +54,30 @@ jobs:
           call package_Portable.cmd
           if errorlevel 1 exit /b %errorlevel%
 
-      - name: Smoke-test Windows portable archive
+      - name: Ensure NSIS is available
+        shell: pwsh
+        run: |
+          $nsisDir = 'C:\Program Files (x86)\NSIS'
+          if (Test-Path -LiteralPath (Join-Path $nsisDir 'makensis.exe')) {
+            $nsisDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          } elseif (-not (Get-Command makensis.exe -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (Test-Path -LiteralPath (Join-Path $nsisDir 'makensis.exe')) {
+              $nsisDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+            }
+          }
+
+      - name: Build and package NSIS installer
+        shell: cmd
+        working-directory: package
+        run: |
+          call build_Installer.cmd
+          if errorlevel 1 exit /b %errorlevel%
+          call package_Installer.cmd
+          if errorlevel 1 exit /b %errorlevel%
+
+      - name: Smoke-test Windows portable and installer artifacts
         shell: pwsh
         env:
           APP_VERSION: ${{ steps.meta.outputs.version }}
@@ -80,12 +103,39 @@ jobs:
             $zip.Dispose()
           }
 
-      - name: Upload Windows portable archive
+          $installerPdbs = Get-ChildItem -LiteralPath 'src/bin/publish/installer' -Recurse -Filter '*.pdb' -File -ErrorAction SilentlyContinue
+          if ($installerPdbs) {
+            throw "Unexpected PDB debug symbols in Windows installer publish output: $(($installerPdbs | ForEach-Object Name) -join ', ')"
+          }
+          $exePath = [IO.Path]::GetFullPath("package/Output/DLSS.Swapper-LLE-$env:APP_VERSION-windows-x64-installer.exe")
+          if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+            throw "Missing Windows NSIS installer: $exePath"
+          }
+          $exeInfo = Get-Item -LiteralPath $exePath
+          if ($exeInfo.Length -lt 30MB) {
+            throw "Windows NSIS installer is unexpectedly small: $($exeInfo.Length) bytes"
+          }
+          $header = [byte[]]::new(2)
+          $fs = [IO.File]::OpenRead($exePath)
+          try {
+            $read = $fs.Read($header, 0, 2)
+            if ($read -ne 2 -or $header[0] -ne 0x4D -or $header[1] -ne 0x5A) {
+              throw 'Windows NSIS installer does not start with a valid MZ PE header.'
+            }
+          } finally {
+            $fs.Dispose()
+          }
+          $exeMb = [Math]::Round($exeInfo.Length / 1MB, 1)
+          Write-Host "Windows NSIS installer verified: $exeMb MB, valid MZ header, 0 PDBs."
+
+      - name: Upload Windows release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: DLSS-Swapper-LLE-${{ steps.meta.outputs.version }}-windows-x64
           if-no-files-found: error
-          path: package/Output/DLSS.Swapper-LLE-${{ steps.meta.outputs.version }}-windows-x64-portable.zip
+          path: |
+            package/Output/DLSS.Swapper-LLE-${{ steps.meta.outputs.version }}-windows-x64-portable.zip
+            package/Output/DLSS.Swapper-LLE-${{ steps.meta.outputs.version }}-windows-x64-installer.exe
 
   linux:
     name: Linux x64 portable release
@@ -225,20 +275,46 @@ jobs:
           with open(os.path.join(prefix, "drive_c", "Games", "UbiVdatGame", "uplay_install.state"), "wb") as f:
               f.write(bytes([0x08, 0x01, 0xB2, 0x01, len(name_bytes)]) + name_bytes)
 
+          steam_root = os.path.join(root, "steam")
+          steam_game = os.path.join(steam_root, "steamapps", "common", "SteamSyncGame")
+          os.makedirs(steam_game, exist_ok=True)
+          os.makedirs(os.path.join(steam_root, "userdata", "12345", "config"), exist_ok=True)
+          with open(os.path.join(steam_root, "steamapps", "appmanifest_777.acf"), "w") as f:
+              f.write('"AppState"\n{\n\t"appid"\t\t"777"\n\t"name"\t\t"Steam Sync Game"\n\t"installdir"\t\t"SteamSyncGame"\n\t"StateFlags"\t\t"4"\n}\n')
+          with open(os.path.join(steam_root, "userdata", "12345", "config", "localconfig.vdf"), "w") as f:
+              f.write('"UserLocalConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"apps"\n\t\t\t\t{\n\t\t\t\t\t"777"\n\t\t\t\t\t{\n\t\t\t\t\t\t"LaunchOptions"\t\t"mangohud %command%"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n')
+
           state_dir = os.path.join(cfg, "dlss-swapper-lle")
           os.makedirs(state_dir, exist_ok=True)
           with open(os.path.join(state_dir, "state.json"), "w") as f:
-              json.dump({"schemaVersion": 2, "providerWinePrefixes": [prefix], "lutrisDirectories": [lutris_dir], "bottlesDirectories": [bottles_root]}, f)
+              json.dump({"schemaVersion": 2, "providerWinePrefixes": [prefix]}, f)
           PY
+
+          "$ROOT/app/dlss-swapper-linux" state add-lutris-dir "$ROOT/fixtures/lutris"
+          "$ROOT/app/dlss-swapper-linux" state add-bottles-dir "$ROOT/fixtures/bottles"
+          "$ROOT/app/dlss-swapper-linux" state add-steam-root "$ROOT/fixtures/steam"
 
           discover_out="$("$ROOT/app/dlss-swapper-linux" discover)"
           echo "$discover_out"
-          for expected in "Lutris Runtime Game" "Bottle Runtime Game" "Epic V2 Runtime Game" "Ubisoft Vdat Fallback Game"; do
+          for expected in "Lutris Runtime Game" "Bottle Runtime Game" "Epic V2 Runtime Game" "Ubisoft Vdat Fallback Game" "Steam Sync Game"; do
             grep -qF "$expected" <<< "$discover_out" || { echo "Missing discovered game: $expected" >&2; exit 1; }
           done
-          scan_out="$("$ROOT/app/dlss-swapper-linux" scan --all)"
+
+          "$ROOT/app/dlss-swapper-linux" tag add --path "$ROOT/fixtures/games/LutrisCyberGame" "RPG" "Tested"
+          tag_list_out="$("$ROOT/app/dlss-swapper-linux" tag list)"
+          echo "$tag_list_out"
+          grep -qF 'RPG' <<< "$tag_list_out" || { echo "Missing tag RPG in tag list" >&2; exit 1; }
+          grep -qF 'Tested' <<< "$tag_list_out" || { echo "Missing tag Tested in tag list" >&2; exit 1; }
+
+          scan_out="$("$ROOT/app/dlss-swapper-linux" scan --tag RPG)"
           echo "$scan_out"
-          grep -qF 'nvngx_dlss.dll' <<< "$scan_out" || { echo "Missing scanned nvngx_dlss.dll" >&2; exit 1; }
+          grep -qF 'nvngx_dlss.dll' <<< "$scan_out" || { echo "Missing scanned nvngx_dlss.dll under --tag RPG" >&2; exit 1; }
+
+          "$ROOT/app/dlss-swapper-linux" preset set global --sr k --fg c
+          sync_out="$("$ROOT/app/dlss-swapper-linux" preset sync-steam --dry-run --steam-root "$ROOT/fixtures/steam")"
+          echo "$sync_out"
+          grep -qi '777\|app\|modified\|sync' <<< "$sync_out" || { echo "Unexpected preset sync-steam output" >&2; exit 1; }
+          "$ROOT/app/dlss-swapper-linux" preset clear global
           echo "Linux portable archive smoke test passed."
 
       - name: Upload Linux portable archive
@@ -293,8 +369,9 @@ jobs:
         run: |
           set -euo pipefail
           win_zip="DLSS.Swapper-LLE-${APP_VERSION}-windows-x64-portable.zip"
+          win_exe="DLSS.Swapper-LLE-${APP_VERSION}-windows-x64-installer.exe"
           lin_tar="DLSS.Swapper-LLE-${APP_VERSION}-linux-x64.tar.gz"
-          (cd dist && sha256sum "$win_zip" "$lin_tar" > SHA256SUMS.txt)
+          (cd dist && sha256sum "$win_zip" "$win_exe" "$lin_tar" > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
           notes_file="dist/RELEASE_NOTES.md"
@@ -312,7 +389,7 @@ jobs:
           PY
 
           if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "dist/$win_zip" "dist/$lin_tar" "dist/SHA256SUMS.txt" --clobber
+            gh release upload "$RELEASE_TAG" "dist/$win_zip" "dist/$win_exe" "dist/$lin_tar" "dist/SHA256SUMS.txt" --clobber
             if [[ -s "$notes_file" ]]; then
               gh release edit "$RELEASE_TAG" --title "DLSS Swapper LLE V${APP_VERSION}" --notes-file "$notes_file"
             else
@@ -320,10 +397,10 @@ jobs:
             fi
           else
             if [[ -s "$notes_file" ]]; then
-              gh release create "$RELEASE_TAG" "dist/$win_zip" "dist/$lin_tar" "dist/SHA256SUMS.txt" \
+              gh release create "$RELEASE_TAG" "dist/$win_zip" "dist/$win_exe" "dist/$lin_tar" "dist/SHA256SUMS.txt" \
                 --verify-tag --title "DLSS Swapper LLE V${APP_VERSION}" --notes-file "$notes_file"
             else
-              gh release create "$RELEASE_TAG" "dist/$win_zip" "dist/$lin_tar" "dist/SHA256SUMS.txt" \
+              gh release create "$RELEASE_TAG" "dist/$win_zip" "dist/$win_exe" "dist/$lin_tar" "dist/SHA256SUMS.txt" \
                 --verify-tag --title "DLSS Swapper LLE V${APP_VERSION}" --generate-notes
             fi
           fi

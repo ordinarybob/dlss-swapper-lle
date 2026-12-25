@@ -13,7 +13,7 @@ restoring files.
 ## Commands
 
 ```text
-dlss-swapper-linux discover [--steam-root PATH ...]
+dlss-swapper-linux discover [--steam-root PATH ...] [--tag TAG ...]
 dlss-swapper-linux filesystems [--path PATH ...] [--root PATH ...]
 
 dlss-swapper-linux state show
@@ -27,22 +27,36 @@ dlss-swapper-linux state restore-steam
 dlss-swapper-linux state add-provider-prefix /games/wine-prefix
 dlss-swapper-linux state add-legendary-config /path/to/legendary
 dlss-swapper-linux state add-heroic-config /path/to/heroic
+dlss-swapper-linux state add-lutris-dir /path/to/lutris
+dlss-swapper-linux state remove-lutris-dir /path/to/lutris
+dlss-swapper-linux state add-bottles-dir /path/to/bottles
+dlss-swapper-linux state remove-bottles-dir /path/to/bottles
 dlss-swapper-linux state restore-providers
+
+dlss-swapper-linux catalog refresh
+dlss-swapper-linux catalog import /path/to/nvngx_dlss.dll /path/to/dlss.zip
+
+dlss-swapper-linux tag list [--json]
+dlss-swapper-linux tag show --path /games/Example [--json]
+dlss-swapper-linux tag add --path /games/Example RPG Multiplayer
+dlss-swapper-linux tag remove --path /games/Example Multiplayer
+dlss-swapper-linux tag clear --path /games/Example
 
 dlss-swapper-linux preset show <game|global>
 dlss-swapper-linux preset set <game|global> [--sr VAL] [--rr VAL] [--fg VAL]
 dlss-swapper-linux preset clear <game|global>
+dlss-swapper-linux preset sync-steam [--dry-run] [--app-id ID] [--steam-root PATH ...]
 
 dlss-swapper-linux scan
-dlss-swapper-linux scan --app-id 123 --path /games/Example --root /games/groups
+dlss-swapper-linux scan --app-id 123 --path /games/Example --root /games/groups --tag RPG
 
 dlss-swapper-linux update --app-id 123 --dry-run
-dlss-swapper-linux update --app-id 123 --yes
+dlss-swapper-linux update --tag RPG --yes
 dlss-swapper-linux update --path /games/Example --family dlss \
   --version dlss=3.10.4.0 --dry-run
 
 dlss-swapper-linux restore --path /games/Example --dry-run
-dlss-swapper-linux restore --path /games/Example --yes
+dlss-swapper-linux restore --tag RPG --yes
 ```
 
 Options may be repeated:
@@ -53,6 +67,8 @@ Options may be repeated:
   or grandchildren.
 - `--steam-root PATH` adds a Steam root, `steamapps` directory, or
   `libraryfolders.vdf`.
+- `--tag TAG` filters or selects games by persisted user tag across `discover`,
+  `scan`, `update`, `restore`, and `tag`.
 - `--all` selects the saved library, including Steam, manual games and supported
   launcher sources, while respecting exclusions. It cannot be mixed
   with other game selectors.
@@ -98,7 +114,13 @@ launcher exclusions.
 
 `filesystems` reports the backing filesystem and warns about NTFS/FUSE libraries.
 
-Lutris (`pga.db` read-only + YAML fallback) and Bottles (`bottle.yml`) are discovered automatically alongside Steam, Legendary, Heroic, and configured Wine prefixes (including Epic v2 and Ubisoft `uplay_install.state` fallbacks). Configure extra `lutrisDirectories` / `bottlesDirectories` in `state.json` or the GUI Settings page.
+Lutris (`pga.db` read-only + YAML fallback) and Bottles (`bottle.yml`) are discovered automatically alongside Steam, Legendary, Heroic, and configured Wine prefixes (including Epic v2 and Ubisoft `uplay_install.state` fallbacks). Configure extra directories via `state add-lutris-dir`/`remove-lutris-dir` and `state add-bottles-dir`/`remove-bottles-dir` or the GUI Settings page.
+
+## Catalog management & tags
+
+- `catalog refresh` downloads and ECDSA-verifies the latest signed manifest into local state (`manifest.json`).
+- `catalog import PATH ...` validates and imports local `.dll` or `.zip` files into the shared DLL cache and `state.json`.
+- `tag list [--json]`, `tag show`, `tag add`, `tag remove`, and `tag clear` manage arbitrary user tags shared with the Linux desktop app.
 
 ## DLSS presets (`dxvk-nvapi`)
 
@@ -108,7 +130,7 @@ Manage per-game and global `DXVK_NVAPI_DRS_SETTINGS` overrides shared with the L
 - **RR (`--rr`):** `default`, `a`–`f`, `latest` (or `inherit` per game)
 - **FG (`--fg`):** `default`, `a`–`c`, `latest` (or `inherit` per game)
 
-`preset show <game|global>` prints effective values, the `DXVK_NVAPI_DRS_SETTINGS` string, and copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`). `preset clear <game|global>` removes saved overrides.
+`preset show <game|global>` prints effective values, the `DXVK_NVAPI_DRS_SETTINGS` string, and copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`). `preset clear <game|global>` removes saved overrides. `preset sync-steam [--dry-run] [--app-id ID]` safely syncs effective presets directly into Steam `userdata/*/config/localconfig.vdf` (creating `.lle-bak` backups, preserving unrelated wrappers like `mangohud`/`gamemoderun`/`%command%` args, and refusing writes while Steam is running).
 
 ## Streamline components
 

@@ -43,10 +43,11 @@ public partial class SettingsPageModel : ObservableObject
     PresetOption? _previousGlobalDlssPreset;
     PresetOption? _previousGlobalDlssDPreset;
     PresetOption? _previousGlobalDlssGPreset;
+    bool _isRefreshingNvapiPresets;
 
-    public List<PresetOption> DlssPresetOptions { get; } = new List<PresetOption>();
-    public List<PresetOption> DlssDPresetOptions { get; } = new List<PresetOption>();
-    public List<PresetOption> DlssGPresetOptions { get; } = new List<PresetOption>();
+    public ObservableCollection<PresetOption> DlssPresetOptions { get; } = new ObservableCollection<PresetOption>();
+    public ObservableCollection<PresetOption> DlssDPresetOptions { get; } = new ObservableCollection<PresetOption>();
+    public ObservableCollection<PresetOption> DlssGPresetOptions { get; } = new ObservableCollection<PresetOption>();
 
     // Setting global preset for DLSS D does not perform as expected so it is currently disabled.
 
@@ -242,46 +243,92 @@ public partial class SettingsPageModel : ObservableObject
         FallbackCoverArtApiUrl = Settings.Instance.FallbackCoverArtApiUrl;
         FallbackCoverArtImageHost = Settings.Instance.FallbackCoverArtImageHost;
 
-        if (NVAPIHelper.Instance.IsSupported)
+        LoadGlobalNvapiPresets();
+
+        if (NVAPIHelper.Instance.IsInitialized == false)
         {
-            DlssPresetOptions.AddRange(NVAPIHelper.Instance.DlssPresetOptions);
-            var dlssGlobalPreset = NVAPIHelper.Instance.GetGlobalDLSSPreset();
-            if (dlssGlobalPreset.Success)
-            {
-                SelectedGlobalDlssPreset = NVAPIHelper.Instance.DlssPresetOptions.FirstOrDefault(x => x.Value == dlssGlobalPreset.Result);
-            }
-
-            DlssDPresetOptions.AddRange(NVAPIHelper.Instance.DlssDPresetOptions);
-            var dlssDGlobalPreset = NVAPIHelper.Instance.GetGlobalDLSSDPreset();
-            if (dlssDGlobalPreset.Success)
-            {
-                SelectedGlobalDlssDPreset = NVAPIHelper.Instance.DlssDPresetOptions.FirstOrDefault(x => x.Value == dlssDGlobalPreset.Result);
-            }
-
-            DlssGPresetOptions.AddRange(NVAPIHelper.Instance.DlssGPresetOptions);
-            var dlssGGlobalPreset = NVAPIHelper.Instance.GetGlobalDLSSGPreset();
-            if (dlssGGlobalPreset.Success)
-            {
-                SelectedGlobalDlssGPreset = NVAPIHelper.Instance.DlssGPresetOptions.FirstOrDefault(x => x.Value == dlssGGlobalPreset.Result);
-            }
-
-        }
-        else
-        {
-            var notSupportedPresetOption = new PresetOption(ResourceHelper.GetString("General_NotSupported"), 0);
-
-            DlssPresetOptions.Add(notSupportedPresetOption);
-            SelectedGlobalDlssPreset = notSupportedPresetOption;
-
-            DlssDPresetOptions.AddRange(notSupportedPresetOption);
-            SelectedGlobalDlssDPreset = notSupportedPresetOption;
-
-            DlssGPresetOptions.AddRange(notSupportedPresetOption);
-            SelectedGlobalDlssGPreset = notSupportedPresetOption;
-
+            _ = RefreshGlobalNvapiPresetsWhenReadyAsync();
         }
 
         _hasSetDefaults = true;
+    }
+
+    static void ReplacePresetOptions(ObservableCollection<PresetOption> target, IEnumerable<PresetOption> options)
+    {
+        target.Clear();
+        foreach (var option in options)
+        {
+            target.Add(option);
+        }
+    }
+
+    void LoadGlobalNvapiPresets()
+    {
+        _isRefreshingNvapiPresets = true;
+        try
+        {
+            if (NVAPIHelper.Instance.IsSupported)
+            {
+                ReplacePresetOptions(DlssPresetOptions, NVAPIHelper.Instance.DlssPresetOptions);
+                var dlssGlobalPreset = NVAPIHelper.Instance.GetGlobalDLSSPreset();
+                if (dlssGlobalPreset.Success)
+                {
+                    SelectedGlobalDlssPreset = NVAPIHelper.Instance.DlssPresetOptions.FirstOrDefault(x => x.Value == dlssGlobalPreset.Result);
+                }
+
+                ReplacePresetOptions(DlssDPresetOptions, NVAPIHelper.Instance.DlssDPresetOptions);
+                var dlssDGlobalPreset = NVAPIHelper.Instance.GetGlobalDLSSDPreset();
+                if (dlssDGlobalPreset.Success)
+                {
+                    SelectedGlobalDlssDPreset = NVAPIHelper.Instance.DlssDPresetOptions.FirstOrDefault(x => x.Value == dlssDGlobalPreset.Result);
+                }
+
+                ReplacePresetOptions(DlssGPresetOptions, NVAPIHelper.Instance.DlssGPresetOptions);
+                var dlssGGlobalPreset = NVAPIHelper.Instance.GetGlobalDLSSGPreset();
+                if (dlssGGlobalPreset.Success)
+                {
+                    SelectedGlobalDlssGPreset = NVAPIHelper.Instance.DlssGPresetOptions.FirstOrDefault(x => x.Value == dlssGGlobalPreset.Result);
+                }
+            }
+            else
+            {
+                var notSupportedPresetOption = new PresetOption(ResourceHelper.GetString("General_NotSupported"), 0);
+
+                ReplacePresetOptions(DlssPresetOptions, [notSupportedPresetOption]);
+                SelectedGlobalDlssPreset = notSupportedPresetOption;
+
+                ReplacePresetOptions(DlssDPresetOptions, [notSupportedPresetOption]);
+                SelectedGlobalDlssDPreset = notSupportedPresetOption;
+
+                ReplacePresetOptions(DlssGPresetOptions, [notSupportedPresetOption]);
+                SelectedGlobalDlssGPreset = notSupportedPresetOption;
+            }
+        }
+        finally
+        {
+            _isRefreshingNvapiPresets = false;
+        }
+    }
+
+    async Task RefreshGlobalNvapiPresetsWhenReadyAsync()
+    {
+        try
+        {
+            await NVAPIHelper.Instance.InitializeAsync().ConfigureAwait(false);
+            if (NVAPIHelper.Instance.IsSupported == false)
+            {
+                return;
+            }
+
+            if (_weakPage.TryGetTarget(out var page))
+            {
+                page.DispatcherQueue?.TryEnqueue(LoadGlobalNvapiPresets);
+            }
+        }
+        catch (Exception err)
+        {
+            Logger.Error(err, "Failed to refresh global NVAPI presets after initialization.");
+        }
     }
 
     partial void OnSelectedGlobalDlssPresetChanging(PresetOption? value)
@@ -304,7 +351,7 @@ public partial class SettingsPageModel : ObservableObject
         ArgumentNullException.ThrowIfNull(e);
         base.OnPropertyChanged(e);
 
-        if (_hasSetDefaults == false)
+        if (_hasSetDefaults == false || _isRefreshingNvapiPresets)
         {
             return;
         }

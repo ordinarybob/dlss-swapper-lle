@@ -1,5 +1,6 @@
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Cli.Platform;
+using DlssSwapper.Shared;
 
 namespace DlssSwapper.Linux.Cli;
 
@@ -20,6 +21,7 @@ internal sealed class CliOptions
     internal List<string> SteamRoots { get; } = [];
     internal List<string> Families { get; } = [];
     internal List<string> Versions { get; } = [];
+    internal List<string> Tags { get; } = [];
     internal List<string> Operands { get; } = [];
     internal string? ManifestPath { get; set; }
     internal string? PackageDirectory { get; set; }
@@ -29,6 +31,7 @@ internal sealed class CliOptions
     internal bool All { get; set; }
     internal bool DryRun { get; set; }
     internal bool Yes { get; set; }
+    internal bool Json { get; set; }
     internal bool Help { get; set; }
 }
 
@@ -73,6 +76,9 @@ internal static class CliParser
                 case "--version":
                     options.Versions.Add(ReadValue(args, ref index, argument));
                     break;
+                case "--tag":
+                    options.Tags.Add(ReadValue(args, ref index, argument));
+                    break;
                 case "--manifest":
                     options.ManifestPath = ReadValue(args, ref index, argument);
                     break;
@@ -96,6 +102,9 @@ internal static class CliParser
                     break;
                 case "--yes":
                     options.Yes = true;
+                    break;
+                case "--json":
+                    options.Json = true;
                     break;
                 case "--help":
                 case "-h":
@@ -134,9 +143,27 @@ internal static class CliParser
         }
 
         if (options.Command is not ("discover" or "scan" or "update" or "restore"
-            or "state" or "preset" or "filesystems" or "reset" or "streamline"))
+            or "state" or "preset" or "catalog" or "tag"
+            or "filesystems" or "reset" or "streamline"))
         {
             throw new UsageException($"Unknown command '{options.Command}'.");
+        }
+
+        if (options.Tags.Count > 0)
+        {
+            try
+            {
+                if (options.Tags.Any(raw => GameTagRules.NormalizeTag(raw) is null))
+                {
+                    throw new UsageException("--tag value cannot be empty.");
+                }
+
+                _ = GameTagRules.NormalizeTags(options.Tags);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new UsageException(exception.Message);
+            }
         }
 
         var hasSelectors = options.AppIds.Count > 0
@@ -149,7 +176,9 @@ internal static class CliParser
             if (action is not ("inspect" or "update" or "restore" or "recover")
                 || options.Paths.Count != 1 || options.AppIds.Count > 0 || options.Roots.Count > 0
                 || options.All || options.SteamRoots.Count > 0 || options.Families.Count > 0
-                || options.Versions.Count > 0 || options.ManifestPath is not null
+                || options.Versions.Count > 0 || options.Tags.Count > 0 || options.Json
+                || options.ManifestPath is not null
+                || options.PresetSr is not null || options.PresetRr is not null || options.PresetFg is not null
                 || (action == "update") != (options.PackageDirectory is not null)
                 || (action == "inspect" && (options.Yes || options.DryRun)))
                 throw new UsageException("streamline requires inspect|update|restore|recover and exactly one --path; only update requires --package.");
@@ -175,11 +204,29 @@ internal static class CliParser
             return;
         }
 
+        if (options.Command == "catalog")
+        {
+            ValidateCatalog(options);
+            return;
+        }
+
+        if (options.Command == "tag")
+        {
+            ValidateTag(options);
+            return;
+        }
+
+        if (options.Json)
+        {
+            throw new UsageException("--json is only supported by tag list and tag show.");
+        }
+
         if (options.Command == "reset")
         {
             if (!options.Yes || options.Operands.Count > 0 || hasSelectors
                 || options.SteamRoots.Count > 0 || options.DryRun
                 || options.Families.Count > 0 || options.Versions.Count > 0
+                || options.Tags.Count > 0
                 || options.ManifestPath is not null || options.All)
             {
                 throw new UsageException("reset accepts only the required --yes confirmation.");
@@ -193,6 +240,7 @@ internal static class CliParser
             if (options.Operands.Count > 0 || options.AppIds.Count > 0
                 || options.All || options.DryRun || options.Yes
                 || options.Families.Count > 0 || options.Versions.Count > 0
+                || options.Tags.Count > 0
                 || options.ManifestPath is not null)
             {
                 throw new UsageException(
@@ -222,7 +270,7 @@ internal static class CliParser
                 || options.ManifestPath is not null)
             {
                 throw new UsageException(
-                    "discover accepts only repeated --steam-root options.");
+                    "discover accepts only repeated --steam-root and --tag options.");
             }
         }
 
@@ -250,10 +298,11 @@ internal static class CliParser
 
         if (options.Command is "update" or "restore"
             && !options.All
-            && !hasSelectors)
+            && !hasSelectors
+            && options.Tags.Count == 0)
         {
             throw new UsageException(
-                $"{options.Command} requires --app-id, --path, --root, or explicit --all.");
+                $"{options.Command} requires --app-id, --path, --root, --tag, or explicit --all.");
         }
 
         if (options.Command is "update" or "restore"
@@ -270,7 +319,8 @@ internal static class CliParser
         if (options.All || options.DryRun || options.Yes || options.AppIds.Count > 0
             || options.Paths.Count > 0 || options.Roots.Count > 0
             || options.SteamRoots.Count > 0 || options.Families.Count > 0
-            || options.Versions.Count > 0 || options.ManifestPath is not null)
+            || options.Versions.Count > 0 || options.Tags.Count > 0
+            || options.Json || options.ManifestPath is not null)
         {
             throw new UsageException("state accepts an action and optional value, without command options.");
         }
@@ -286,7 +336,10 @@ internal static class CliParser
             or "add-pattern" or "remove-pattern"
             or "add-provider-prefix" or "remove-provider-prefix"
             or "add-heroic-config" or "remove-heroic-config"
-            or "add-legendary-config" or "remove-legendary-config" or "set-heroic-executable";
+            or "add-legendary-config" or "remove-legendary-config"
+            or "add-lutris-dir" or "remove-lutris-dir"
+            or "add-bottles-dir" or "remove-bottles-dir"
+            or "set-heroic-executable";
         if (action is not ("show" or "restore-steam" or "restore-providers" or "clear-heroic-executable") && !requiresValue)
         {
             throw new UsageException($"Unknown state action '{action}'.");
@@ -304,12 +357,47 @@ internal static class CliParser
 
     private static void ValidatePreset(CliOptions options)
     {
+        if (options.Tags.Count > 0 || options.Json)
+        {
+            throw new UsageException("preset does not accept --tag or --json.");
+        }
+
+        if (options.Operands.Count == 0)
+        {
+            throw new UsageException("preset requires an action (show|set|clear|sync-steam).");
+        }
+
+        var action = options.Operands[0].ToLowerInvariant();
+        if (action == "sync-steam")
+        {
+            if (options.All || options.Yes
+                || options.Paths.Count > 0 || options.Roots.Count > 0
+                || options.Families.Count > 0 || options.Versions.Count > 0
+                || options.ManifestPath is not null
+                || options.PresetSr is not null || options.PresetRr is not null || options.PresetFg is not null)
+            {
+                throw new UsageException("preset sync-steam accepts only optional --dry-run, --app-id, and --steam-root.");
+            }
+
+            if (options.Operands.Count != 1)
+            {
+                throw new UsageException("preset sync-steam does not accept positional arguments.");
+            }
+
+            if (options.AppIds.Count > 1)
+            {
+                throw new UsageException("preset sync-steam accepts at most one --app-id.");
+            }
+
+            return;
+        }
+
         if (options.All || options.DryRun || options.Yes || options.AppIds.Count > 0
             || options.Paths.Count > 0 || options.Roots.Count > 0
             || options.SteamRoots.Count > 0 || options.Families.Count > 0
             || options.Versions.Count > 0 || options.ManifestPath is not null)
         {
-            throw new UsageException("preset accepts show|set|clear <game|global> and optional --sr/--rr/--fg for set.");
+            throw new UsageException("preset accepts show|set|clear <game|global> and optional --sr/--rr/--fg for set, or sync-steam.");
         }
 
         if (options.Operands.Count != 2)
@@ -317,10 +405,9 @@ internal static class CliParser
             throw new UsageException("preset requires an action (show|set|clear) and a target (<game|global>).");
         }
 
-        var action = options.Operands[0].ToLowerInvariant();
         if (action is not ("show" or "set" or "clear"))
         {
-            throw new UsageException($"Unknown preset action '{action}'. Use show, set, or clear.");
+            throw new UsageException($"Unknown preset action '{action}'. Use show, set, clear, or sync-steam.");
         }
 
         var hasPresetOption = options.PresetSr is not null
@@ -336,6 +423,143 @@ internal static class CliParser
             throw new UsageException($"preset {action} does not accept --sr, --rr, or --fg.");
         }
     }
+
+    private static void ValidateCatalog(CliOptions options)
+    {
+        if (options.All || options.DryRun || options.Yes || options.AppIds.Count > 0
+            || options.Paths.Count > 0 || options.Roots.Count > 0
+            || options.SteamRoots.Count > 0 || options.Families.Count > 0
+            || options.Versions.Count > 0 || options.Tags.Count > 0 || options.Json)
+        {
+            throw new UsageException("catalog accepts refresh or import <PATH...> (with optional --manifest for import).");
+        }
+
+        if (options.Operands.Count == 0)
+        {
+            throw new UsageException("catalog requires an action (refresh|import).");
+        }
+
+        var action = options.Operands[0].ToLowerInvariant();
+        switch (action)
+        {
+            case "refresh":
+                if (options.Operands.Count != 1 || options.ManifestPath is not null)
+                {
+                    throw new UsageException("catalog refresh does not accept positional paths or --manifest.");
+                }
+
+                break;
+            case "import":
+                if (options.Operands.Count < 2)
+                {
+                    throw new UsageException("catalog import requires one or more .dll or .zip file paths.");
+                }
+
+                break;
+            default:
+                throw new UsageException($"Unknown catalog action '{action}'. Use refresh or import.");
+        }
+    }
+
+    private static void ValidateTag(CliOptions options)
+    {
+        if (options.DryRun || options.Yes || options.Families.Count > 0
+            || options.Versions.Count > 0 || options.ManifestPath is not null)
+        {
+            throw new UsageException("tag does not accept --dry-run, --yes, --family, --version, or --manifest.");
+        }
+
+        if (options.Operands.Count == 0)
+        {
+            throw new UsageException("tag requires an action (list|show|add|remove|clear).");
+        }
+
+        var action = options.Operands[0].ToLowerInvariant();
+        var hasExplicitSelectors = options.AppIds.Count > 0
+            || options.Paths.Count > 0
+            || options.Roots.Count > 0;
+        var hasAnySelector = hasExplicitSelectors
+            || options.Tags.Count > 0
+            || options.All;
+
+        if (options.All && hasExplicitSelectors)
+        {
+            throw new UsageException("--all cannot be combined with other game selectors.");
+        }
+
+        switch (action)
+        {
+            case "list":
+                if (options.Operands.Count != 1 || hasAnySelector || options.SteamRoots.Count > 0)
+                {
+                    throw new UsageException("tag list accepts only optional --json.");
+                }
+
+                break;
+            case "show":
+                if (hasAnySelector && options.Operands.Count > 1)
+                {
+                    throw new UsageException("tag show cannot combine a positional path with selector flags.");
+                }
+
+                if (!hasAnySelector && options.Operands.Count != 2)
+                {
+                    throw new UsageException("tag show requires --app-id, --path, --root, --tag, --all, or a game path.");
+                }
+
+                break;
+            case "clear":
+                if (options.Json)
+                {
+                    throw new UsageException("--json is only supported by tag list and tag show.");
+                }
+
+                if (hasAnySelector && options.Operands.Count > 1)
+                {
+                    throw new UsageException("tag clear cannot combine a positional path with selector flags.");
+                }
+
+                if (!hasAnySelector && options.Operands.Count != 2)
+                {
+                    throw new UsageException("tag clear requires --app-id, --path, --root, --tag, --all, or a game path.");
+                }
+
+                break;
+            case "add":
+            case "remove":
+                if (options.Json)
+                {
+                    throw new UsageException("--json is only supported by tag list and tag show.");
+                }
+
+                if (hasAnySelector)
+                {
+                    if (options.Operands.Count < 2)
+                    {
+                        throw new UsageException($"tag {action} requires at least one tag.");
+                    }
+                }
+                else
+                {
+                    if (options.Operands.Count < 3)
+                    {
+                        throw new UsageException(
+                            $"tag {action} requires a selector (--app-id, --path, --root, --tag, --all) or a game path followed by at least one tag.");
+                    }
+
+                    var pathCandidate = options.Operands[1];
+                    if (!Path.IsPathRooted(pathCandidate) && !Directory.Exists(pathCandidate))
+                    {
+                        throw new UsageException(
+                            $"tag {action} requires a selector (--app-id, --path, --root, --tag, --all) or an existing/rooted game path followed by tags.");
+                    }
+                }
+
+                break;
+            default:
+                throw new UsageException($"Unknown tag action '{action}'. Use list, show, add, remove, or clear.");
+        }
+    }
 }
 
 internal static class GameSelector
@@ -347,14 +571,16 @@ internal static class GameSelector
     internal static IReadOnlyList<SelectedGame> Resolve(
         CliOptions options,
         SteamDiscoveryResult discovery,
-        IReadOnlyList<SelectedGame>? libraryGames = null)
+        IReadOnlyList<SelectedGame>? libraryGames = null,
+        PersistentLibrary? library = null)
     {
         var games = new Dictionary<string, SelectedGame>(PathComparer);
+        var hasExplicitSelectors = options.AppIds.Count > 0
+            || options.Paths.Count > 0
+            || options.Roots.Count > 0;
         if (options.All
-            || (options.Command == "scan"
-                && options.AppIds.Count == 0
-                && options.Paths.Count == 0
-                && options.Roots.Count == 0))
+            || (!hasExplicitSelectors
+                && (options.Command == "scan" || options.Tags.Count > 0)))
         {
             foreach (var game in libraryGames ?? discovery.Games.Select(steamGame => new SelectedGame(
                 steamGame.Name, steamGame.InstallDirectory, steamGame.AppId)).ToArray())
@@ -423,6 +649,33 @@ internal static class GameSelector
                     Path.GetFileName(normalized),
                     normalized,
                     null));
+            }
+        }
+
+        if (options.Tags.Count > 0)
+        {
+            IReadOnlyList<string> filterTags;
+            try
+            {
+                if (options.Tags.Any(raw => GameTagRules.NormalizeTag(raw) is null))
+                {
+                    throw new UsageException("--tag value cannot be empty.");
+                }
+
+                filterTags = GameTagRules.NormalizeTags(options.Tags);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new UsageException(exception.Message);
+            }
+
+            foreach (var key in games.Keys.ToArray())
+            {
+                var gameTags = library?.GetTags(games[key].RootPath);
+                if (!GameTagRules.MatchesFilter(gameTags, filterTags, includeUntagged: false))
+                {
+                    games.Remove(key);
+                }
             }
         }
 
@@ -575,7 +828,7 @@ internal static class CliHelp
               streamline inspect --path GAME
               streamline update --path GAME --package PRODUCTION_FOLDER (--dry-run|--yes)
               streamline (restore|recover) --path GAME (--dry-run|--yes)
-              discover [--steam-root PATH ...]
+              discover [--steam-root PATH ...] [--tag TAG ...]
               filesystems [--path PATH ...] [--root PATH ...] [--steam-root PATH ...]
               state [show]
               state (add-game|remove-game|add-steam-root|remove-steam-root) PATH
@@ -584,23 +837,35 @@ internal static class CliHelp
               preset show <game|global>
               preset set <game|global> [--sr VAL] [--rr VAL] [--fg VAL]
               preset clear <game|global>
+              preset sync-steam [--dry-run] [--app-id ID] [--steam-root PATH ...]
+              catalog refresh
+              catalog import PATH ... [--manifest PATH]
+              tag list [--json]
+              tag show (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all | PATH)
+                       [--steam-root PATH ...] [--json]
+              tag add (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all) TAG ...
+              tag add PATH TAG ...
+              tag remove (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all) TAG ...
+              tag remove PATH TAG ...
+              tag clear (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all | PATH)
               reset --yes
-              scan [--app-id ID ...] [--path PATH ...] [--root PATH ...] [--all]
+              scan [--app-id ID ...] [--path PATH ...] [--root PATH ...] [--tag TAG ...] [--all]
                    [--steam-root PATH ...] [--manifest PATH]
-              update (--app-id ID ... | --path PATH ... | --root PATH ... | --all)
+              update (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all)
                      [--family KEY ...] [--version KEY=VERSION[@MD5PREFIX] ...]
                      [--steam-root PATH ...] [--manifest PATH] [--dry-run | --yes]
-              restore (--app-id ID ... | --path PATH ... | --root PATH ... | --all)
+              restore (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all)
                       [--family KEY ...] [--steam-root PATH ...] [--dry-run | --yes]
 
             Selection:
               --path selects one explicit game directory and may be repeated.
               --root selects only each immediate child directory and may be repeated.
+              --tag filters or selects games by persisted tag and may be repeated.
               Filesystem roots such as / are always rejected.
               scan with no selectors and --all use the saved library: Steam, manual games,
               and supported launcher sources, respecting saved exclusions.
               Explicit --app-id and --path selections override library exclusions.
-              update and restore require an explicit selector or --all.
+              update and restore require an explicit selector, --tag, or --all.
 
             Update behavior:
               With no family/version options, every detected family uses its latest
@@ -615,9 +880,15 @@ internal static class CliHelp
               state add-provider-prefix PATH | remove-provider-prefix PATH
               state add-legendary-config PATH | remove-legendary-config PATH
               state add-heroic-config PATH | remove-heroic-config PATH
+              state add-lutris-dir PATH | remove-lutris-dir PATH
+              state add-bottles-dir PATH | remove-bottles-dir PATH
               state set-heroic-executable PATH | clear-heroic-executable
               state restore-providers clears launcher-game exclusions only.
               Provider paths must be absolute; disconnected paths can remain saved.
+              preset sync-steam writes DXVK_NVAPI_DRS_SETTINGS into Steam localconfig.vdf
+              after creating a .lle-bak backup (requires Steam to be closed unless --dry-run).
+              catalog refresh fetches and verifies the signed manifest into local state.
+              catalog import validates and imports local .dll or .zip files into the shared cache.
               filesystems reports the backing filesystem and warns on NTFS/FUSE.
               reset --yes removes only LLE-owned Linux config and application cache.
               Artwork cached beside a SteamLibrary is intentionally preserved.

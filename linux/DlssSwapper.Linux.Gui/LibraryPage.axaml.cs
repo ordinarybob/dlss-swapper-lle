@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using DlssSwapper.Linux.Cli.Core;
+using DlssSwapper.Linux.Cli.Platform;
 using DlssSwapper.Linux.Gui.ViewModels;
 
 namespace DlssSwapper.Linux.Gui;
@@ -30,6 +31,7 @@ public sealed partial class LibraryPage : UserControl
     private readonly StreamlineLibraryService _sdk;
     private readonly TextBlock _sdkStatus;
     private readonly Button _sdkDownloadButton;
+    private readonly Func<IReadOnlyList<SteamGame>>? _getSteamGames;
 
     public LibraryPage() : this((DownloadCache?)null, (HttpClient?)null) { }
 
@@ -54,11 +56,12 @@ public sealed partial class LibraryPage : UserControl
         LanguageAppearance.Changed += RefreshLanguage;
     }
 
-    public LibraryPage(DllCatalog catalog, PersistentLibrary? library = null, DownloadCache? cache = null, HttpClient? sdkHttp = null, string? sdkCacheRoot = null)
+    public LibraryPage(DllCatalog catalog, PersistentLibrary? library = null, DownloadCache? cache = null, HttpClient? sdkHttp = null, string? sdkCacheRoot = null, Func<IReadOnlyList<SteamGame>>? getSteamGames = null)
         : this(cache, sdkHttp, sdkCacheRoot)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _library = library;
+        _getSteamGames = getSteamGames;
         _familyComboBox.ItemsSource = DllTypes.All
             .Select(definition => definition.DisplayName)
             .Prepend(LanguageAppearance.Get("Linux_LibraryAllFamilies", "All families"))
@@ -115,7 +118,13 @@ public sealed partial class LibraryPage : UserControl
             options.Children.Add(server); options.Children.Add(local); choice.Content = options;
             var fromServer = await choice.ShowDialog<bool?>(DialogOwner);
             if (fromServer is null) return;
-            await new NgxModelImportWindow(_catalog, _cache, _library, fromServer.Value).ShowDialog(DialogOwner);
+            IReadOnlyList<SteamGame>? resolvedSteamGames = _getSteamGames?.Invoke();
+            if (resolvedSteamGames is null)
+            {
+                resolvedSteamGames = _library.GetDiscoverySnapshot()?.SteamGames;
+            }
+            var steamGames = resolvedSteamGames ?? Array.Empty<SteamGame>();
+            await new NgxModelImportWindow(_catalog, _cache, _library, fromServer.Value, steamGames).ShowDialog(DialogOwner);
             _allEntries = _catalog.GetEntries().Select(entry => new DllLibraryEntryViewModel(entry, _cache.IsCached(entry))).ToArray();
             ApplyFilter();
         }

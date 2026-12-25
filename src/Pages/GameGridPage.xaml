@@ -148,13 +148,31 @@
                                 </Border.Background>
                             </Border>
 
-                            <TextBlock
+                            <StackPanel
                                 Grid.Column="1"
                                 MinWidth="0"
                                 VerticalAlignment="Center"
-                                Text="{x:Bind Title, Mode=OneWay}"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="NoWrap" />
+                                Spacing="1">
+                                <TextBlock
+                                    MinWidth="0"
+                                    Text="{x:Bind Title, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap" />
+                                <Border
+                                    HorizontalAlignment="Left"
+                                    Padding="5,0,5,1"
+                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                    CornerRadius="3"
+                                    ToolTipService.ToolTip="{x:Bind TagsDisplay, Mode=OneWay}"
+                                    Visibility="{x:Bind HasTags, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock
+                                        FontSize="11"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind TagsDisplay, Mode=OneWay}"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="NoWrap" />
+                                </Border>
+                            </StackPanel>
                             <ProgressRing
                                 Grid.Column="2"
                                 Width="16"
@@ -315,6 +333,24 @@
                                         </ImageBrush.ImageSource>
                                     </ImageBrush>
                                 </Border.Background>
+                            </Border>
+
+                            <Border
+                                Margin="4,4,28,4"
+                                Padding="4,1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Background="#B8000000"
+                                CornerRadius="3"
+                                ToolTipService.ToolTip="{x:Bind TagsDisplay, Mode=OneWay}"
+                                Visibility="{x:Bind HasTags, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock
+                                    FontSize="10"
+                                    Foreground="White"
+                                    MaxLines="1"
+                                    Text="{x:Bind TagsDisplay, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap" />
                             </Border>
 
                             <Grid
@@ -775,6 +811,10 @@
                                 Command="{x:Bind ViewModel.ChangeGameSortCommand}"
                                 CommandParameter="{x:Bind data:GameSortMode.NameAscending}"
                                 Text="{x:Bind ViewModel.TranslationProperties.SortNameAscendingText, Mode=OneWay}" />
+                            <MenuFlyoutItem
+                                Command="{x:Bind ViewModel.ChangeGameSortCommand}"
+                                CommandParameter="{x:Bind data:GameSortMode.TagAscending}"
+                                Text="{x:Bind ViewModel.TranslationProperties.SortTagAscendingText, Mode=OneWay}" />
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -811,6 +851,8 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock
                     x:Name="SelectionCount"
@@ -838,8 +880,26 @@
                     IsEnabled="{x:Bind ViewModel.CanApplyBatchDll, Mode=OneWay}"
                     Style="{StaticResource AccentButtonStyle}" />
                 <Button
-                    x:Name="RemoveGamesButton"
+                    x:Name="BatchTagsButton"
                     Grid.Column="3"
+                    Height="26"
+                    MinWidth="0"
+                    Padding="8,0"
+                    Command="{x:Bind ViewModel.BatchTagSelectedGamesCommand}"
+                    Content="{x:Bind ViewModel.TranslationProperties.BatchTagsText, Mode=OneWay}"
+                    IsEnabled="{x:Bind ViewModel.CanApplyBatchDll, Mode=OneWay}" />
+                <Button
+                    x:Name="BatchRestoreButton"
+                    Grid.Column="4"
+                    Height="26"
+                    MinWidth="0"
+                    Padding="8,0"
+                    Command="{x:Bind ViewModel.BatchRestoreSelectedGamesCommand}"
+                    Content="{x:Bind ViewModel.TranslationProperties.BatchRestoreText, Mode=OneWay}"
+                    IsEnabled="{x:Bind ViewModel.CanApplyBatchDll, Mode=OneWay}" />
+                <Button
+                    x:Name="RemoveGamesButton"
+                    Grid.Column="5"
                     Height="26"
                     MinWidth="0"
                     Padding="8,0"

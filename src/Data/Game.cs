@@ -313,6 +313,8 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
             bool keepProcessingOnFailure)
         {
             var newHasSwappableItems = false;
+            var newHasStreamlineComponents = false;
+            var newHasStreamlineBackups = false;
             var scanCompleted = false;
             var exhaustiveResultsAvailable = false;
             var replacementAssets = new List<GameAsset>();
@@ -404,6 +406,12 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                     {
                         // SDK state/backups belong to the Streamline workflow.
                         newHasSwappableItems = true;
+                        newHasStreamlineComponents = true;
+                        if (newHasStreamlineBackups == false
+                            && File.Exists(discoveredAsset.Path + Streamline.StreamlineComponentSet.BackupSuffix))
+                        {
+                            newHasStreamlineBackups = true;
+                        }
                         continue;
                     }
                     var gameAsset = new GameAsset()
@@ -543,6 +551,7 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                                     GameAssets.Clear();
                                     GameAssets.AddRange(replacementAssets);
                                 }
+                                SetStreamlineFlags(newHasStreamlineComponents, newHasStreamlineBackups);
                                 UpdateCurrentDLLsFromGameAssets();
                             }
                             HasSwappableItems = scanCompleted && newHasSwappableItems;
@@ -611,6 +620,21 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                         return;
                     }
 
+                    var provisionalHasStreamline = false;
+                    var provisionalHasStreamlineBackups = false;
+                    foreach (var candidateAsset in candidateAssets)
+                    {
+                        if (Streamline.StreamlineAssetMetadata.GetDisplayName(candidateAsset.AssetType) is not null)
+                        {
+                            provisionalHasStreamline = true;
+                            if (provisionalHasStreamlineBackups == false
+                                && File.Exists(candidateAsset.Path + Streamline.StreamlineComponentSet.BackupSuffix))
+                            {
+                                provisionalHasStreamlineBackups = true;
+                            }
+                        }
+                    }
+
                     var provisionalAssets = candidateAssets
                         .Where(asset => Streamline.StreamlineAssetMetadata.GetDisplayName(asset.AssetType) is null)
                         .Select(discoveredAsset => new GameAsset()
@@ -640,6 +664,7 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
                             GameAssets.Clear();
                             GameAssets.AddRange(provisionalAssets);
                         }
+                        SetStreamlineFlags(provisionalHasStreamline, provisionalHasStreamlineBackups);
                         UpdateCurrentDLLsFromGameAssets();
                         HasSwappableItems = true;
                         return Task.CompletedTask;
@@ -1417,6 +1442,8 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
             {
                 Logger.Error($"Unknown AssetType: {gameAssetType}");
             }
+
+            NotifyTriagePropertiesChanged();
         });
     }
 
@@ -1876,6 +1903,12 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
             didChange = true;
         }
 
+        if (string.Equals(TagsJson, game.TagsJson, StringComparison.Ordinal) == false)
+        {
+            TagsJson = game.TagsJson;
+            didChange = true;
+        }
+
         // We don't copy across the following properties as it is assume this object has the latest revisions:
         // - Notes
         // - IsFavourite
@@ -2005,6 +2038,7 @@ public abstract partial class Game : ObservableObject, IComparable<Game>, IEquat
         MultipleXeSSFGFound = xessFgCount > 1;
         MultipleXeSSDX11Found = xessDx11Count > 1;
         MultipleXeLLFound = xellCount > 1;
+        NotifyTriagePropertiesChanged();
     }
 
     public async Task LoadGameAssetsFromCacheAsync()

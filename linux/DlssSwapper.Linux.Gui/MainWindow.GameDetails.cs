@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using DlssSwapper.Linux.Cli.Core;
+using DlssSwapper.Linux.Cli.Platform;
 using DlssSwapper.Linux.Gui.ViewModels;
 
 namespace DlssSwapper.Linux.Gui;
@@ -67,6 +68,7 @@ public sealed partial class MainWindow
                 case GameDetailsAction.Restore: await GameRestoreDllsAsync(sender); break;
                 case GameDetailsAction.ScanDetails: await new OperationReportWindow(row.Name, row.ScanDetail, true).ShowDialog(GameDialogOwner); break;
                 case GameDetailsAction.Remove: await GameRemoveAsync(sender); break;
+                case GameDetailsAction.EditTags: await GameEditTagsAsync(sender); break;
             }
         }, async family =>
         {
@@ -86,8 +88,65 @@ public sealed partial class MainWindow
             {
                 state.GameDlssPresets[presetKey] = updated.Clone();
             }
-        }));
+        }),
+        syncSteamLaunchOptions: string.IsNullOrWhiteSpace(row.Game.SteamAppId)
+            ? null
+            : () => SyncSteamLaunchOptionsForGameAsync(library, row));
         try { await _gameDetails.ShowDialog(this); }
         finally { _gameDetails = null; }
+    }
+
+    private async Task<string> SyncSteamLaunchOptionsForGameAsync(
+        PersistentLibrary library,
+        GameRowViewModel row)
+    {
+        var appId = row.Game.SteamAppId;
+        if (string.IsNullOrWhiteSpace(appId))
+        {
+            return "This game does not have a Steam App ID.";
+        }
+
+        try
+        {
+            var steamGames = _lastSteamGames.ToList();
+            if (!steamGames.Any(game => string.Equals(game.AppId, appId, StringComparison.OrdinalIgnoreCase)))
+            {
+                steamGames.Add(new SteamGame(appId, row.Name, row.RootPath, row.RootPath, string.Empty));
+            }
+
+            var state = library.State;
+            var result = await Task.Run(() => SteamLaunchOptionsSync.Sync(
+                state,
+                steamGames,
+                dryRun: false,
+                singleAppId: appId));
+            var summary = FormatSteamLaunchSyncSummary(result);
+            _viewModel.StatusText = summary;
+            return summary;
+        }
+        catch (InvalidOperationException error)
+        {
+            _viewModel.StatusText = error.Message;
+            return error.Message;
+        }
+    }
+
+    internal static string FormatSteamLaunchSyncSummary(SteamLaunchSyncResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (result.FilesExamined == 0 && result.Warnings.Count > 0)
+        {
+            return string.Join(" ", result.Warnings);
+        }
+
+        var message = result.AppsUpdated == 0
+            ? $"Steam Launch Options are already up to date ({result.FilesExamined} file{DialogUi.Plural(result.FilesExamined)} checked)."
+            : $"Synced Steam Launch Options: updated {result.AppsUpdated} app{DialogUi.Plural(result.AppsUpdated)} across {result.FilesModified} file{DialogUi.Plural(result.FilesModified)}.";
+        if (result.Warnings.Count > 0)
+        {
+            message += " " + string.Join(" ", result.Warnings);
+        }
+
+        return message;
     }
 }

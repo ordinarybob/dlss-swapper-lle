@@ -7,12 +7,39 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <StackPanel>
-        <TextBlock Text="{x:Bind ViewModel.TranslationProperties.OptionsText, Mode=OneWay}" Style="{ThemeResource BaseTextBlockStyle}" />
-        <CheckBox Content="{x:Bind ViewModel.TranslationProperties.HideGamesWithNoSwappableItemsText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.HideNonSwappableGames, Mode=TwoWay}" />
-        <CheckBox Content="{x:Bind ViewModel.TranslationProperties.ShowHiddenGamesText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.ShowHiddenGames, Mode=TwoWay}" />
-        
-        <TextBlock Text="{x:Bind ViewModel.TranslationProperties.GroupingText, Mode=OneWay}" Style="{ThemeResource BaseTextBlockStyle}"  Margin="0,10,0,0" />
-        <CheckBox Content="{x:Bind ViewModel.TranslationProperties.GroupGamesFromTheSameLibraryTogetherText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.GroupGameLibrariesTogether, Mode=TwoWay}" />
-    </StackPanel>
+    <ScrollViewer
+        MaxHeight="480"
+        HorizontalScrollBarVisibility="Disabled"
+        VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="2">
+            <TextBlock Text="{x:Bind ViewModel.TranslationProperties.OptionsText, Mode=OneWay}" Style="{ThemeResource BaseTextBlockStyle}" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.HideGamesWithNoSwappableItemsText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.HideNonSwappableGames, Mode=TwoWay}" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.ShowHiddenGamesText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.ShowHiddenGames, Mode=TwoWay}" />
+
+            <TextBlock Text="{x:Bind ViewModel.TranslationProperties.GroupingText, Mode=OneWay}" Style="{ThemeResource BaseTextBlockStyle}" Margin="0,10,0,0" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.GroupGamesFromTheSameLibraryTogetherText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.GroupGameLibrariesTogether, Mode=TwoWay}" />
+
+            <TextBlock Text="{x:Bind ViewModel.TranslationProperties.StatusText, Mode=OneWay}" Style="{ThemeResource BaseTextBlockStyle}" Margin="0,10,0,0" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.OnlyOutdatedGamesText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.OnlyOutdatedGames, Mode=TwoWay}" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.OnlyModifiedGamesText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.OnlyModifiedGames, Mode=TwoWay}" />
+
+            <TextBlock Text="{x:Bind ViewModel.TranslationProperties.TechnologyText, Mode=OneWay}" Style="{ThemeResource BaseTextBlockStyle}" Margin="0,10,0,0" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.TechDlssText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.FilterDlss, Mode=TwoWay}" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.TechDlssFgText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.FilterDlssFg, Mode=TwoWay}" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.TechDlssRrText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.FilterDlssRr, Mode=TwoWay}" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.TechFsr31Text, Mode=OneWay}" IsChecked="{x:Bind ViewModel.FilterFsr31, Mode=TwoWay}" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.TechXeSsText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.FilterXeSs, Mode=TwoWay}" />
+            <CheckBox Content="{x:Bind ViewModel.TranslationProperties.TechStreamlineText, Mode=OneWay}" IsChecked="{x:Bind ViewModel.FilterStreamline, Mode=TwoWay}" />
+
+            <TextBlock Text="{x:Bind ViewModel.TranslationProperties.TagsText, Mode=OneWay}" Style="{ThemeResource BaseTextBlockStyle}" Margin="0,10,0,0" />
+            <StackPanel x:Name="TagFilterPanel" Spacing="2" />
+
+            <Button
+                Margin="0,12,0,0"
+                HorizontalAlignment="Stretch"
+                Click="ClearFiltersButton_Click"
+                Content="{x:Bind ViewModel.TranslationProperties.ClearFiltersText, Mode=OneWay}"
+                IsEnabled="{x:Bind ViewModel.HasActiveAdvancedFilters, Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

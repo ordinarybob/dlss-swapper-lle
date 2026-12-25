@@ -141,13 +141,38 @@
             </Button.Content>
             <Button.Flyout>
               <Flyout Opening="FilterFlyout_Opening">
-                <StackPanel Width="320" Spacing="4">
-                  <TextBlock Text="{DynamicResource General_Options}" FontWeight="SemiBold" />
-                  <CheckBox x:Name="HideNonSwappableCheckBox" Content="{DynamicResource GamesPage_HideGamesWithNoSwappableItems}" IsCheckedChanged="FilterOptions_Changed" />
-                  <CheckBox x:Name="ShowHiddenCheckBox" Content="{DynamicResource GamesPage_ShowHiddenGamesText}" IsCheckedChanged="FilterOptions_Changed" />
-                  <TextBlock Text="{DynamicResource GamesPage_Grouping}" FontWeight="SemiBold" Margin="0,10,0,0" />
-                  <CheckBox x:Name="GroupLibrariesCheckBox" Content="{DynamicResource GamesPage_GroupGamesFromTheSameLibraryTogether}" IsCheckedChanged="FilterOptions_Changed" />
-                </StackPanel>
+                <ScrollViewer MaxHeight="480"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel Width="320" Spacing="4">
+                    <TextBlock Text="{DynamicResource General_Options}" FontWeight="SemiBold" />
+                    <CheckBox x:Name="HideNonSwappableCheckBox" Content="{DynamicResource GamesPage_HideGamesWithNoSwappableItems}" IsCheckedChanged="FilterOptions_Changed" />
+                    <CheckBox x:Name="ShowHiddenCheckBox" Content="{DynamicResource GamesPage_ShowHiddenGamesText}" IsCheckedChanged="FilterOptions_Changed" />
+                    <TextBlock Text="{DynamicResource GamesPage_Grouping}" FontWeight="SemiBold" Margin="0,10,0,0" />
+                    <CheckBox x:Name="GroupLibrariesCheckBox" Content="{DynamicResource GamesPage_GroupGamesFromTheSameLibraryTogether}" IsCheckedChanged="FilterOptions_Changed" />
+
+                    <TextBlock Text="Status" FontWeight="SemiBold" Margin="0,10,0,0" />
+                    <CheckBox x:Name="OnlyOutdatedCheckBox" Content="Only games with updates available" IsCheckedChanged="TriageFilter_Changed" />
+                    <CheckBox x:Name="OnlyModifiedCheckBox" Content="Only modified games (backups present)" IsCheckedChanged="TriageFilter_Changed" />
+
+                    <TextBlock Text="Technology" FontWeight="SemiBold" Margin="0,10,0,0" />
+                    <CheckBox x:Name="FilterDlssCheckBox" Content="DLSS" Tag="dlss" IsCheckedChanged="TriageFilter_Changed" />
+                    <CheckBox x:Name="FilterDlssFgCheckBox" Content="DLSS Frame Generation" Tag="dlss_g" IsCheckedChanged="TriageFilter_Changed" />
+                    <CheckBox x:Name="FilterDlssRrCheckBox" Content="DLSS Ray Reconstruction" Tag="dlss_d" IsCheckedChanged="TriageFilter_Changed" />
+                    <CheckBox x:Name="FilterFsr31CheckBox" Content="FSR 3.1" Tag="fsr31" IsCheckedChanged="TriageFilter_Changed" />
+                    <CheckBox x:Name="FilterXeSsCheckBox" Content="XeSS" Tag="xess" IsCheckedChanged="TriageFilter_Changed" />
+                    <CheckBox x:Name="FilterStreamlineCheckBox" Content="Streamline" Tag="streamline" IsCheckedChanged="TriageFilter_Changed" />
+
+                    <TextBlock Text="Tags" FontWeight="SemiBold" Margin="0,10,0,0" />
+                    <StackPanel x:Name="TagFilterPanel" Spacing="2" />
+
+                    <Button x:Name="ClearFiltersButton"
+                            Content="Clear filters"
+                            Margin="0,10,0,0"
+                            HorizontalAlignment="Left"
+                            Click="ClearFilters_Click" />
+                  </StackPanel>
+                </ScrollViewer>
               </Flyout>
             </Button.Flyout>
           </Button>
@@ -187,6 +212,7 @@
                 <MenuItem Header="{DynamicResource GamesPage_Sort_DLSSOldestFirst}" Tag="2" Click="SortMenu_Click" />
                 <Separator />
                 <MenuItem Header="{DynamicResource GamesPage_Sort_NameAscending}" Tag="0" Click="SortMenu_Click" />
+                <MenuItem Header="Tag (A–Z)" Tag="3" Click="SortMenu_Click" />
               </MenuFlyout>
             </Button.Flyout>
           </Button>
@@ -282,20 +308,25 @@
             HorizontalAlignment="Right"
             VerticalAlignment="Top"
             ZIndex="30">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="4">
-        <TextBlock Grid.Column="0"
-                   Text="{Binding SelectionHeading}"
-                   Margin="3,0"
+      <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock Text="{Binding SelectionHeading}"
+                   Margin="4,2"
                    VerticalAlignment="Center" />
-        <Button x:Name="SelectAllButton" Grid.Column="1" Content="{DynamicResource GamesPage_SelectionMode_SelectAll}" Height="26" MinHeight="26"
-                Padding="8,0" Click="SelectAll_Click" />
-        <Button Grid.Column="2" Content="{DynamicResource Linux_Xaml_59}" Height="26" MinHeight="26"
-                Padding="8,0" Classes="primary" IsEnabled="{Binding CanActOnSelection}"
+        <Button x:Name="SelectAllButton" Content="{DynamicResource GamesPage_SelectionMode_SelectAll}" Height="26" MinHeight="26"
+                Padding="8,0" Margin="2" Click="SelectAll_Click" />
+        <Button Content="{DynamicResource Linux_Xaml_59}" Height="26" MinHeight="26"
+                Padding="8,0" Margin="2" Classes="primary" IsEnabled="{Binding CanActOnSelection}"
                 Click="BatchUpdate_Click" />
-        <Button Grid.Column="3" Content="{DynamicResource General_Remove}" Height="26" MinHeight="26"
-                Padding="8,0" IsEnabled="{Binding CanActOnSelection}"
+        <Button x:Name="BatchRestoreButton" Content="Restore backups" Height="26" MinHeight="26"
+                Padding="8,0" Margin="2" IsEnabled="{Binding CanActOnSelection}"
+                Click="BatchRestore_Click" />
+        <Button x:Name="BatchTagButton" Content="Tags…" Height="26" MinHeight="26"
+                Padding="8,0" Margin="2" IsEnabled="{Binding CanActOnSelection}"
+                Click="BatchTag_Click" />
+        <Button Content="{DynamicResource General_Remove}" Height="26" MinHeight="26"
+                Padding="8,0" Margin="2" IsEnabled="{Binding CanActOnSelection}"
                 Click="RemoveSelected_Click" />
-      </Grid>
+      </WrapPanel>
     </Border>
         </Grid>
 
@@ -325,6 +356,7 @@
                   <ContextMenu>
                     <MenuItem Header="{DynamicResource GamePage_Launch}" Tag="{Binding}" Click="GameLaunch_Click" />
                     <MenuItem Header="{DynamicResource GamePage_Notes}" Tag="{Binding}" Click="GameNotes_Click" />
+                    <MenuItem Header="Edit tags…" Tag="{Binding}" Click="GameEditTags_Click" />
                     <MenuItem Header="{DynamicResource GamePage_History}" Tag="{Binding}" Click="GameHistory_Click" />
                     <MenuItem Header="{Binding FavoriteActionText}" Tag="{Binding}" Click="GameFavorite_Click" />
                     <MenuItem Header="{DynamicResource General_Reload}" Tag="{Binding}" Click="GameReload_Click" />
@@ -336,7 +368,7 @@
                     <MenuItem Header="{DynamicResource General_Remove}" Tag="{Binding}" Click="GameRemove_Click" />
                   </ContextMenu>
                 </Border.ContextMenu>
-                <Grid ColumnDefinitions="Auto,30,*,Auto" ColumnSpacing="6">
+                <Grid ColumnDefinitions="Auto,30,*,Auto,Auto" ColumnSpacing="6">
                   <Border Grid.Column="1" Width="30" Height="40"
                           Background="{DynamicResource LleArtworkPlaceholderBrush}" BorderBrush="{DynamicResource LleCommandBorderBrush}"
                           BorderThickness="1" CornerRadius="3" ClipToBounds="True">
@@ -350,7 +382,23 @@
                                TextTrimming="CharacterEllipsis"
                                TextWrapping="NoWrap" />
                   </Grid>
-                  <TextBlock Grid.Column="3" Margin="0,0,8,0" MaxWidth="180" TextTrimming="CharacterEllipsis"
+                  <Border Grid.Column="3"
+                          IsVisible="{Binding HasTags}"
+                          Background="{DynamicResource LleControlBrush}"
+                          BorderBrush="{DynamicResource LlePanelBorderBrush}"
+                          BorderThickness="1"
+                          CornerRadius="10"
+                          Padding="7,1"
+                          VerticalAlignment="Center"
+                          MaxWidth="160"
+                          ToolTip.Tip="{Binding TagsDisplay}">
+                    <TextBlock Text="{Binding TagsDisplay}"
+                               FontSize="11"
+                               Foreground="{DynamicResource LleMutedBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap" />
+                  </Border>
+                  <TextBlock Grid.Column="4" Margin="0,0,8,0" MaxWidth="180" TextTrimming="CharacterEllipsis"
                              VerticalAlignment="Center" Foreground="{DynamicResource LleMutedBrush}">
                     <Run Text="{Binding CardDllLabel}" /><Run Text=":  " />
                     <Run Text="{Binding CardDllVersion}" />
@@ -402,6 +450,7 @@
                         <ContextMenu>
                           <MenuItem Header="{DynamicResource GamePage_Launch}" Tag="{Binding}" Click="GameLaunch_Click" />
                           <MenuItem Header="{DynamicResource GamePage_Notes}" Tag="{Binding}" Click="GameNotes_Click" />
+                          <MenuItem Header="Edit tags…" Tag="{Binding}" Click="GameEditTags_Click" />
                           <MenuItem Header="{DynamicResource GamePage_History}" Tag="{Binding}" Click="GameHistory_Click" />
                           <MenuItem Header="{Binding FavoriteActionText}" Tag="{Binding}" Click="GameFavorite_Click" />
                           <MenuItem Header="{DynamicResource General_Reload}" Tag="{Binding}" Click="GameReload_Click" />
@@ -423,7 +472,7 @@
                                 VerticalAlignment="Bottom"
                                 Background="#C0000000">
                           <Grid ColumnDefinitions="Auto,*"
-                                RowDefinitions="Auto,Auto"
+                                RowDefinitions="Auto,Auto,Auto"
                                 ColumnSpacing="5"
                                 RowSpacing="1">
                             <TextBlock Grid.Row="0" Grid.ColumnSpan="2"
@@ -434,11 +483,19 @@
                                        Foreground="White"
                                        TextTrimming="CharacterEllipsis"
                                        TextWrapping="Wrap" />
-                            <TextBlock Grid.Row="1" Grid.Column="0"
+                            <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
+                                       IsVisible="{Binding HasTags}"
+                                       Text="{Binding TagsDisplay}"
+                                       ToolTip.Tip="{Binding TagsDisplay}"
+                                       FontSize="9"
+                                       Foreground="#D8E6EB"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap" />
+                            <TextBlock Grid.Row="2" Grid.Column="0"
                                        Text="{Binding CardDllLabel}"
                                        FontSize="10" FontWeight="SemiBold"
                                        Foreground="White" />
-                            <TextBlock Grid.Row="1" Grid.Column="1"
+                            <TextBlock Grid.Row="2" Grid.Column="1"
                                        Text="{Binding CardDllVersion}"
                                        HorizontalAlignment="Right"
                                        FontSize="10" Foreground="White"

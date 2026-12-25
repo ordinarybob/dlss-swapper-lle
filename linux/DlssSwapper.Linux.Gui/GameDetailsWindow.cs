@@ -9,7 +9,7 @@ using DlssSwapper.Linux.Gui.ViewModels;
 
 namespace DlssSwapper.Linux.Gui;
 
-public enum GameDetailsAction { Launch, LaunchSetup, Notes, History, Favorite, Reload, Hide, Cover, UpdateLatest, Streamline, Restore, Remove, ScanDetails }
+public enum GameDetailsAction { Launch, LaunchSetup, Notes, History, Favorite, Reload, Hide, Cover, UpdateLatest, Streamline, Restore, Remove, ScanDetails, EditTags }
 
 public sealed class GameDetailsWindow : Window
 {
@@ -22,10 +22,14 @@ public sealed class GameDetailsWindow : Window
     private readonly Func<GameDetailsAction, Task> _action;
     private readonly Func<DllType, Task> _chooseVersion;
     private readonly Action<DlssPresetSelection>? _savePresets;
+    private readonly Func<Task<string>>? _syncSteamLaunchOptionsAction;
     private readonly DlssPresetSelection _gamePresets;
     private readonly DlssPresetSelection _globalPresets;
+    private readonly TextBox _tagsText;
+    private readonly Button _editTags;
     private readonly TextBox _steamLaunchOptions;
     private readonly Button _copySteamLaunchOptions;
+    private readonly Button? _syncSteamLaunchOptions;
     private readonly TextBox _name;
     private readonly Button _favorite;
     private readonly Button _hide;
@@ -35,12 +39,14 @@ public sealed class GameDetailsWindow : Window
     public GameDetailsWindow(GameRowViewModel game, bool manual, Action<string> saveTitle,
         Func<GameDetailsAction, Task> action, Func<DllType, Task> chooseVersion,
         DlssPresetSelection? gamePresets = null, DlssPresetSelection? globalPresets = null,
-        Action<DlssPresetSelection>? savePresets = null)
+        Action<DlssPresetSelection>? savePresets = null,
+        Func<Task<string>>? syncSteamLaunchOptions = null)
     {
         _game = game; _action = action; _chooseVersion = chooseVersion;
         _gamePresets = gamePresets?.Clone() ?? new DlssPresetSelection();
         _globalPresets = globalPresets?.Clone() ?? new DlssPresetSelection();
         _savePresets = savePresets;
+        _syncSteamLaunchOptionsAction = syncSteamLaunchOptions;
         Title = game.Name; Width = 840; Height = 760; MinWidth = 600; MinHeight = 520;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var root = new Grid { RowDefinitions = new("*,Auto"), Margin = new Thickness(24), RowSpacing = 18 };
@@ -71,6 +77,25 @@ public sealed class GameDetailsWindow : Window
             catch (Exception error) { _status.Text = error.Message; }
         };
         Grid.SetColumn(open, 1); pathRow.Children.Add(open); fields.Children.Add(pathRow);
+        fields.Children.Add(new TextBlock { Text = "Tags", FontWeight = FontWeight.SemiBold });
+        var tagsRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
+        _tagsText = new TextBox
+        {
+            Name = "GameTagsTextBox",
+            IsReadOnly = true,
+            PlaceholderText = "No tags",
+        };
+        AutomationProperties.SetName(_tagsText, "Tags");
+        _editTags = new Button
+        {
+            Name = "EditTagsButton",
+            Content = "Edit tags…",
+        };
+        _editTags.Click += async (_, _) => await RunAsync(() => _action(GameDetailsAction.EditTags));
+        tagsRow.Children.Add(_tagsText);
+        Grid.SetColumn(_editTags, 1);
+        tagsRow.Children.Add(_editTags);
+        fields.Children.Add(tagsRow);
         var families = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 16, RowSpacing = 12, Margin = new Thickness(0, 8, 0, 8) };
         for (var i = 0; i < DllTypes.All.Count; i++)
         {
@@ -115,7 +140,6 @@ public sealed class GameDetailsWindow : Window
             presetGrid.Children.Add(cell);
         }
         presetPanel.Children.Add(presetGrid);
-        var launchRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
         _steamLaunchOptions = new TextBox
         {
             Name = "SteamLaunchOptionsTextBox",
@@ -124,19 +148,31 @@ public sealed class GameDetailsWindow : Window
             PlaceholderText = "No DLSS preset override active",
         };
         AutomationProperties.SetName(_steamLaunchOptions, "Steam launch options");
+        presetPanel.Children.Add(_steamLaunchOptions);
+        var launchActions = new WrapPanel { Orientation = Orientation.Horizontal };
         _copySteamLaunchOptions = new Button
         {
             Name = "CopySteamLaunchOptionsButton",
             Content = "Copy Steam launch options",
+            Margin = new Thickness(0, 0, 8, 4),
         };
         _copySteamLaunchOptions.Click += async (_, _) => await CopySteamLaunchOptionsAsync();
-        launchRow.Children.Add(_steamLaunchOptions);
-        Grid.SetColumn(_copySteamLaunchOptions, 1);
-        launchRow.Children.Add(_copySteamLaunchOptions);
-        presetPanel.Children.Add(launchRow);
+        launchActions.Children.Add(_copySteamLaunchOptions);
+        if (!string.IsNullOrWhiteSpace(game.Game.SteamAppId))
+        {
+            _syncSteamLaunchOptions = new Button
+            {
+                Name = "SyncSteamLaunchOptionsButton",
+                Content = "Sync to Steam Launch Options",
+                Margin = new Thickness(0, 0, 8, 4),
+            };
+            _syncSteamLaunchOptions.Click += async (_, _) => await SyncSteamLaunchOptionsAsync();
+            launchActions.Children.Add(_syncSteamLaunchOptions);
+        }
+        presetPanel.Children.Add(launchActions);
         presetPanel.Children.Add(new TextBlock
         {
-            Text = "Wine, Proton, and provider launches started from LLE apply these presets automatically. For Steam, paste the launch options above into Steam Properties.",
+            Text = "Wine, Proton, and provider launches started from LLE apply these presets automatically. For Steam, copy or sync the launch options above into Steam Properties (close Steam before syncing).",
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12,
             Opacity = 0.85,
@@ -201,6 +237,8 @@ public sealed class GameDetailsWindow : Window
     {
         if (_busy) return;
         _busy = true; _actions.IsEnabled = false; _icons.IsEnabled = false;
+        _editTags.IsEnabled = false;
+        if (_syncSteamLaunchOptions is not null) _syncSteamLaunchOptions.IsEnabled = false;
         foreach (var button in _versions.Values) button.IsEnabled = false;
         foreach (var picker in _presetPickers.Values) picker.IsEnabled = false;
         try { await action(); }
@@ -265,9 +303,27 @@ public sealed class GameDetailsWindow : Window
         }
     }
 
+    private async Task SyncSteamLaunchOptionsAsync()
+    {
+        if (_busy) return;
+        if (_syncSteamLaunchOptionsAction is null)
+        {
+            _status.Text = "Steam Launch Options sync is unavailable.";
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            _status.Text = await _syncSteamLaunchOptionsAction();
+        });
+    }
+
     public void Refresh()
     {
         Title = _game.Name;
+        _tagsText.Text = _game.HasTags ? string.Join(", ", _game.Tags) : string.Empty;
+        _editTags.IsEnabled = !_busy;
+        if (_syncSteamLaunchOptions is not null) _syncSteamLaunchOptions.IsEnabled = !_busy;
         ToolTip.SetTip(_favorite, _game.FavoriteActionText); ToolTip.SetTip(_hide, _game.HideActionText);
         Avalonia.Automation.AutomationProperties.SetName(_favorite, _game.FavoriteActionText);
         Avalonia.Automation.AutomationProperties.SetName(_hide, _game.HideActionText);

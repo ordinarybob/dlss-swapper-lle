@@ -1,6 +1,7 @@
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using DlssSwapper.Linux.Cli.Core;
+using DlssSwapper.Shared;
 
 namespace DlssSwapper.Linux.Gui.ViewModels;
 
@@ -20,6 +21,7 @@ public sealed class GameRowViewModel : ObservableObject
     private double _cardHeight = 170;
     private string _cardDllLabel = "DLSS";
     private string _cardDllVersion = "N/A";
+    private IReadOnlyList<string> _tags = Array.Empty<string>();
 
     public GameRowViewModel(SelectedGame game)
     {
@@ -137,6 +139,29 @@ public sealed class GameRowViewModel : ObservableObject
 
     public string FavoriteMarker => IsFavorite ? "★" : string.Empty;
 
+    public IReadOnlyList<string> Tags => _tags;
+
+    public bool HasTags => _tags.Count > 0;
+
+    public string TagsDisplay => GameTagRules.FormatSummary(_tags);
+
+    public string TagSortKey => GameTagRules.BuildSortKey(_tags);
+
+    public void SetTags(IEnumerable<string>? tags)
+    {
+        var normalized = GameTagRules.NormalizeTagsLenient(tags);
+        if (_tags.SequenceEqual(normalized, StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        _tags = normalized;
+        OnPropertyChanged(nameof(Tags));
+        OnPropertyChanged(nameof(HasTags));
+        OnPropertyChanged(nameof(TagsDisplay));
+        OnPropertyChanged(nameof(TagSortKey));
+    }
+
     public string CardDllLabel
     {
         get => _cardDllLabel;
@@ -174,6 +199,7 @@ public sealed class GameRowViewModel : ObservableObject
         IsHidden = preference.IsHidden;
         _hasCustomCover = preference.CustomArtworkPath is not null;
         OnPropertyChanged(nameof(CustomCoverActionText));
+        SetTags(preference.Tags);
     }
 
     public void SetArtworkPath(string path)

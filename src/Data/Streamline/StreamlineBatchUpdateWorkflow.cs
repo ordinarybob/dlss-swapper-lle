@@ -80,7 +80,9 @@ internal static class StreamlineBatchUpdateWorkflow
                         return new(false, 0, "Recover the interrupted Streamline operation from the game's Streamline window first.");
                     var preview = StreamlineDecisionPreview.Create(entry.Game.InstallPath, targets, package!.DirectoryPath, sources.Snapshots);
                     ct.ThrowIfCancellationRequested();
-                    return StreamlineComponentSet.UpdateExisting(package.DirectoryPath, targets, expectedPreview: preview, boundaryRoot: entry.Game.InstallPath);
+                    var updateResult = StreamlineComponentSet.UpdateExisting(package.DirectoryPath, targets, expectedPreview: preview, boundaryRoot: entry.Game.InstallPath);
+                    entry.Game.RefreshStreamlineFlags(installed);
+                    return updateResult;
                 }, ct);
                 var historyWarning = await StreamlineHistory.TryRecordAsync(entry.Game, outcome, false);
                 return Result(entry.Game, !outcome.Success ? BatchSwapStatus.Error

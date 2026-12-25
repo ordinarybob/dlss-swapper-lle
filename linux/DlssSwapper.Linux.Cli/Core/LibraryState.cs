@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using DlssSwapper.Linux.Cli.Platform;
+using DlssSwapper.Shared;
 
 namespace DlssSwapper.Linux.Cli.Core;
 
@@ -45,6 +46,8 @@ public sealed class GamePreferenceState
     public string? Notes { get; set; }
 
     public string? CustomArtworkPath { get; set; }
+
+    public List<string> Tags { get; set; } = [];
 }
 
 public sealed class GameHistoryState
@@ -755,13 +758,10 @@ public sealed class LibraryStateStore
                 // Notes are user text: retain whitespace, empty strings and line endings.
                 preference.CustomArtworkPath = NormalizeOptionalPath(
                     preference.CustomArtworkPath);
+                preference.Tags = GameTagRules.NormalizeTagsLenient(preference.Tags).ToList();
                 return preference;
             })
-            .Where(preference => preference.IsFavorite
-                || preference.IsHidden
-                || preference.Notes is not null
-                || preference.CustomArtworkPath is not null
-                || preference.AdditionalData?.Count > 0)
+            .Where(HasPersistedPreferenceData)
             .Where(preference => preferencePaths.Add(preference.RootPath))
             .OrderBy(preference => preference.RootPath, PathComparers.FileSystemPath)
             .ToList();
@@ -793,6 +793,14 @@ public sealed class LibraryStateStore
         state.MediaWikiImageHost = NormalizeImageHost(state.MediaWikiImageHost);
         return state;
     }
+
+    internal static bool HasPersistedPreferenceData(GamePreferenceState preference) =>
+        preference.IsFavorite
+        || preference.IsHidden
+        || preference.Notes is not null
+        || preference.CustomArtworkPath is not null
+        || preference.Tags is { Count: > 0 }
+        || preference.AdditionalData?.Count > 0;
 
     private static void ValidateSavedRecords<T>(IEnumerable<T> records, Func<T, string?> getRoot, string label, bool uniqueRoot)
         where T : class
@@ -1314,6 +1322,198 @@ public sealed class PersistentLibrary
             return State.GamePreferences.FirstOrDefault(item =>
                 PathComparers.FileSystemPath.Equals(item.RootPath, normalized));
         }
+    }
+
+    public IReadOnlyList<string> GetTags(string rootPath)
+    {
+        var normalized = NormalizeRootPath(rootPath);
+        lock (_stateLock)
+        {
+            var preference = _state.GamePreferences.FirstOrDefault(item =>
+                PathComparers.FileSystemPath.Equals(item.RootPath, normalized));
+            return preference?.Tags is { Count: > 0 } tags
+                ? tags.ToArray()
+                : Array.Empty<string>();
+        }
+    }
+
+    public IReadOnlyList<string> SetTags(string rootPath, IEnumerable<string>? tags)
+    {
+        var normalizedRoot = NormalizeRootPath(rootPath);
+        var normalizedTags = GameTagRules.NormalizeTags(tags);
+        return UpdateState(state =>
+        {
+            var preference = state.GamePreferences.FirstOrDefault(item =>
+                PathComparers.FileSystemPath.Equals(item.RootPath, normalizedRoot));
+            if (preference is null)
+            {
+                if (normalizedTags.Count == 0)
+                {
+                    return normalizedTags;
+                }
+
+                preference = new GamePreferenceState { RootPath = normalizedRoot };
+                state.GamePreferences.Add(preference);
+            }
+
+            preference.Tags = [.. normalizedTags];
+            if (!LibraryStateStore.HasPersistedPreferenceData(preference))
+            {
+                state.GamePreferences.Remove(preference);
+            }
+
+            return normalizedTags;
+        });
+    }
+
+    public int ApplyBatchTags(
+        IEnumerable<string> rootPaths,
+        IEnumerable<string>? addTags,
+        IEnumerable<string>? removeTags,
+        bool clearExisting)
+    {
+        ArgumentNullException.ThrowIfNull(rootPaths);
+        var normalizedAdd = GameTagRules.NormalizeTags(addTags);
+        var removeList = removeTags?.ToArray() ?? [];
+        var uniqueRoots = new List<string>();
+        var seenRoots = new HashSet<string>(PathComparers.FileSystemPath);
+        foreach (var rawRoot in rootPaths)
+        {
+            var normalizedRoot = NormalizeRootPath(rawRoot);
+            if (seenRoots.Add(normalizedRoot))
+            {
+                uniqueRoots.Add(normalizedRoot);
+            }
+        }
+
+        if (uniqueRoots.Count == 0)
+        {
+            return 0;
+        }
+
+        lock (_stateLock)
+        {
+            try
+            {
+                var modified = 0;
+                foreach (var root in uniqueRoots)
+                {
+                    var preference = _state.GamePreferences.FirstOrDefault(item =>
+                        PathComparers.FileSystemPath.Equals(item.RootPath, root));
+                    IReadOnlyList<string> existing = preference?.Tags is { Count: > 0 } currentTags
+                        ? GameTagRules.NormalizeTagsLenient(currentTags)
+                        : Array.Empty<string>();
+
+                    IReadOnlyList<string> updated = clearExisting
+                        ? Array.Empty<string>()
+                        : existing;
+                    if (!clearExisting && removeList.Length > 0)
+                    {
+                        updated = GameTagRules.RemoveTags(updated, removeList);
+                    }
+
+                    if (normalizedAdd.Count > 0)
+                    {
+                        updated = GameTagRules.AddTags(updated, normalizedAdd);
+                    }
+
+                    if (existing.SequenceEqual(updated, StringComparer.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    if (preference is null)
+                    {
+                        if (updated.Count > 0)
+                        {
+                            _state.GamePreferences.Add(new GamePreferenceState
+                            {
+                                RootPath = root,
+                                Tags = [.. updated],
+                            });
+                            modified++;
+                        }
+
+                        continue;
+                    }
+
+                    preference.Tags = [.. updated];
+                    if (!LibraryStateStore.HasPersistedPreferenceData(preference))
+                    {
+                        _state.GamePreferences.Remove(preference);
+                    }
+
+                    modified++;
+                }
+
+                SaveWhenChanged(modified > 0);
+                return modified;
+            }
+            catch
+            {
+                RestoreCommittedState();
+                throw;
+            }
+        }
+    }
+
+    public IReadOnlyList<string> GetAllDistinctTags()
+    {
+        lock (_stateLock)
+        {
+            var tags = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var preference in _state.GamePreferences)
+            {
+                if (preference.Tags is not { Count: > 0 })
+                {
+                    continue;
+                }
+
+                foreach (var tag in preference.Tags)
+                {
+                    if (!string.IsNullOrWhiteSpace(tag))
+                    {
+                        tags.Add(tag);
+                    }
+                }
+            }
+
+            return tags.ToArray();
+        }
+    }
+
+    public IReadOnlyDictionary<string, int> GetTagCounts()
+    {
+        lock (_stateLock)
+        {
+            var counts = new SortedDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var preference in _state.GamePreferences)
+            {
+                if (preference.Tags is not { Count: > 0 })
+                {
+                    continue;
+                }
+
+                var perGame = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var tag in preference.Tags)
+                {
+                    if (string.IsNullOrWhiteSpace(tag) || !perGame.Add(tag))
+                    {
+                        continue;
+                    }
+
+                    counts[tag] = counts.TryGetValue(tag, out var current) ? current + 1 : 1;
+                }
+            }
+
+            return counts;
+        }
+    }
+
+    private static string NormalizeRootPath(string rootPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath.Trim()));
     }
 
     public IReadOnlyList<GameHistoryState> GetGameHistory(string rootPath)

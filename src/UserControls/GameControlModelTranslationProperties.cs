@@ -46,6 +46,15 @@ public class GameControlModelTranslationProperties : LocalizedViewModelBase
     public string NotesText => ResourceHelper.GetString("GamePage_Notes");
 
     [TranslationProperty]
+    public string TagsText => ResourceHelper.GetString("GamePage_Tags");
+
+    [TranslationProperty]
+    public string EditTagsText => ResourceHelper.GetString("GamePage_EditTags");
+
+    [TranslationProperty]
+    public string NoTagsPlaceholderText => ResourceHelper.GetString("GamePage_NoTagsPlaceholder");
+
+    [TranslationProperty]
     public string CloseText => ResourceHelper.GetString("General_Close");
 
     [TranslationProperty]

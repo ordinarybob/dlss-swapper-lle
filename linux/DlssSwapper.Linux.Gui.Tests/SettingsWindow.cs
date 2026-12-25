@@ -10,10 +10,11 @@ internal sealed class SettingsWindow : Window
     private readonly SettingsPage _page;
     public bool WasReset => _page.WasReset;
     public bool LibrarySelectionChanged => _page.LibrarySelectionChanged;
-    public SettingsWindow(PersistentLibrary library, Func<string>? diagnostics = null)
+    public SettingsWindow(PersistentLibrary library, Func<string>? diagnostics = null,
+        Func<CancellationToken, Task<string>>? syncSteamPresets = null)
     {
         Width = 820; Height = 760; MinWidth = 620; MinHeight = 520;
-        _page = new SettingsPage(library, diagnostics);
+        _page = new SettingsPage(library, diagnostics, syncSteamPresets: syncSteamPresets);
         Content = _page;
         NameScope.SetNameScope(this, NameScope.GetNameScope(_page));
         _page.Finished += saved => Close(saved);

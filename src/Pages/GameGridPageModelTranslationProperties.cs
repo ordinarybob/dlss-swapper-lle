@@ -58,6 +58,9 @@ public class GameGridPageModelTranslationProperties : LocalizedViewModelBase
     public string SortDlssOldestFirstText => ResourceHelper.GetString("GamesPage_Sort_DLSSOldestFirst");
 
     [TranslationProperty]
+    public string SortTagAscendingText => ResourceHelper.GetString("GamesPage_Sort_TagAscending");
+
+    [TranslationProperty]
     public string PageTitle => ResourceHelper.GetString("GamesPage_Title");
 
     [TranslationProperty]
@@ -68,6 +71,12 @@ public class GameGridPageModelTranslationProperties : LocalizedViewModelBase
 
     [TranslationProperty]
     public string ApplyDllText => ResourceHelper.GetString("GamesPage_SelectionMode_ApplyDll");
+
+    [TranslationProperty]
+    public string BatchTagsText => ResourceHelper.GetString("GamesPage_SelectionMode_BatchTags");
+
+    [TranslationProperty]
+    public string BatchRestoreText => ResourceHelper.GetString("GamesPage_SelectionMode_BatchRestore");
 
     [TranslationProperty]
     public string RemoveText => ResourceHelper.GetString("General_Remove");

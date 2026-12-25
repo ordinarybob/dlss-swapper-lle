@@ -16,6 +16,8 @@ internal static class BatchPresetUpdateWorkflow
         ArgumentNullException.ThrowIfNull(games);
         ArgumentNullException.ThrowIfNull(selections);
 
+        await NVAPIHelper.Instance.InitializeAsync().ConfigureAwait(false);
+
         return await Task.Run(() =>
         {
             var results = new List<BatchSwapResult>();

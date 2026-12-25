@@ -16,7 +16,7 @@
     <PackageIcon>Assets\icon_256.png</PackageIcon>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Product>DLSS Swapper LLE</Product>
     <Description>DLSS Swapper — Large Library Edition</Description>
     <Nullable>enable</Nullable>

@@ -1,10 +1,17 @@
+using System.Text.Json;
 using DlssSwapper.Linux.Cli.Core;
 using DlssSwapper.Linux.Cli.Platform;
+using DlssSwapper.Shared;
 
 namespace DlssSwapper.Linux.Cli;
 
 internal static class Program
 {
+    private static readonly JsonSerializerOptions JsonOutputOptions = new()
+    {
+        WriteIndented = true,
+    };
+
     public static Task<int> Main(string[] args) =>
         RunAsync(
             args,
@@ -15,7 +22,9 @@ internal static class Program
         string[] args,
         bool includeDefaultSteamRoots,
         Func<DownloadCache> createDownloadCache,
-        Func<LibraryStateStore>? createStateStore = null)
+        Func<LibraryStateStore>? createStateStore = null,
+        Func<HttpClient>? createHttpClient = null,
+        Func<bool>? isSteamRunning = null)
     {
         try
         {
@@ -78,7 +87,13 @@ internal static class Program
 
             if (options.Command == "preset")
             {
-                return RunPreset(options, library);
+                return RunPreset(options, library, includeDefaultSteamRoots, isSteamRunning);
+            }
+
+            if (options.Command == "tag"
+                && options.Operands[0].Equals("list", StringComparison.OrdinalIgnoreCase))
+            {
+                return RunTagList(options, library);
             }
 
             using var cancellation = new CancellationTokenSource();
@@ -104,6 +119,21 @@ internal static class Program
                 }
             }
 
+            if (options.Command == "catalog")
+            {
+                return await RunCatalogAsync(
+                    options,
+                    library,
+                    createDownloadCache,
+                    createHttpClient,
+                    cancellation.Token).ConfigureAwait(false);
+            }
+
+            if (options.Command == "tag")
+            {
+                return RunTag(options, library, includeDefaultSteamRoots, cancellation.Token);
+            }
+
             var discovery = new SteamDiscovery().Discover(new SteamDiscoveryOptions
             {
                 AdditionalRoots = options.SteamRoots
@@ -114,11 +144,32 @@ internal static class Program
             });
             if (options.Command == "discover")
             {
-                WriteDiscovery(discovery);
+                var filterTags = options.Tags.Count > 0 ? NormalizeTagArguments(options.Tags) : null;
+                var filteredDiscovery = filterTags is null
+                    ? discovery
+                    : discovery with
+                    {
+                        Games = discovery.Games
+                            .Where(game => GameTagRules.MatchesFilter(
+                                library.GetTags(game.InstallDirectory),
+                                filterTags,
+                                includeUntagged: false))
+                            .ToArray(),
+                    };
+                WriteDiscovery(filteredDiscovery);
                 var providers = ProviderDiscovery.Discover(library.State, cancellation.Token, includeDefaultSteamRoots);
                 WriteWarnings(providers.Warnings);
-                foreach (var game in library.Merge(discovery, providers.Games).Where(game => game.SteamAppId is null))
+                foreach (var game in library.Merge(discovery, providers.Games)
+                             .Where(game => game.SteamAppId is null
+                                 && (filterTags is null
+                                     || GameTagRules.MatchesFilter(
+                                         library.GetTags(game.RootPath),
+                                         filterTags,
+                                         includeUntagged: false))))
+                {
                     Console.WriteLine($"{game.ProviderIdentity?.Provider.ToString() ?? "Manual"}\t{game.Name}\t{game.RootPath}");
+                }
+
                 return 0;
             }
 
@@ -129,8 +180,11 @@ internal static class Program
             }
 
             WriteWarnings(discovery.Warnings);
-            var selectsLibrary = options.All || (options.Command == "scan" && options.AppIds.Count == 0
-                && options.Paths.Count == 0 && options.Roots.Count == 0);
+            var hasExplicitSelectors = options.AppIds.Count > 0
+                || options.Paths.Count > 0
+                || options.Roots.Count > 0;
+            var selectsLibrary = options.All
+                || (!hasExplicitSelectors && (options.Command == "scan" || options.Tags.Count > 0));
             IReadOnlyList<SelectedGame>? libraryGames = null;
             if (selectsLibrary)
             {
@@ -138,7 +192,7 @@ internal static class Program
                 WriteWarnings(providers.Warnings);
                 libraryGames = library.Merge(discovery, providers.Games);
             }
-            var games = GameSelector.Resolve(options, discovery, libraryGames);
+            var games = GameSelector.Resolve(options, discovery, libraryGames, library);
             return options.Command switch
             {
                 "scan" => RunScan(options, games, library),
@@ -217,6 +271,26 @@ internal static class Program
                 });
                 Console.WriteLine("Saved provider configuration. Launcher and game files were not changed.");
                 return 0;
+            case "add-lutris-dir":
+            case "remove-lutris-dir":
+            case "add-bottles-dir":
+            case "remove-bottles-dir":
+            {
+                if (!Path.IsPathFullyQualified(value!))
+                {
+                    throw new UsageException("Provider configuration paths must be absolute.");
+                }
+
+                var normalizedDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(value!));
+                var isLutris = action.Contains("lutris", StringComparison.Ordinal);
+                var isAdd = action.StartsWith("add-", StringComparison.Ordinal);
+                return ChangeStringState(
+                    library,
+                    state => isLutris ? state.LutrisDirectories : state.BottlesDirectories,
+                    normalizedDir,
+                    add: isAdd,
+                    isLutris ? "Lutris directory" : "Bottles directory");
+            }
             case "set-heroic-executable":
                 if (!Path.IsPathFullyQualified(value!)) throw new UsageException("Heroic executable path must be absolute.");
                 library.UpdateState(state => state.HeroicExecutable = Path.GetFullPath(value!));
@@ -324,9 +398,50 @@ internal static class Program
         Console.WriteLine($"Game DLSS preset overrides: {state.GameDlssPresets.Count}");
     }
 
-    private static int RunPreset(CliOptions options, PersistentLibrary library)
+    private static int RunPreset(
+        CliOptions options,
+        PersistentLibrary library,
+        bool includeDefaultSteamRoots,
+        Func<bool>? isSteamRunning)
     {
         var action = options.Operands[0].ToLowerInvariant();
+        if (action == "sync-steam")
+        {
+            var combinedSteamRoots = options.SteamRoots
+                .Concat(library.State.AdditionalSteamRoots)
+                .Distinct(PathComparers.FileSystemPath)
+                .ToArray();
+            var discovery = new SteamDiscovery().Discover(new SteamDiscoveryOptions
+            {
+                AdditionalRoots = combinedSteamRoots,
+                IncludeDefaultRoots = includeDefaultSteamRoots,
+            });
+            WriteWarnings(discovery.Warnings);
+
+            IReadOnlyList<string>? explicitPaths = !includeDefaultSteamRoots || options.SteamRoots.Count > 0
+                ? SteamLaunchOptionsSync.DiscoverLocalConfigPaths(combinedSteamRoots, includeDefaultSteamRoots)
+                : null;
+            var singleAppId = options.AppIds.Count == 1 ? options.AppIds[0] : null;
+            var syncResult = SteamLaunchOptionsSync.Sync(
+                library.State,
+                discovery.Games,
+                dryRun: options.DryRun,
+                isSteamRunning: isSteamRunning,
+                explicitLocalConfigPaths: explicitPaths,
+                singleAppId: singleAppId);
+            WriteWarnings(syncResult.Warnings);
+            foreach (var detail in syncResult.Details)
+            {
+                Console.WriteLine(detail);
+            }
+
+            Console.WriteLine(
+                options.DryRun
+                    ? $"Dry run: examined {syncResult.FilesExamined} file(s), would update {syncResult.AppsUpdated} app(s)."
+                    : $"Synced Steam Launch Options: examined {syncResult.FilesExamined} file(s), modified {syncResult.FilesModified} file(s), updated {syncResult.AppsUpdated} app(s).");
+            return 0;
+        }
+
         var rawTarget = options.Operands[1].Trim();
         if (string.IsNullOrWhiteSpace(rawTarget))
         {
@@ -442,6 +557,248 @@ internal static class Program
         if (steamOptions.Length > 0)
         {
             Console.WriteLine($"  Steam launch options: {steamOptions}");
+        }
+    }
+
+    private static async Task<int> RunCatalogAsync(
+        CliOptions options,
+        PersistentLibrary library,
+        Func<DownloadCache> createDownloadCache,
+        Func<HttpClient>? createHttpClient,
+        CancellationToken cancellationToken)
+    {
+        var action = options.Operands[0].ToLowerInvariant();
+        switch (action)
+        {
+            case "refresh":
+            {
+                using var http = createHttpClient is not null
+                    ? createHttpClient()
+                    : CreateDefaultCatalogHttpClient();
+                var destination = Path.Combine(library.StateDirectory, "manifest.json");
+                var refreshed = await DllCatalogRefresh.FetchAsync(
+                    http,
+                    destination,
+                    cancellationToken,
+                    verifySignature: true).ConfigureAwait(false);
+                Console.WriteLine(
+                    $"Refreshed DLL catalog ({refreshed.GetEntries().Count} eligible release(s)): {destination}");
+                return 0;
+            }
+            case "import":
+            {
+                var importPaths = options.Operands.Skip(1).Select(Path.GetFullPath).ToArray();
+                var catalog = LoadCatalog(options, library);
+                catalog.Policy = new DllCatalogPolicy(
+                    AllowDebug: library.State.AllowDebugDlls,
+                    AllowUntrusted: library.State.AllowUntrustedDlls);
+                using var cache = createDownloadCache();
+                var translations = TryLoadTranslations(library.State.Language);
+                var workflow = new DllImportWorkflow(
+                    catalog,
+                    cache,
+                    library,
+                    signatureVerifier: new DllSignatureVerifier(translations: translations),
+                    translations: translations);
+                var results = await DllImportSources.ReadAsync(
+                    importPaths,
+                    workflow.ImportAsync,
+                    cancellationToken,
+                    translations).ConfigureAwait(false);
+                Console.WriteLine(DllImportSources.Describe(results, translations));
+                return results.All(result => result.Success) ? 0 : 1;
+            }
+            default:
+                throw new UsageException($"Unknown catalog action '{action}'. Use refresh or import.");
+        }
+    }
+
+    private static HttpClient CreateDefaultCatalogHttpClient()
+    {
+        var client = new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(60),
+        };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSS-Swapper-LLE-Linux-CLI");
+        return client;
+    }
+
+    private static int RunTagList(CliOptions options, PersistentLibrary library)
+    {
+        var counts = library.GetTagCounts();
+        if (options.Json)
+        {
+            var payload = counts.Select(pair => new { tag = pair.Key, count = pair.Value }).ToArray();
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOutputOptions));
+            return 0;
+        }
+
+        if (counts.Count == 0)
+        {
+            Console.WriteLine("No tags found.");
+            return 0;
+        }
+
+        Console.WriteLine($"Tags: {counts.Count}");
+        foreach (var (tag, count) in counts)
+        {
+            Console.WriteLine($"{tag}\t{count}");
+        }
+
+        return 0;
+    }
+
+    private static int RunTag(
+        CliOptions options,
+        PersistentLibrary library,
+        bool includeDefaultSteamRoots,
+        CancellationToken cancellationToken)
+    {
+        var action = options.Operands[0].ToLowerInvariant();
+        var hasExplicitSelectors = options.AppIds.Count > 0
+            || options.Paths.Count > 0
+            || options.Roots.Count > 0;
+        var hasSelectorFlags = hasExplicitSelectors
+            || options.Tags.Count > 0
+            || options.All;
+
+        string[] tagArgs = [];
+        if (!hasSelectorFlags)
+        {
+            options.Paths.Add(options.Operands[1]);
+            hasExplicitSelectors = true;
+            if (action is "add" or "remove")
+            {
+                tagArgs = options.Operands.Skip(2).ToArray();
+            }
+        }
+        else if (action is "add" or "remove")
+        {
+            tagArgs = options.Operands.Skip(1).ToArray();
+        }
+
+        var needsDiscovery = options.All || options.AppIds.Count > 0 || options.Tags.Count > 0;
+        var discovery = needsDiscovery
+            ? new SteamDiscovery().Discover(new SteamDiscoveryOptions
+            {
+                AdditionalRoots = options.SteamRoots
+                    .Concat(library.State.AdditionalSteamRoots)
+                    .Distinct(PathComparers.FileSystemPath)
+                    .ToArray(),
+                IncludeDefaultRoots = includeDefaultSteamRoots,
+            })
+            : new SteamDiscoveryResult([], []);
+        WriteWarnings(discovery.Warnings);
+
+        var selectsLibrary = options.All || (!hasExplicitSelectors && options.Tags.Count > 0);
+        IReadOnlyList<SelectedGame>? libraryGames = null;
+        if (selectsLibrary)
+        {
+            var providers = ProviderDiscovery.Discover(library.State, cancellationToken, includeDefaultSteamRoots);
+            WriteWarnings(providers.Warnings);
+            libraryGames = library.Merge(discovery, providers.Games);
+        }
+
+        var games = GameSelector.Resolve(options, discovery, libraryGames, library);
+        switch (action)
+        {
+            case "show":
+                if (options.Json)
+                {
+                    var payload = games.Select(game => new
+                    {
+                        name = game.Name,
+                        rootPath = game.RootPath,
+                        tags = library.GetTags(game.RootPath),
+                    }).ToArray();
+                    Console.WriteLine(JsonSerializer.Serialize(payload, JsonOutputOptions));
+                    return 0;
+                }
+
+                foreach (var game in games)
+                {
+                    var tags = library.GetTags(game.RootPath);
+                    var display = tags.Count == 0 ? "(none)" : string.Join(", ", tags);
+                    Console.WriteLine($"{game.Name}\t{game.RootPath}\t{display}");
+                }
+
+                return 0;
+
+            case "add":
+            {
+                var normalizedAdd = NormalizeTagArguments(tagArgs);
+                var modified = ApplyBatchTagsOrUsage(
+                    library,
+                    games.Select(game => game.RootPath),
+                    addTags: normalizedAdd,
+                    removeTags: null,
+                    clearExisting: false);
+                Console.WriteLine($"Updated tags on {modified} of {games.Count} game(s).");
+                return 0;
+            }
+
+            case "remove":
+            {
+                var normalizedRemove = NormalizeTagArguments(tagArgs);
+                var modified = ApplyBatchTagsOrUsage(
+                    library,
+                    games.Select(game => game.RootPath),
+                    addTags: null,
+                    removeTags: normalizedRemove,
+                    clearExisting: false);
+                Console.WriteLine($"Updated tags on {modified} of {games.Count} game(s).");
+                return 0;
+            }
+
+            case "clear":
+            {
+                var modified = ApplyBatchTagsOrUsage(
+                    library,
+                    games.Select(game => game.RootPath),
+                    addTags: null,
+                    removeTags: null,
+                    clearExisting: true);
+                Console.WriteLine($"Cleared tags on {modified} of {games.Count} game(s).");
+                return 0;
+            }
+
+            default:
+                throw new UsageException($"Unknown tag action '{action}'. Use list, show, add, remove, or clear.");
+        }
+    }
+
+    private static IReadOnlyList<string> NormalizeTagArguments(IEnumerable<string> rawTags)
+    {
+        try
+        {
+            var list = rawTags.ToArray();
+            if (list.Any(raw => GameTagRules.NormalizeTag(raw) is null))
+            {
+                throw new UsageException("Tag values cannot be empty.");
+            }
+
+            return GameTagRules.NormalizeTags(list);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new UsageException(exception.Message);
+        }
+    }
+
+    private static int ApplyBatchTagsOrUsage(
+        PersistentLibrary library,
+        IEnumerable<string> rootPaths,
+        IEnumerable<string>? addTags,
+        IEnumerable<string>? removeTags,
+        bool clearExisting)
+    {
+        try
+        {
+            return library.ApplyBatchTags(rootPaths, addTags, removeTags, clearExisting);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new UsageException(exception.Message);
         }
     }
 

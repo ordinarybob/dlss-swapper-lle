@@ -44,6 +44,8 @@ public partial class GameGridPageModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanRemoveSelectedGames))]
     [NotifyPropertyChangedFor(nameof(VisibleGameCountText))]
     [NotifyCanExecuteChangedFor(nameof(ApplyBatchDllCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BatchTagSelectedGamesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BatchRestoreSelectedGamesCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveSelectedGamesCommand))]
     public partial bool IsGameListLoading { get; set; } = true;
 
@@ -55,6 +57,8 @@ public partial class GameGridPageModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanRemoveSelectedGames))]
     [NotifyPropertyChangedFor(nameof(VisibleGameCountText))]
     [NotifyCanExecuteChangedFor(nameof(ApplyBatchDllCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BatchTagSelectedGamesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BatchRestoreSelectedGamesCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveSelectedGamesCommand))]
     public partial bool IsDLSSLoading { get; set; } = true;
 
@@ -128,6 +132,8 @@ public partial class GameGridPageModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanRemoveSelectedGames))]
     [NotifyPropertyChangedFor(nameof(CanToggleSelectionMode))]
     [NotifyCanExecuteChangedFor(nameof(ApplyBatchDllCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BatchTagSelectedGamesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BatchRestoreSelectedGamesCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveSelectedGamesCommand))]
     public partial bool IsBatchUpdateRunning { get; set; }
 
@@ -368,6 +374,8 @@ public partial class GameGridPageModel : ObservableObject
         OnPropertyChanged(nameof(CanApplyBatchDll));
         OnPropertyChanged(nameof(CanRemoveSelectedGames));
         ApplyBatchDllCommand.NotifyCanExecuteChanged();
+        BatchTagSelectedGamesCommand.NotifyCanExecuteChanged();
+        BatchRestoreSelectedGamesCommand.NotifyCanExecuteChanged();
         RemoveSelectedGamesCommand.NotifyCanExecuteChanged();
     }
 
@@ -381,6 +389,8 @@ public partial class GameGridPageModel : ObservableObject
         OnPropertyChanged(nameof(CanApplyBatchDll));
         OnPropertyChanged(nameof(CanRemoveSelectedGames));
         ApplyBatchDllCommand.NotifyCanExecuteChanged();
+        BatchTagSelectedGamesCommand.NotifyCanExecuteChanged();
+        BatchRestoreSelectedGamesCommand.NotifyCanExecuteChanged();
         RemoveSelectedGamesCommand.NotifyCanExecuteChanged();
     }
 

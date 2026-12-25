@@ -9,6 +9,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using DlssSwapper.Shared;
 using DLSS_Swapper.Extensions;
@@ -183,7 +184,7 @@ internal class DLLManager
     /// Loads a new manifest from the internet and saves it.
     /// </summary>
     /// <returns>Boolean of if we were able to fetch the manifest from the remote source.</returns>
-    internal async Task<bool> UpdateManifestAsync()
+    internal async Task<bool> UpdateManifestAsync(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -200,9 +201,10 @@ internal class DLLManager
 
             using (var memoryStream = new MemoryStream())
             {
-                // TODO: Bound catalog refresh time when offline.
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
                 var fileDownloader = new FileDownloader("https://beeradmoore.github.io/dlss-swapper/manifest.json", 0);
-                await fileDownloader.DownloadFileToStreamAsync(memoryStream);
+                await fileDownloader.DownloadFileToStreamAsync(memoryStream, timeoutCts.Token);
 
                 var manifestBytes = memoryStream.ToArray();
                 var manifestText = Encoding.UTF8.GetString(manifestBytes);
@@ -250,6 +252,16 @@ internal class DLLManager
 
                 return true;
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested == false)
+        {
+            Logger.Warning("Catalog manifest refresh timed out after 15 seconds.");
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            Logger.Info("Catalog manifest refresh was cancelled.");
+            return false;
         }
         catch (Exception err)
         {

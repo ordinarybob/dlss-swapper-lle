@@ -10,6 +10,7 @@ using System.IO;
 using Windows.System;
 using DLSS_Swapper.Helpers;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using DLSS_Swapper.Data.DLSS;
 using System.ComponentModel;
@@ -44,21 +45,25 @@ public partial class GameControlModel : ObservableObject
     [ObservableProperty]
     public partial PresetOption? SelectedDlssGPreset { get; set; }
 
-    public bool CanSelectDlssPreset { get; private set; }
+    [ObservableProperty]
+    public partial bool CanSelectDlssPreset { get; set; }
 
-    public bool CanSelectDlssDPreset { get; private set; }
+    [ObservableProperty]
+    public partial bool CanSelectDlssDPreset { get; set; }
 
-    public bool CanSelectDlssGPreset { get; private set; }
+    [ObservableProperty]
+    public partial bool CanSelectDlssGPreset { get; set; }
 
-    public List<PresetOption> DlssPresetOptions { get; } = new List<PresetOption>();
+    public ObservableCollection<PresetOption> DlssPresetOptions { get; } = new ObservableCollection<PresetOption>();
 
-    public List<PresetOption> DlssDPresetOptions { get; } = new List<PresetOption>();
+    public ObservableCollection<PresetOption> DlssDPresetOptions { get; } = new ObservableCollection<PresetOption>();
 
-    public List<PresetOption> DlssGPresetOptions { get; } = new List<PresetOption>();
+    public ObservableCollection<PresetOption> DlssGPresetOptions { get; } = new ObservableCollection<PresetOption>();
 
     PresetOption? _previousDlssPreset;
     PresetOption? _previousDlssDPreset;
     PresetOption? _previousDlssGPreset;
+    bool _isRefreshingNvapiPresets;
 
     public bool GameTitleHasChanged
     {
@@ -97,92 +102,173 @@ public partial class GameControlModel : ObservableObject
         Game = game;
         GameTitle = game.Title;
 
+        LoadNvapiGamePresetsSync(game);
 
-        if (NVAPIHelper.Instance.IsSupported && game.CurrentDLSS is not null)
+        if (NVAPIHelper.Instance.IsInitialized == false
+            && game.CurrentDLSS is not null
+            && TryGetGameControl(out _))
         {
+            _ = RefreshNvapiGamePresetsWhenReadyAsync();
+        }
+    }
 
-            var gameProfile = NVAPIHelper.Instance.FindGameProfile(game);
-            if (gameProfile is not null)
+    static void ReplacePresetOptions(ObservableCollection<PresetOption> target, IEnumerable<PresetOption> options)
+    {
+        target.Clear();
+        foreach (var option in options)
+        {
+            target.Add(option);
+        }
+    }
+
+    void LoadNvapiGamePresetsSync(Game game)
+    {
+        _isRefreshingNvapiPresets = true;
+        try
+        {
+            CanSelectDlssPreset = false;
+            CanSelectDlssDPreset = false;
+            CanSelectDlssGPreset = false;
+
+            if (NVAPIHelper.Instance.IsSupported && game.CurrentDLSS is not null)
             {
-                var gameDLSSPresetResult = NVAPIHelper.Instance.GetGameDLSSPreset(game);
-                if (gameDLSSPresetResult.Success)
+                var gameProfile = NVAPIHelper.Instance.FindGameProfile(game);
+                if (gameProfile is not null)
                 {
-                    CanSelectDlssPreset = true;
-                    game.DlssPreset = gameDLSSPresetResult.Result;
-                    DlssPresetOptions.AddRange(NVAPIHelper.Instance.DlssPresetOptions);
-                    if (game.DlssPreset is null)
+                    var gameDLSSPresetResult = NVAPIHelper.Instance.GetGameDLSSPreset(game);
+                    if (gameDLSSPresetResult.Success)
                     {
-                        SelectedDlssPreset = DlssPresetOptions.FirstOrDefault(x => x.Value == 0);
-                    }
-                    else
-                    {
-                        SelectedDlssPreset = DlssPresetOptions.FirstOrDefault(x => x.Value == game.DlssPreset);
-                    }
+                        CanSelectDlssPreset = true;
+                        game.DlssPreset = gameDLSSPresetResult.Result;
+                        ReplacePresetOptions(DlssPresetOptions, NVAPIHelper.Instance.DlssPresetOptions);
+                        SelectedDlssPreset = DlssPresetOptions.FirstOrDefault(x => x.Value == (game.DlssPreset ?? 0));
 
-
-                    if (Game.CurrentDLSS_D is not null)
-                    {
-                        var gameDLSSDPresetResult = NVAPIHelper.Instance.GetGameDLSSDPreset(game);
-                        if (gameDLSSDPresetResult.Success)
+                        if (Game.CurrentDLSS_D is not null)
                         {
-                            CanSelectDlssDPreset = true;
-
-                            game.DlssDPreset = gameDLSSDPresetResult.Result;
-                            DlssDPresetOptions.AddRange(NVAPIHelper.Instance.DlssDPresetOptions);
-                            if (game.DlssDPreset is null)
+                            var gameDLSSDPresetResult = NVAPIHelper.Instance.GetGameDLSSDPreset(game);
+                            if (gameDLSSDPresetResult.Success)
                             {
-                                SelectedDlssDPreset = DlssDPresetOptions.FirstOrDefault(x => x.Value == 0);
-                            }
-                            else
-                            {
-                                SelectedDlssDPreset = DlssDPresetOptions.FirstOrDefault(x => x.Value == game.DlssDPreset);
+                                CanSelectDlssDPreset = true;
+                                game.DlssDPreset = gameDLSSDPresetResult.Result;
+                                ReplacePresetOptions(DlssDPresetOptions, NVAPIHelper.Instance.DlssDPresetOptions);
+                                SelectedDlssDPreset = DlssDPresetOptions.FirstOrDefault(x => x.Value == (game.DlssDPreset ?? 0));
                             }
                         }
-                    }
 
-
-                    if (Game.CurrentDLSS_G is not null)
-                    {
-                        var gameDLSSGPresetResult = NVAPIHelper.Instance.GetGameDLSSGPreset(game);
-                        if (gameDLSSGPresetResult.Success)
+                        if (Game.CurrentDLSS_G is not null)
                         {
-                            CanSelectDlssGPreset = true;
-
-                            game.DlssGPreset = gameDLSSGPresetResult.Result;
-                            DlssGPresetOptions.AddRange(NVAPIHelper.Instance.DlssGPresetOptions);
-                            if (game.DlssGPreset is null)
+                            var gameDLSSGPresetResult = NVAPIHelper.Instance.GetGameDLSSGPreset(game);
+                            if (gameDLSSGPresetResult.Success)
                             {
-                                SelectedDlssGPreset = DlssGPresetOptions.FirstOrDefault(x => x.Value == 0);
-                            }
-                            else
-                            {
-                                SelectedDlssGPreset = DlssGPresetOptions.FirstOrDefault(x => x.Value == game.DlssGPreset);
+                                CanSelectDlssGPreset = true;
+                                game.DlssGPreset = gameDLSSGPresetResult.Result;
+                                ReplacePresetOptions(DlssGPresetOptions, NVAPIHelper.Instance.DlssGPresetOptions);
+                                SelectedDlssGPreset = DlssGPresetOptions.FirstOrDefault(x => x.Value == (game.DlssGPreset ?? 0));
                             }
                         }
                     }
                 }
             }
-        }
 
-        if (CanSelectDlssPreset == false)
-        {
-            var disabledPresetOption = new PresetOption(ResourceHelper.GetString("General_NotSupported"), 0);
-            DlssPresetOptions.Add(disabledPresetOption);
-            SelectedDlssPreset = disabledPresetOption;
-        }
+            if (CanSelectDlssPreset == false)
+            {
+                var disabledPresetOption = new PresetOption(ResourceHelper.GetString("General_NotSupported"), 0);
+                ReplacePresetOptions(DlssPresetOptions, [disabledPresetOption]);
+                SelectedDlssPreset = disabledPresetOption;
+            }
 
-        if (CanSelectDlssDPreset == false)
-        {
-            var disabledPresetOption = new PresetOption(ResourceHelper.GetString("General_NotSupported"), 0);
-            DlssDPresetOptions.Add(disabledPresetOption);
-            SelectedDlssDPreset = disabledPresetOption;
-        }
+            if (CanSelectDlssDPreset == false)
+            {
+                var disabledPresetOption = new PresetOption(ResourceHelper.GetString("General_NotSupported"), 0);
+                ReplacePresetOptions(DlssDPresetOptions, [disabledPresetOption]);
+                SelectedDlssDPreset = disabledPresetOption;
+            }
 
-        if (CanSelectDlssGPreset == false)
+            if (CanSelectDlssGPreset == false)
+            {
+                var disabledPresetOption = new PresetOption(ResourceHelper.GetString("General_NotSupported"), 0);
+                ReplacePresetOptions(DlssGPresetOptions, [disabledPresetOption]);
+                SelectedDlssGPreset = disabledPresetOption;
+            }
+        }
+        finally
         {
-            var disabledPresetOption = new PresetOption(ResourceHelper.GetString("General_NotSupported"), 0);
-            DlssGPresetOptions.Add(disabledPresetOption);
-            SelectedDlssGPreset = disabledPresetOption;
+            _isRefreshingNvapiPresets = false;
+        }
+    }
+
+    async Task RefreshNvapiGamePresetsWhenReadyAsync()
+    {
+        try
+        {
+            await NVAPIHelper.Instance.InitializeAsync().ConfigureAwait(false);
+            if (NVAPIHelper.Instance.IsSupported == false || Game.CurrentDLSS is null)
+            {
+                return;
+            }
+
+            var snapshot = await Task.Run(() =>
+            {
+                var profile = NVAPIHelper.Instance.FindGameProfile(Game);
+                if (profile is null)
+                {
+                    return (HasProfile: false, Dlss: new NVAPIResult<uint>(false, 0), DlssD: new NVAPIResult<uint>(false, 0), DlssG: new NVAPIResult<uint>(false, 0));
+                }
+
+                var dlss = NVAPIHelper.Instance.GetGameDLSSPreset(Game);
+                var dlssD = dlss.Success && Game.CurrentDLSS_D is not null
+                    ? NVAPIHelper.Instance.GetGameDLSSDPreset(Game)
+                    : new NVAPIResult<uint>(false, 0);
+                var dlssG = dlss.Success && Game.CurrentDLSS_G is not null
+                    ? NVAPIHelper.Instance.GetGameDLSSGPreset(Game)
+                    : new NVAPIResult<uint>(false, 0);
+
+                return (HasProfile: true, Dlss: dlss, DlssD: dlssD, DlssG: dlssG);
+            }).ConfigureAwait(false);
+
+            if (snapshot.HasProfile == false || snapshot.Dlss.Success == false)
+            {
+                return;
+            }
+
+            if (TryGetActionHost(out var actionHost))
+            {
+                actionHost.DispatcherQueue?.TryEnqueue(() =>
+                {
+                    _isRefreshingNvapiPresets = true;
+                    try
+                    {
+                        CanSelectDlssPreset = true;
+                        Game.DlssPreset = snapshot.Dlss.Result;
+                        ReplacePresetOptions(DlssPresetOptions, NVAPIHelper.Instance.DlssPresetOptions);
+                        SelectedDlssPreset = DlssPresetOptions.FirstOrDefault(x => x.Value == snapshot.Dlss.Result);
+
+                        if (snapshot.DlssD.Success)
+                        {
+                            CanSelectDlssDPreset = true;
+                            Game.DlssDPreset = snapshot.DlssD.Result;
+                            ReplacePresetOptions(DlssDPresetOptions, NVAPIHelper.Instance.DlssDPresetOptions);
+                            SelectedDlssDPreset = DlssDPresetOptions.FirstOrDefault(x => x.Value == snapshot.DlssD.Result);
+                        }
+
+                        if (snapshot.DlssG.Success)
+                        {
+                            CanSelectDlssGPreset = true;
+                            Game.DlssGPreset = snapshot.DlssG.Result;
+                            ReplacePresetOptions(DlssGPresetOptions, NVAPIHelper.Instance.DlssGPresetOptions);
+                            SelectedDlssGPreset = DlssGPresetOptions.FirstOrDefault(x => x.Value == snapshot.DlssG.Result);
+                        }
+                    }
+                    finally
+                    {
+                        _isRefreshingNvapiPresets = false;
+                    }
+                });
+            }
+        }
+        catch (Exception err)
+        {
+            Logger.Error(err, $"Failed to refresh NVAPI presets for {Game.Title} after initialization.");
         }
     }
 
@@ -231,6 +317,11 @@ public partial class GameControlModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(e);
         base.OnPropertyChanged(e);
+
+        if (_isRefreshingNvapiPresets)
+        {
+            return;
+        }
 
         if (e.PropertyName == nameof(SelectedDlssPreset))
         {
@@ -587,6 +678,15 @@ public partial class GameControlModel : ObservableObject
                 CloseButtonText = ResourceHelper.GetString("General_Okay"),
             };
             await dialog.ShowAsync();
+        }
+    }
+
+    [RelayCommand]
+    async Task EditTagsAsync()
+    {
+        if (TryGetActionHost(out var actionHost))
+        {
+            await GameTagsDialog.ShowAsync(actionHost.XamlRoot, Game);
         }
     }
 

@@ -101,7 +101,7 @@ public partial class BatchDllPickerControlModel : ObservableObject
 
     public List<BatchDllRowModel> Rows { get; } = [];
 
-    public List<BatchPresetRowModel> PresetRows { get; } = [];
+    public ObservableCollection<BatchPresetRowModel> PresetRows { get; } = [];
 
     public bool HasPresetRows => PresetRows.Count > 0;
 
@@ -154,6 +154,41 @@ public partial class BatchDllPickerControlModel : ObservableObject
         }
 
         AddPresetRows(games);
+
+        if (NVAPIHelper.Instance.IsInitialized == false)
+        {
+            _ = RefreshPresetRowsWhenReadyAsync();
+        }
+    }
+
+    async Task RefreshPresetRowsWhenReadyAsync()
+    {
+        try
+        {
+            await NVAPIHelper.Instance.InitializeAsync().ConfigureAwait(false);
+            if (_closed.IsCancellationRequested || NVAPIHelper.Instance.IsSupported == false)
+            {
+                return;
+            }
+
+            if (_parentDialogWeakReference.TryGetTarget(out var dialog))
+            {
+                dialog.DispatcherQueue?.TryEnqueue(() =>
+                {
+                    if (_closed.IsCancellationRequested || PresetRows.Count > 0)
+                    {
+                        return;
+                    }
+
+                    AddPresetRows(_games);
+                    OnPropertyChanged(nameof(HasPresetRows));
+                });
+            }
+        }
+        catch (Exception err)
+        {
+            Logger.Error(err, "Failed to populate batch NVAPI preset rows after initialization.");
+        }
     }
 
     void AddPresetRows(IReadOnlyList<Game> games)

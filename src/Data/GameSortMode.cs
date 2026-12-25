@@ -5,4 +5,5 @@ public enum GameSortMode
     NameAscending,
     DlssNewestFirst,
     DlssOldestFirst,
+    TagAscending,
 }

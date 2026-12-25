@@ -116,7 +116,7 @@
 
                 <StackPanel
                     Spacing="4"
-                    Visibility="{x:Bind ViewModel.HasPresetRows, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneTime}">
+                    Visibility="{x:Bind ViewModel.HasPresetRows, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}">
                     <TextBlock
                         FontWeight="SemiBold"
                         Text="{x:Bind ViewModel.TranslationProperties.NvidiaPresetsText, Mode=OneWay}" />
@@ -129,7 +129,7 @@
                 <ItemsControl
                     HorizontalAlignment="Stretch"
                     ItemsSource="{x:Bind ViewModel.PresetRows, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.HasPresetRows, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneTime}">
+                    Visibility="{x:Bind ViewModel.HasPresetRows, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="usercontrols:BatchPresetRowModel">
                             <Grid

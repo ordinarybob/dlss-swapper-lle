@@ -183,6 +183,7 @@ public sealed partial class StreamlineComponentsControl : UserControl
             }
             _installedFiles = await Task.Run(() =>
                 StreamlineComponentSet.FindInstalled(_game.InstallPath));
+            _game.RefreshStreamlineFlags(_installedFiles);
             _hasPendingRecovery = await Task.Run(() => StreamlineComponentSet.HasPendingRecovery(_game.InstallPath));
             _preview = await Task.Run(() => StreamlineDecisionPreview.Create(
                 _game.InstallPath, _installedFiles, _package?.DirectoryPath));

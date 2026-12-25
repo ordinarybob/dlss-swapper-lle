@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
 using DlssSwapper.Linux.Cli.Core;
+using DlssSwapper.Linux.Cli.Platform;
 using DlssSwapper.Shared;
 using ResponsiveGridLayout = DlssSwapper.Linux.Cli.Core.ResponsiveGridLayout;
 
@@ -30,6 +31,7 @@ public sealed partial class SettingsPage : UserControl
     private readonly TextBox _additionalSteamRoots;
     private readonly TextBlock _validation;
     private readonly Func<CancellationToken, Task<string>>? _checkForUpdates;
+    private readonly Func<CancellationToken, Task<string>>? _syncSteamPresets;
 
     public bool WasReset { get; private set; }
     public bool DiscoverySettingsChanged { get; private set; }
@@ -55,12 +57,14 @@ public sealed partial class SettingsPage : UserControl
     }
 
     public SettingsPage(PersistentLibrary library, Func<string>? diagnostics = null,
-        Func<CancellationToken, Task<string>>? checkForUpdates = null)
+        Func<CancellationToken, Task<string>>? checkForUpdates = null,
+        Func<CancellationToken, Task<string>>? syncSteamPresets = null)
         : this()
     {
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _diagnostics = diagnostics;
         _checkForUpdates = checkForUpdates;
+        _syncSteamPresets = syncSteamPresets;
         FindRequired<TextBlock>("BuildIdentityText").Text = DiagnosticsReport.BuildIdentity();
         LoadLibrarySelection();
         LoadThemeSelection();
@@ -128,6 +132,53 @@ public sealed partial class SettingsPage : UserControl
             combo.SelectedIndex = string.Equals(value, "default", StringComparison.OrdinalIgnoreCase)
                 ? 0
                 : DlssPresetUi.FindChoiceIndex(choices, value);
+        }
+    }
+
+    private async void SyncSteamPresets_Click(object? sender, RoutedEventArgs e)
+    {
+        var status = FindRequired<TextBlock>("SteamPresetSyncStatusText");
+        if (_library is null)
+        {
+            status.Text = LanguageAppearance.Get("Linux_SettingsWindow_171", "The persistent library is unavailable.");
+            return;
+        }
+
+        var button = FindRequired<Button>("SyncSteamPresetsButton");
+        button.IsEnabled = false;
+        status.Text = "Syncing DLSS presets to Steam Launch Options…";
+        try
+        {
+            if (_syncSteamPresets is not null)
+            {
+                status.Text = await _syncSteamPresets(CancellationToken.None);
+            }
+            else
+            {
+                var state = _library.State;
+                var result = await Task.Run(() =>
+                {
+                    var discovery = new SteamDiscovery().Discover(new SteamDiscoveryOptions
+                    {
+                        AdditionalRoots = state.AdditionalSteamRoots,
+                    });
+                    return SteamLaunchOptionsSync.Sync(state, discovery.Games, dryRun: false);
+                });
+                status.Text = MainWindow.FormatSteamLaunchSyncSummary(result);
+            }
+        }
+        catch (InvalidOperationException error)
+        {
+            status.Text = error.Message;
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(ApplicationLogLevel.Warning, "Steam launch options sync failed: " + error.Message);
+            status.Text = $"Could not sync Steam Launch Options: {error.Message}";
+        }
+        finally
+        {
+            button.IsEnabled = true;
         }
     }
 

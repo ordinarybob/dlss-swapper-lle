@@ -30,8 +30,8 @@ internal static class MainWindowParityChecks
         hidden.IsChecked = false; filter.Flyout.Hide();
         var sort = commands.Single(button => AutomationProperties.GetName(button) == "Sort");
         var sortItems = ((MenuFlyout)sort.Flyout!).Items.OfType<MenuItem>().ToArray();
-        Check(sortItems.Select(item => item.Tag?.ToString()).SequenceEqual(new[] { "1", "2", "0" }),
-            "Sort actions do not match DLSS newest, DLSS oldest, name.");
+        Check(sortItems.Select(item => item.Tag?.ToString()).SequenceEqual(new[] { "1", "2", "0", "3" }),
+            "Sort actions do not match DLSS newest, DLSS oldest, name, tag.");
         sortItems[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         sortItems[2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 

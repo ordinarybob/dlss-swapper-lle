@@ -104,6 +104,16 @@
 
                     <Button
                         Style="{StaticResource CompactFooterIconButtonStyle}"
+                        ToolTipService.ToolTip="{Binding TranslationProperties.EditTagsText, Mode=OneWay}"
+                        AutomationProperties.Name="{Binding TranslationProperties.EditTagsText, Mode=OneWay}"
+                        Command="{Binding EditTagsCommand}">
+                        <Button.Content>
+                            <FontIcon Style="{StaticResource SagoeFluentIconsFontIcon}" Glyph="&#xE8EC;"/>
+                        </Button.Content>
+                    </Button>
+
+                    <Button
+                        Style="{StaticResource CompactFooterIconButtonStyle}"
                         ToolTipService.ToolTip="{Binding TranslationProperties.HistoryText, Mode=OneWay}"
                         AutomationProperties.Name="{Binding TranslationProperties.HistoryText, Mode=OneWay}"
                         Command="{Binding ViewHistoryCommand}">
@@ -304,6 +314,30 @@
                         <Button Grid.Column="1" ToolTipService.ToolTip="{x:Bind ViewModel.TranslationProperties.OpenFolderText, Mode=OneWay}" VerticalAlignment="Stretch" Command="{x:Bind ViewModel.OpenInstallPathCommand}">
                             <Button.Content>
                                 <FontIcon Style="{StaticResource SagoeFluentIconsFontIcon}" Glyph="&#xE8A7;"/>
+                            </Button.Content>
+                        </Button>
+                    </Grid>
+
+                    <TextBlock Text="{x:Bind ViewModel.TranslationProperties.TagsText, Mode=OneWay}" FontWeight="Bold" Padding="0,8,0,0" />
+                    <Grid HorizontalAlignment="Stretch" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            Grid.Column="0"
+                            IsReadOnly="True"
+                            PlaceholderText="{x:Bind ViewModel.TranslationProperties.NoTagsPlaceholderText, Mode=OneWay}"
+                            Text="{x:Bind ViewModel.Game.TagsDisplay, Mode=OneWay}"
+                            VerticalAlignment="Stretch" />
+                        <Button
+                            Grid.Column="1"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.TranslationProperties.EditTagsText, Mode=OneWay}"
+                            AutomationProperties.Name="{x:Bind ViewModel.TranslationProperties.EditTagsText, Mode=OneWay}"
+                            VerticalAlignment="Stretch"
+                            Command="{x:Bind ViewModel.EditTagsCommand}">
+                            <Button.Content>
+                                <FontIcon Style="{StaticResource SagoeFluentIconsFontIcon}" Glyph="&#xE8EC;" />
                             </Button.Content>
                         </Button>
                     </Grid>

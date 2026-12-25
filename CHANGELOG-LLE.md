@@ -1,5 +1,28 @@
 # DLSS Swapper LLE changelog
 
+## V1.0.3
+
+### Arbitrary user tags, batch tagging, triage filters & GUI batch restore
+
+- **Arbitrary tags, batch tagging, sort & filter by tag (Windows & Linux):** Added shared `GameTagRules` (`DlssSwapper.Shared`) with case-preserving normalization, length/count validation, trimming-safe JSON serialization, and filter/sort helpers. Both Windows (`tags` SQLite column) and Linux (`state.json` preferences) support per-game tag editing (`Edit tags…` in right-click menu and game details), multi-game batch tagging (`Tags…` in the Batch Selection bar: add, remove, or clear-first), tag badges, sorting by **Tag (A–Z)**, and filtering by one or more tags or **Untagged**.
+- **Large-library triage filters (Windows & Linux):** Expanded the Filter flyout on both platforms with **Status** filters (*Only games with updates available*, *Only modified games (backups present)*), **Technology** filters (*DLSS*, *DLSS Frame Generation*, *DLSS Ray Reconstruction*, *FSR 3.1*, *XeSS*, *Streamline*), dynamic **Tags** checkboxes, and a **Clear filters** action.
+- **GUI Batch Restore (Windows & Linux):** Added a **Restore backups** action to the Batch Selection toolbar on both platforms to restore `.dlsss` DLL backups (and optional Streamline original backups) across selected games in parallel with confirmation, history logging, rescan, and per-game summary reports.
+
+### Windows responsiveness & offline resilience
+
+- **Background NVAPI initialization:** Moved synchronous `nvapi64.dll` loading, `NVIDIA.Initialize()`, and `DriverSettingsSession` profile enumeration off the UI thread into idempotent `NVAPIHelper.InitializeAsync()` warmed at startup, eliminating startup stalls on systems with large NVIDIA driver profile databases while keeping preset selectors live-updated.
+- **Bounded offline manifest refresh:** Added a 15-second linked timeout to `DLLManager.UpdateManifestAsync()` so offline or captive-portal launches fail fast instead of hanging on the shared 30-minute download client timeout.
+
+### Linux Steam launch sync, Proton NGX discovery & CLI parity
+
+- **Safe Steam `localconfig.vdf` Launch Options preset sync:** Added `SteamLaunchOptionsSync` to sync `dxvk-nvapi` (`DXVK_NVAPI_DRS_SETTINGS`) overrides directly into Steam `userdata/*/config/localconfig.vdf` via span-based editing (preserving unrelated VDF bytes and user wrappers like `mangohud`/`gamemoderun`/`%command%` args), refusing writes if Steam is running (`/proc` + `steam.pid`), and writing `.lle-bak` backups before atomic replacement. Exposed in `GameDetailsWindow`, `SettingsPage`, and `dlss-swapper-linux preset sync-steam [--dry-run]`.
+- **Proton `compatdata`, Wine & Bottles NGX OTA model discovery:** Extended `NgxModelDiscovery.DiscoverAll` and `NgxModelImportWindow` to scan Proton `compatdata/*/pfx`, configured Wine prefixes, and Bottles prefixes for NVIDIA NGX OTA model caches, deduplicating identical `(Type, Md5)` candidates across prefixes.
+- **Linux CLI parity:** Added `tag list|show|add|remove|clear`, repeatable `--tag <TAG>` selector/filter across `discover`/`scan`/`update`/`restore`/`tag`, `state add-lutris-dir|remove-lutris-dir|add-bottles-dir|remove-bottles-dir`, `preset sync-steam [--dry-run]`, `catalog refresh`, and `catalog import <PATH...>`.
+
+### Packaging & CI
+
+- **Windows NSIS installer in CI & automated releases:** Wired `build_Installer.cmd` + `package_Installer.cmd` into `.github/workflows/build-lle.yml`, verifying zero `.pdb` symbols and valid PE output and publishing `DLSS.Swapper-LLE-<version>-windows-x64-installer.exe` alongside the Windows portable ZIP, Linux portable tarball, and `SHA256SUMS.txt`.
+
 ## V1.0.2
 
 ### Upstream v1.2.7.0–v1.2.8.0 functional and security parity

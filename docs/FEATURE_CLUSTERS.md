@@ -32,9 +32,9 @@ Includes list and cover-grid views, sorting and filtering, game details, paralle
 
 Linux x64.
 
-Discover and scan games, add or remove saved library entries, select exact DLL versions, configure `dxvk-nvapi` DLSS presets (`preset show|set|clear`), update game files and restore originals from the terminal. Commands can target individual games, the game folders inside a parent directory, or the saved library. Dry-run previews show planned DLL changes before writing files.
+Discover and scan games, add or remove saved library entries and launcher directories (including Lutris and Bottles), manage arbitrary game tags (`tag list|show|add|remove|clear`, `--tag`), refresh or import DLL catalogs (`catalog refresh|import`), select exact DLL versions, configure and sync `dxvk-nvapi` DLSS presets (`preset show|set|clear|sync-steam`), update game files and restore originals from the terminal. Commands can target individual games, tagged games, the game folders inside a parent directory, or the saved library. Dry-run previews show planned DLL and Steam Launch Options changes before writing files.
 
-Shares saved games, settings and history with the Linux desktop. Streamline commands inspect installed components, replace them from an extracted SDK package, restore originals or recover interrupted updates. A filesystem report identifies the storage used by game libraries. See the [command reference](../linux/DlssSwapper.Linux.Cli/README.md).
+Shares saved games, tags, settings and history with the Linux desktop. Streamline commands inspect installed components, replace them from an extracted SDK package, restore originals or recover interrupted updates. A filesystem report identifies the storage used by game libraries. See the [command reference](../linux/DlssSwapper.Linux.Cli/README.md).
 
 **Commits:** [efbe1a4](https://github.com/ordinarybob/dlss-swapper-lle/commit/efbe1a4af4b9ec66b18e03807bb9378fd54163a9), [58d7803](https://github.com/ordinarybob/dlss-swapper-lle/commit/58d7803b233a773be90041dbc3c20a458f6d852f), [4907f4c](https://github.com/ordinarybob/dlss-swapper-lle/commit/4907f4c7f185b6312e2ba4ec0457708fb8b7a9b9), [ec48dd8](https://github.com/ordinarybob/dlss-swapper-lle/commit/ec48dd89fc0e6c58967ec25e84721f89099088db), [4f8f447](https://github.com/ordinarybob/dlss-swapper-lle/commit/4f8f4478d62f2c61f10d9930238d7196441d2e47).
 
@@ -148,15 +148,15 @@ Cached covers are reused without another download. On Windows, portable copies o
 
 **Implementation references:** [src/Data/Steam/SteamArtworkLookup.cs](../src/Data/Steam/SteamArtworkLookup.cs); [src/Data/ManuallyAdded/WikipediaArtworkLookup.cs](../src/Data/ManuallyAdded/WikipediaArtworkLookup.cs); [linux/DlssSwapper.Linux.Cli/Core/ArtworkService.cs](../linux/DlssSwapper.Linux.Cli/Core/ArtworkService.cs).
 
-## F09 Sort the game library
+## F09 Sort, triage filters, and arbitrary tags
 
 Windows and Linux.
 
-Sorts the library by game name or detected DLSS version and preserves the selected order alongside existing filters.
+Organizes large libraries with arbitrary per-game and batch user tags (`GameTagRules`), sorting by game name, detected DLSS version, or **Tag (A–Z)**, and triage filters for **updates available**, **modified games (backups present)**, **DLL/SDK technology** (DLSS, DLSS FG, DLSS RR, FSR 3.1, XeSS, Streamline), and **tags / untagged** with one-click filter clearing.
 
 **Commits:** [d22493d](https://github.com/ordinarybob/dlss-swapper-lle/commit/d22493d2787868b57bff2e072d283a19108539b2), [4238177](https://github.com/ordinarybob/dlss-swapper-lle/commit/4238177934f4a53f302b382ecdec708e45efd0f2), [5286737](https://github.com/ordinarybob/dlss-swapper-lle/commit/528673714e001525acf1a68993daee73a503fd1a), [4f8f447](https://github.com/ordinarybob/dlss-swapper-lle/commit/4f8f4478d62f2c61f10d9930238d7196441d2e47).
 
-**Implementation references:** [src/Data/GameSortMode.cs](../src/Data/GameSortMode.cs); [src/Pages/GameGridPageModel.cs](../src/Pages/GameGridPageModel.cs); [linux/DlssSwapper.Linux.Cli/Core/GameViewPolicy.cs](../linux/DlssSwapper.Linux.Cli/Core/GameViewPolicy.cs).
+**Implementation references:** [shared/DlssSwapper.Shared/GameTagRules.cs](../shared/DlssSwapper.Shared/GameTagRules.cs); [src/Data/GameSortMode.cs](../src/Data/GameSortMode.cs); [src/Data/Game.TagsAndTriage.cs](../src/Data/Game.TagsAndTriage.cs); [src/UserControls/GameTagsDialog.cs](../src/UserControls/GameTagsDialog.cs); [src/UserControls/BatchTagsDialog.cs](../src/UserControls/BatchTagsDialog.cs); [src/UserControls/GameFilterControl.xaml](../src/UserControls/GameFilterControl.xaml); [linux/DlssSwapper.Linux.Cli/Core/GameTriageFilter.cs](../linux/DlssSwapper.Linux.Cli/Core/GameTriageFilter.cs); [linux/DlssSwapper.Linux.Gui/GameTagsWindow.cs](../linux/DlssSwapper.Linux.Gui/GameTagsWindow.cs); [linux/DlssSwapper.Linux.Gui/BatchTagWindow.cs](../linux/DlssSwapper.Linux.Gui/BatchTagWindow.cs).
 
 ## F10 Adjustable cover grid that fills the window
 
@@ -204,31 +204,31 @@ Writes replacement files to a temporary location before replacing game DLLs, che
 
 **Implementation references:** [src/UserControls/DLLPickerControlModel.Apply.cs](../src/UserControls/DLLPickerControlModel.Apply.cs); [src/UserControls/GameControl.xaml](../src/UserControls/GameControl.xaml); [src/Helpers/StagedFile.cs](../src/Helpers/StagedFile.cs); [linux/DlssSwapper.Linux.Cli/Core/DllRestoreWorkflow.cs](../linux/DlssSwapper.Linux.Cli/Core/DllRestoreWorkflow.cs).
 
-## F14 One-click update-all and parallel batch DLL updates
+## F14 One-click update-all, parallel batch DLL updates, and batch restore
 
 LLE extension of upstream PR #913; Windows and Linux.
 
-Update all detected DLL types for one game, or update several selected games simultaneously. Select the latest versions with one click or choose a version for each DLL type. The selected packages are downloaded before use, and files already at the requested version are skipped.
+Update all detected DLL types for one game, or update or restore `.dlsss` (and optional Streamline) backups across several selected games simultaneously. Select the latest versions with one click or choose a version for each DLL type. The selected packages are downloaded before use, and files already at the requested version are skipped.
 
-The game-update limit in Settings controls how many games update at once. A downloaded DLL is verified once and reused across the batch instead of repeating verification for every game.
+The game-update limit in Settings controls how many games update or restore at once. A downloaded DLL is verified once and reused across the batch instead of repeating verification for every game.
 
-Results list changed files, already-current files, skipped items and errors for each game. Copy the report to the clipboard or save it as a text file.
+Results list changed/restored files, already-current files, skipped items and errors for each game. Copy the report to the clipboard or save it as a text file.
 
 **Commits:** [aa7ec4b](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa7ec4b0a2427fe79bf99a7d7642cd201844ffff), [2a6b54b](https://github.com/ordinarybob/dlss-swapper-lle/commit/2a6b54bda9aa3bf7f63cd92f0673ed5eab6edfbe), [b637dcb](https://github.com/ordinarybob/dlss-swapper-lle/commit/b637dcbe63cfd66c8e6b61f05488eb10519c22a6), [aa5f1bb](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa5f1bb4a77cc76dd5734711359e68b6cdebb912), [ed6a2e7](https://github.com/ordinarybob/dlss-swapper-lle/commit/ed6a2e77df0f818b58734bc08ee5452d612cffd7), [4f8f447](https://github.com/ordinarybob/dlss-swapper-lle/commit/4f8f4478d62f2c61f10d9930238d7196441d2e47), [5595e31](https://github.com/ordinarybob/dlss-swapper-lle/commit/5595e317a4ecd4f75c2ef8e1d876d143e934954f), [8069d8b](https://github.com/ordinarybob/dlss-swapper-lle/commit/8069d8b9d25db0016769659ba0934f8d84840bdc).
 
-**Implementation references:** [src/Data/DllUpdateWorkflow.cs](../src/Data/DllUpdateWorkflow.cs); [src/Helpers/VerifiedDllSource.cs](../src/Helpers/VerifiedDllSource.cs); [src/UserControls/BatchSwapSummaryControl.xaml.cs](../src/UserControls/BatchSwapSummaryControl.xaml.cs); [src/UserControls/EasyContentDialog.cs](../src/UserControls/EasyContentDialog.cs); [linux/DlssSwapper.Linux.Cli/Core/BatchUpdateWorkflow.cs](../linux/DlssSwapper.Linux.Cli/Core/BatchUpdateWorkflow.cs); [linux/DlssSwapper.Linux.Gui/OperationReportWindow.cs](../linux/DlssSwapper.Linux.Gui/OperationReportWindow.cs).
+**Implementation references:** [src/Data/DllUpdateWorkflow.cs](../src/Data/DllUpdateWorkflow.cs); [src/Data/BatchRestoreWorkflow.cs](../src/Data/BatchRestoreWorkflow.cs); [src/Helpers/VerifiedDllSource.cs](../src/Helpers/VerifiedDllSource.cs); [src/UserControls/BatchSwapSummaryControl.xaml.cs](../src/UserControls/BatchSwapSummaryControl.xaml.cs); [src/UserControls/EasyContentDialog.cs](../src/UserControls/EasyContentDialog.cs); [linux/DlssSwapper.Linux.Cli/Core/BatchUpdateWorkflow.cs](../linux/DlssSwapper.Linux.Cli/Core/BatchUpdateWorkflow.cs); [linux/DlssSwapper.Linux.Gui/MainWindow.BatchRestore.cs](../linux/DlssSwapper.Linux.Gui/MainWindow.BatchRestore.cs); [linux/DlssSwapper.Linux.Gui/OperationReportWindow.cs](../linux/DlssSwapper.Linux.Gui/OperationReportWindow.cs).
 
 ## F15 DLSS preset controls (Windows NVAPI & Linux `dxvk-nvapi`)
 
 Extends PR #913; Windows and Linux.
 
-On Windows, batch preset changes check each game for the matching DLSS component and an NVIDIA driver profile before changing the setting (including Frame Generation Preset C and `0x00FFFFFE` translation handling). Games without a matching profile are skipped. Results identify changed settings, settings already selected, skipped games and failures.
+On Windows, `NVAPIHelper.InitializeAsync()` initializes `nvapi64.dll` and driver profile enumeration off the UI thread, and batch preset changes check each game for the matching DLSS component and an NVIDIA driver profile before changing the setting (including Frame Generation Preset C and `0x00FFFFFE` translation handling). Games without a matching profile are skipped. Results identify changed settings, settings already selected, skipped games and failures.
 
-On Linux, per-game, global, and batch SR/RR/FG preset overrides are saved in `state.json`, merged into `DXVK_NVAPI_DRS_SETTINGS` for Wine/Proton/Provider launches without overwriting unrelated keys, exposed as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), and managed via CLI `preset show|set|clear` commands.
+On Linux, per-game, global, and batch SR/RR/FG preset overrides are saved in `state.json`, merged into `DXVK_NVAPI_DRS_SETTINGS` for Wine/Proton/Provider launches without overwriting unrelated keys, exposed as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), safely synced directly into Steam `localconfig.vdf` when Steam is closed (`SteamLaunchOptionsSync` with `.lle-bak` backups and span-only editing), and managed via CLI `preset show|set|clear|sync-steam` commands.
 
 **Commits:** [aa7ec4b](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa7ec4b0a2427fe79bf99a7d7642cd201844ffff), [4beeead](https://github.com/ordinarybob/dlss-swapper-lle/commit/4beeead33b164cde0376266775b23fdc0835594f), [5595e31](https://github.com/ordinarybob/dlss-swapper-lle/commit/5595e317a4ecd4f75c2ef8e1d876d143e934954f), [ed6a2e7](https://github.com/ordinarybob/dlss-swapper-lle/commit/ed6a2e77df0f818b58734bc08ee5452d612cffd7).
 
-**Implementation references:** [src/Data/BatchPresetUpdateWorkflow.cs](../src/Data/BatchPresetUpdateWorkflow.cs); [src/UserControls/BatchPresetRowModel.cs](../src/UserControls/BatchPresetRowModel.cs).
+**Implementation references:** [src/Helpers/NVAPIHelper.cs](../src/Helpers/NVAPIHelper.cs); [src/Data/BatchPresetUpdateWorkflow.cs](../src/Data/BatchPresetUpdateWorkflow.cs); [src/UserControls/BatchPresetRowModel.cs](../src/UserControls/BatchPresetRowModel.cs); [linux/DlssSwapper.Linux.Cli/Core/LinuxDlssPresets.cs](../linux/DlssSwapper.Linux.Cli/Core/LinuxDlssPresets.cs); [linux/DlssSwapper.Linux.Cli/Platform/SteamLaunchOptionsSync.cs](../linux/DlssSwapper.Linux.Cli/Platform/SteamLaunchOptionsSync.cs).
 
 ## F16 Streamline version switching, rollback and interrupted-update recovery
 

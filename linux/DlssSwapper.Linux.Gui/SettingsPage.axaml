@@ -159,6 +159,13 @@
             <ComboBox x:Name="GlobalPresetRrComboBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Global DLSS Ray Reconstruction preset" />
             <TextBlock Text="DLSS Frame Generation" FontWeight="SemiBold" />
             <ComboBox x:Name="GlobalPresetFgComboBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Global DLSS Frame Generation preset" />
+            <Button x:Name="SyncSteamPresetsButton"
+                    Content="Sync presets to Steam Launch Options"
+                    HorizontalAlignment="Left"
+                    Click="SyncSteamPresets_Click" />
+            <TextBlock x:Name="SteamPresetSyncStatusText"
+                       Classes="muted"
+                       TextWrapping="Wrap" />
           </StackPanel>
         </Border>
         <Border Classes="card">

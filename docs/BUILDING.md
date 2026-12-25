@@ -10,17 +10,20 @@ Build on Windows x64:
 dotnet publish "src/DLSS Swapper.csproj" -c Release_Portable -r win-x64 --self-contained true
 ```
 
-To create the portable ZIP, run these scripts from the `package` directory
-with PowerShell 7 installed:
+To create the portable ZIP or NSIS installer, run these scripts from the `package`
+directory with PowerShell 7 installed (and NSIS on `PATH` for the installer):
 
 ```powershell
 Set-Location package
 .\build_Portable.cmd
 .\package_Portable.cmd
+.\build_Installer.cmd
+.\package_Installer.cmd
 ```
 
-The archive is written to `package/Output`. Windows Release packaging strips `.pdb`
-debug symbols automatically. NSIS is required only for the separate installer scripts.
+Artifacts are written to `package/Output`. Windows Release packaging strips `.pdb`
+debug symbols automatically. GitHub Actions (`.github/workflows/build-lle.yml`)
+builds and smoke-tests both the portable ZIP and the NSIS installer automatically.
 
 ## Linux
 
