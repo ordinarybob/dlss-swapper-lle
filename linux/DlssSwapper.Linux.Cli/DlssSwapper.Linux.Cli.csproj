@@ -31,7 +31,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\shared\DlssSwapper.Shared\DlssSwapper.Shared.csproj" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="Google.Protobuf" Version="3.35.1" />
     <PackageReference Include="FuzzySharp" Version="2.0.2" />
     <PackageReference Include="SourceGear.sqlite3" Version="3.50.4.5" />

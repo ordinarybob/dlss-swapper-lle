@@ -226,7 +226,7 @@ internal class DLLManager
 
                 memoryStream.Position = 0;
 
-                var manifest = await JsonSerializer.DeserializeAsync(memoryStream, SourceGenerationContext.Default.Manifest);
+                var manifest = await JsonSerializer.DeserializeAsync(memoryStream, SourceGenerationContext.Default.Manifest, cancellationToken).ConfigureAwait(false);
                 if (manifest is null)
                 {
                     throw new Exception("Could not deserialize manifest.json.");
@@ -239,7 +239,7 @@ internal class DLLManager
                     Storage.CreateDirectoryForFileIfNotExists(manifestPath);
                     using var staged = new StagedOutputFile(manifestPath);
                     memoryStream.Position = 0;
-                    await memoryStream.CopyToAsync(staged.Stream).ConfigureAwait(false);
+                    await memoryStream.CopyToAsync(staged.Stream, cancellationToken).ConfigureAwait(false);
                     staged.Commit();
                 }
                 catch (Exception err)

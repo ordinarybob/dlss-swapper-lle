@@ -415,7 +415,7 @@
     <PackageReference Include="System.Management" Version="10.0.9" />
     <PackageReference Include="ValveKeyValue" Version="0.70.0.499" />
     <PackageReference Include="WinUI.TableView" Version="1.4.1" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 
