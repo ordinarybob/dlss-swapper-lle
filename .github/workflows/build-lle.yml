@@ -401,8 +401,18 @@ jobs:
           match = pattern.search(text)
           body = match.group(1).strip() if match else ""
           if body:
+              body = re.sub(r"^### ", "## ", body, flags=re.MULTILINE)
+              full_notes = (
+                  f"# DLSS Swapper LLE V{ver}\n\n"
+                  f"{body}\n\n"
+                  "## Requirements\n\n"
+                  "Windows 10 build 19041 or newer; Linux x64 with glibc 2.38 or newer and the\n"
+                  "[desktop dependencies](https://github.com/ordinarybob/dlss-swapper-lle/blob/main/linux/README.md#install-and-start).\n"
+                  "The .NET runtime is included.\n\n"
+                  "Close affected games before swapping files and retain the original-file backups.\n"
+              )
               with open(out_path, "w", encoding="utf-8") as f:
-                  f.write(body + "\n")
+                  f.write(full_notes)
           PY
 
           if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
