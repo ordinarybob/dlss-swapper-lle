@@ -164,7 +164,8 @@ public sealed class CatalogTests
         File.WriteAllText(saved, "{}");
         Task<int> Run(string[] arguments) => DlssSwapper.Linux.Cli.Program.RunAsync(arguments, false,
             () => throw new InvalidOperationException("Scan must not construct a cache"), () => new LibraryStateStore(state));
-        Assert.Equal(1, await Run(["scan", "--path", game]));
+        Assert.Equal(0, await Run(["scan", "--path", game]));
+        Assert.Equal("{}", File.ReadAllText(saved));
         Assert.Equal(0, await Run(["scan", "--path", game, "--manifest", valid]));
         var signedStatic = Path.Combine(AppContext.BaseDirectory, "Assets", "static_manifest.json");
         File.Copy(signedStatic, saved, overwrite: true);
