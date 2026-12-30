@@ -148,4 +148,27 @@ The [feature list](FEATURE_CLUSTERS.md) groups these commits by functionality, a
 3. [8abfd44](https://github.com/ordinarybob/dlss-swapper-lle/commit/8abfd44ed8b58cfa14745ad4bb08ac5ca7e28f68) — Scan/loading correction from [#933](https://github.com/beeradmoore/dlss-swapper/pull/933), eleven additional DLSS SR/RR/FG catalog records through 310.9.1, Japanese translations from [9015474](https://github.com/beeradmoore/dlss-swapper/commit/9015474) and [9c757eb](https://github.com/beeradmoore/dlss-swapper/commit/9c757eb), and Hebrew from [#950](https://github.com/beeradmoore/dlss-swapper/pull/950).
 4. [ea91f09](https://github.com/ordinarybob/dlss-swapper-lle/commit/ea91f09e5a277645e14c12d5ccbd028d28a94c0f) — Upstream v1.2.7.0–v1.2.8.0 updates: Frame Generation Preset C ([#961](https://github.com/beeradmoore/dlss-swapper/pull/961)), Epic Games Store v2 and local cover caching ([#978](https://github.com/beeradmoore/dlss-swapper/pull/978), [#987](https://github.com/beeradmoore/dlss-swapper/pull/987)), preset translation fixes ([#983](https://github.com/beeradmoore/dlss-swapper/pull/983)), Ubisoft Connect title fallback ([#991](https://github.com/beeradmoore/dlss-swapper/pull/991), refined in [ddc43e2](https://github.com/ordinarybob/dlss-swapper-lle/commit/ddc43e21aeabb84145f96cfaa82313f316b696f0)), signed catalog verification ([#992](https://github.com/beeradmoore/dlss-swapper/pull/992)), and the bundled DLL catalog updated through DLSS 310.9.16.0.
 
-[Attribution](../ATTRIBUTION.md) · [Reusing LLE changes](../UPSTREAMING.md)
+## Reviewing and reusing LLE changes
+
+```sh
+git fetch https://github.com/beeradmoore/dlss-swapper.git tag v1.2.5.0
+git diff --stat v1.2.5.0..HEAD
+git diff v1.2.5.0..HEAD
+git log --reverse --oneline v1.2.5.0..HEAD
+```
+
+To reuse a feature, fetch this repository into an upstream checkout and
+cherry-pick its commits in the order listed in the [feature list](FEATURE_CLUSTERS.md).
+Include earlier shared-code commits when the selected feature depends on them:
+
+```sh
+git remote add lle https://github.com/ordinarybob/dlss-swapper-lle.git
+git fetch lle main
+git cherry-pick <commit> [<next-commit> ...]
+```
+
+Note: check [CHANGELOG-LLE.md](../CHANGELOG-LLE.md) and
+[upstream imports](#upstream-imports-and-adaptations) so you do not
+re-cherry-pick fixes already brought over from upstream.
+
+[Attribution](../ATTRIBUTION.md)

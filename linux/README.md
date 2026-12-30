@@ -90,10 +90,6 @@ or can be synced directly into Steam from Game Details, Settings, or the CLI
 while Steam is closed, with an automatic backup of your Steam config. Windows
 driver overlays and driver logging remain Windows-only.
 
-Downloaded catalogs and game DLL signatures are verified automatically. Startup
-update checks are enabled by default and can be turned off in Settings; clicking
-an update notice only opens the release page in your browser.
-
 Authenticated proxy passwords are stored in your desktop keyring via
 `libsecret-tools`, and the app warns if a game library is stored on an NTFS or
 FUSE drive.

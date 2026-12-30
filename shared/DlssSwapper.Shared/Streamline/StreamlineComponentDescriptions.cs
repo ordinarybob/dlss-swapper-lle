@@ -1,6 +1,6 @@
 namespace DLSS_Swapper.Data.Streamline;
 
-// SDK component roles; reference sources are in docs/STREAMLINE_COMPONENTS.md.
+// SDK component roles; reference sources are in docs/FEATURE_CLUSTERS.md#streamline-component-sources.
 public static class StreamlineComponentDescriptions
 {
     public static string GetDescription(string fileName) => fileName.ToLowerInvariant() switch

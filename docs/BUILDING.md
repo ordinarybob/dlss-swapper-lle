@@ -29,6 +29,19 @@ Output goes to `package/Output`. Release packaging strips `.pdb` files and
 includes `LICENSE` and `SkiaSharp` third-party notices. Skip `build_all.cmd`
 unless you want to refresh `src/Assets/static_manifest.json` from upstream.
 
+## Windows installer behavior
+
+- Refuses to install over a folder containing a portable `StoredData` library or
+  an existing `DLSS Swapper LLE.exe` without `uninstall.log`, returning exit code
+  `3` in silent mode.
+- Checks those guards both before and after appending `\DLSS Swapper LLE` to
+  paths that do not contain `dlss`.
+- Refuses to install or uninstall while the app is running, returning exit code
+  `2` in silent mode.
+- Upgrades remove only files recorded in `uninstall.log`.
+- Uninstalling asks before deleting `%LOCALAPPDATA%\DLSS Swapper` and defaults
+  to **No**. Silent uninstalls always keep that folder.
+
 ## Linux
 
 On a source ZIP download or NTFS checkout, restore the execute bit on the
@@ -80,5 +93,18 @@ packages, runs both Linux test suites, and smoke-tests the Linux archive and
 CLI. It does not execute the Windows installer or launch either desktop window.
 Pushing a matching `v<version>` tag publishes the GitHub Release with
 `SHA256SUMS.txt` and notes from `CHANGELOG-LLE.md`.
+
+When bumping the version, update all six locations together so CI passes:
+
+1. `package/config.cmd` (`app_version`)
+2. `src/DLSS Swapper.csproj` (`<Version>`)
+3. `src/app.manifest` (`version`)
+4. `linux/DlssSwapper.Linux.Cli/DlssSwapper.Linux.Cli.csproj` (`<Version>`)
+5. `linux/DlssSwapper.Linux.Gui/DlssSwapper.Linux.Gui.csproj` (`<Version>`)
+6. `package/NSIS/Installer.nsi` (`MUI_VERSION`, `VIProductVersion`, `FileVersion`, `DisplayVersion`)
+
+Add a matching `## V<version>` section in `CHANGELOG-LLE.md` before pushing the
+`v<version>` tag so release notes are pulled from the changelog instead of
+auto-generated.
 
 See the [Linux guide](../linux/README.md) for runtime dependencies.

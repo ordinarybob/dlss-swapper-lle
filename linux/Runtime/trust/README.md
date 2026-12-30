@@ -11,9 +11,7 @@ Regenerate the bundles with `linux/Refresh-TrustBundles.ps1`.
 
 `osslsigncode` runs with `-ignore-crl` for offline and proxy-safe cryptographic
 chain verification against these static bundles, so online certificate
-revocation lists (CRLs) are not checked. If the bundled OpenSSL libraries
-require a newer glibc than the host provides (glibc older than 2.38), the
-verifier falls back to a system-installed `osslsigncode` if available on `PATH`.
+revocation lists (CRLs) are not checked.
 
 These bundles are a point-in-time snapshot generated on 2026-09-06 and should be
 regenerated periodically with `linux/Refresh-TrustBundles.ps1` to pick up root

@@ -6,8 +6,7 @@ Game updates, file verification and anti-cheat systems may reject modified files
 
 Run LLE as the user who owns the game library. Do not elevate it merely to bypass
 a permissions error. On Windows, the installer asks for administrator access to
-install into Program Files for all users. It refuses to overwrite an existing
-portable folder and asks before deleting shared data on uninstall.
+install into Program Files for all users.
 
 Release builds are not code-signed, so verify downloaded archives against
 `SHA256SUMS.txt` on each GitHub Release. By default, LLE verifies digital
