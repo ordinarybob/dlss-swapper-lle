@@ -11,9 +11,9 @@ portable `StoredData` folder, and asks before deleting shared
 `%LOCALAPPDATA%\DLSS Swapper` data on uninstall.
 
 Release builds are not code-signed, so verify downloaded archives against
-`SHA256SUMS.txt` on each GitHub Release. By default, LLE verifies the signature
-of downloaded and cached DLL catalogs and checks Authenticode signatures on DLLs;
-enabling untrusted or debug DLL overrides in Settings relaxes those checks.
+`SHA256SUMS.txt` on each GitHub Release. By default, LLE verifies digital
+signatures on downloaded catalogs and DLLs; enabling untrusted or debug DLL
+overrides in Settings relaxes those checks.
 
 If a Streamline operation reports interrupted work, use its recovery action
 before making another change to those components. Close LLE before copying or

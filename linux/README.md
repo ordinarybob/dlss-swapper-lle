@@ -1,32 +1,30 @@
 # DLSS Swapper LLE for Linux
 
 Scan game libraries, import games in batches, choose their launch executables,
-and update or restore DLLs from a native Linux desktop application. Terminal
-commands also provide game discovery, scanning, updates and restoration.
-The desktop and command-line tool share saved games, launcher settings, tags,
-scan patterns, artwork and history. Note that the command-line tool always
-scans across saved launchers (it ignores GUI launcher visibility toggles).
+and update or restore DLLs from a native Linux desktop app or the terminal. Both
+share your saved games, launcher locations, tags, scan patterns, artwork, and
+history (the terminal tool always scans all configured launchers, even if one is
+hidden in the desktop app).
 
 ## Install and start
 
 The [latest Linux x64 archive](https://github.com/ordinarybob/dlss-swapper-lle/releases/latest)
-includes the desktop application, CLI and .NET runtime.
+includes the desktop app, CLI, and .NET runtime.
 
-Requirements: x86-64, glibc 2.38 or newer for the bundled verifier (older
-systems automatically fall back to a system `osslsigncode` package on `PATH`),
-and a graphical desktop session for the GUI. Recent distros such as Ubuntu
-25.10 and 26.04 are supported automatically via built-in text-shaping library
-isolation. On Debian/Ubuntu, install the desktop libraries if they are not
-already present:
+Requirements: x86-64, glibc 2.38 or newer (older systems automatically fall
+back to a system `osslsigncode` package if installed), and a graphical desktop
+session for the GUI. Recent distros such as Ubuntu 25.10 and 26.04 work out of
+the box. On Debian/Ubuntu, install the desktop libraries if they are not already
+present:
 
 ```sh
 sudo apt install libice6 libsm6 libx11-6 libxrandr2 libxfixes3 libxcursor1 libxi6 libgl1 libfontconfig1
 ```
 
 Minimal desktop sessions may also need `xdg-desktop-portal` and
-`xdg-desktop-portal-gtk` for native file pickers.
+`xdg-desktop-portal-gtk` for file pickers.
 
-Extract the archive into an empty folder, retaining executable permissions:
+Extract the archive into an empty folder, keeping executable permissions:
 
 ```sh
 mkdir -p /path/to/lle
@@ -40,65 +38,77 @@ Run LLE as your normal user, not with `sudo`.
 
 ## Game discovery and setup
 
-- Native and Flatpak Steam libraries are discovered automatically.
-- Native and Flatpak Lutris (`pga.db` read-only + YAML fallback, cover art) and Bottles (`bottle.yml` `External_Programs` + Wine `drive_c` mapping) are discovered automatically, with custom directories configurable in Settings.
-- Epic installations can be found through Legendary/Heroic, and GOG through Heroic.
-- Configured Wine prefixes support Epic (legacy `.item` and `com.epicgames.eglv2`), GOG, Ubisoft Connect (with `uplay_install.state` fallback), EA App and Battle.net discovery.
+- Native and Flatpak Steam libraries are found automatically.
+- Native and Flatpak Lutris and Bottles are found automatically, with cover art
+  and custom folder settings in Settings.
+- Epic games are found through Legendary or Heroic, and GOG through Heroic.
+- Configured Wine prefixes also support Epic, GOG, Ubisoft Connect, EA App, and
+  Battle.net.
 
-On first launch, enable the HDD option for games on a mechanical hard drive;
-leave it off for SSD or NVMe storage. The initial Deep Scan searches game folders
-and remembers DLL locations for later Fast Scans.
+On first launch, turn on the HDD option if your games are on a mechanical drive;
+leave it off for SSD or NVMe storage. The first Deep Scan searches game folders
+and remembers DLL locations for faster scans later.
 
-Settings lets you set launcher locations, simultaneous game scans, cover loads
-and game updates, and the number of game entries added to the screen together.
-New scan and cover-loading limits take effect when the next operation starts.
+Settings lets you adjust launcher folders, simultaneous game scans, cover loads,
+game updates, and how many items appear on screen per batch. New scan and cover
+limits apply the next time you run them.
 
 ## Manual multi-game import
 
-Use **Add Games** to add a single game, select several individual game folders,
-or choose a parent directory to import each game folder immediately inside it.
-Duplicate entries are skipped and the imported games are scanned for supported
-DLLs.
+Use **Add Games** to add one game, pick several game folders at once, or pick a
+parent folder to import each game inside it. Duplicates are skipped and imported
+games are scanned automatically.
 
-## Automatic executable detection and batch launch setup
+## Automatic launch setup
 
-After import, choose launch setup to scan all added games and preselect suggested
-executables. Review and save every selection in one window, or adjust native/Wine
-executables, arguments and working folders individually.
+After importing, choose launch setup to scan all added games and suggest launch
+executables. Review and save everything in one window, or change native/Wine
+executables, arguments, and working folders per game.
 
 ## Tags, filtering, updates and restoration
 
-Organize large libraries with arbitrary per-game and batch **tags** (**Edit tags…**
-from a game's right-click menu or details window, or **Tags…** in the Batch
-Selection bar), sort by **Tag (A–Z)**, and filter the library by updates
-available, modified backups, DLL/SDK technology, or tags (**Untagged** included).
+Organize your library with custom per-game and batch tags (**Edit tags…** from
+a game's right-click menu or details window, or **Tags…** in the batch bar),
+sort by **Tag (A–Z)**, and filter by updates available, modified backups,
+upscaler type, or tags (including **Untagged**).
 
-Open a game or select several games, choose DLL versions, then update or
-**Restore backups** across the selected games simultaneously (on Linux, detected
-Streamline backups are included automatically in batch restore). The Library
-lists versions available to download and packages already downloaded; local
-NVIDIA NGX OTA models discovered across native configs plus Proton `compatdata`,
-Wine, and Bottles prefixes can be added from the Library's **Import** menu.
+Open a game or select several games, pick DLL versions, and update or
+**Restore backups** in parallel (detected Streamline backups are included
+automatically on Linux). The Library lists available downloads and already
+downloaded packages; local NVIDIA models found in native, Proton, Wine, and
+Bottles folders can be added from the Library's **Import** menu.
 
-For Streamline, choose an SDK release and compare its DLLs with the game's
-installed components before upgrading or downgrading. Restore returns to the
-original backed-up files; recovery handles interrupted component updates.
+For Streamline, pick a release and compare its files with the game's installed
+ones before upgrading or downgrading. Restore returns the original backed-up
+files, and recovery handles interrupted updates.
 
-Close affected games before writing and keep the adjacent `.dlsss` backups.
-For command-line use, start with an update or restore `--dry-run`, then repeat the
-chosen operation with `--yes`. See the [CLI reference](DlssSwapper.Linux.Cli/README.md).
+Close affected games before making changes and keep the `.dlsss` backups. From
+the terminal, preview with `--dry-run` before running with `--yes`. See the
+[CLI reference](DlssSwapper.Linux.Cli/README.md).
 
 ## Platform details
 
-Linux provides per-game, global, and batch **DLSS SR/RR/FG preset overrides via `dxvk-nvapi` (`DXVK_NVAPI_DRS_SETTINGS`)**: overrides are merged into Wine/Proton/Provider launches automatically without overwriting unrelated keys, shown as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), and can be safely synced directly into Steam `localconfig.vdf` (merging alongside unrelated custom `DXVK_NVAPI_DRS_SETTINGS` keys, keeping the first `.lle-bak` backup safe across repeated syncs, and refusing live writes while Steam is running—`--dry-run` still works when Steam is open) from Game Details, Settings, or `dlss-swapper-linux preset sync-steam`. NVIDIA Windows driver overlays (DLSS indicators) and Windows NVAPI driver logging remain Windows-only.
+Linux supports global, per-game, and batch **DLSS preset overrides** for Super
+Resolution, Ray Reconstruction, and Frame Generation. Overrides are applied
+automatically when launching through LLE, shown as copyable Steam launch
+options, and can be synced directly into Steam from Game Details, Settings, or
+`dlss-swapper-linux preset sync-steam`. Syncing preserves unrelated custom
+settings, keeps your original backup safe across repeated syncs, and refuses to
+write while Steam is open (`--dry-run` still works while Steam is running).
+Windows driver overlays and driver logging remain Windows-only.
 
-Downloaded and cached `manifest.json` catalogs are verified for authenticity before use. Startup GitHub release update checks (`ordinarybob/dlss-swapper-lle`) are on by default and open the release page in your browser (never auto-downloading or executing binaries); you can turn them off in Settings.
+Downloaded catalogs and game DLL signatures are verified automatically. By
+default, LLE checks GitHub on startup for newer releases and opens the release
+page in your browser if you click the notice (never downloading or running
+updates automatically); you can turn this off in Settings.
 
-Authenticated proxy passwords are stored through `libsecret` (`secret-tool` from `libsecret-tools`). Running `dlss-swapper-linux reset --yes` clears app config and caches but leaves keyring entries untouched.
+Proxy passwords are saved in your desktop keyring (`libsecret-tools`). Running
+`dlss-swapper-linux reset --yes` clears app settings and caches but leaves
+keyring passwords alone.
 
-The app reports backing filesystems and warns about NTFS/FUSE game libraries.
-
-The package includes `.NET Runtime`, `SkiaSharp`, `HarfBuzzSharp`, `osslsigncode` (with OpenSSL, zstd, and zlib) for signature verification, plus license notices for read-only Lutris `pga.db` discovery (`SQLite-net`, `SQLitePCLRaw`, and `SourceGear.sqlite3`). Certificates remain app-local. See [verifier sources](Runtime/VERIFIER-SOURCES.md),
+The app also flags NTFS and FUSE game drives. The signature verifier,
+certificates, and third-party license notices stay bundled inside the app
+folder. See [verifier sources](Runtime/VERIFIER-SOURCES.md),
 [trust bundles](Runtime/trust/README.md) and [acknowledgements](Acknowledgements).
 
-For compilation and packaging, see [building from source](../docs/BUILDING.md).
+For building and packaging from source, see [building from source](../docs/BUILDING.md).

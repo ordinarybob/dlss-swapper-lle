@@ -1,13 +1,14 @@
 # LLE workflows
 
-These screenshots show the Windows v1.0.0 baseline interface (newer releases add custom tags, triage filters, batch restore, and the updated Linux desktop layout).
+These screenshots show the Windows v1.0.0 interface (newer releases add custom
+tags, filters, batch restore, and an updated Linux desktop layout).
 
 ## Ultra fast library scanning
 
 First library scan takes ~15 seconds for a 4,000-game Steam library, with cached
 reloads instantaneous. LLE reads launcher records and scans game folders in
-parallel. Adaptive Fast Scan checks known DLL locations; Deep Scan searches
-complete game folders and learns new locations.
+parallel. Fast Scan checks known DLL locations; Deep Scan searches complete game
+folders and learns new locations.
 
 ![LLE Games page showing Deep Scan, the live game count, right-click-enabled game cards, and the Steam Card size selector](images/workflow-game-library.png)
 
@@ -34,17 +35,17 @@ and working folders can be set separately for each game.
 ## One-click update-all and Streamline batch selection
 
 Select the latest versions for every detected DLL type at once, choose a
-Streamline SDK release, and apply those selections to multiple games
-simultaneously. Files already current are skipped; the result report lists
-changes and failures for each game.
+Streamline release, and apply those selections to multiple games at once. Files
+already current are skipped; the result report lists changes and failures for
+each game.
 
 ![LLE v1.0.0 batch picker with DLSS v310.9.1 and Streamline v2.14.1 selected for 41 games (newer releases also add Tags and Restore backups to the batch bar)](images/workflow-game-updates.png)
 
 ## Streamline package library
 
-Choose and download an NVIDIA Streamline SDK release. Use its component DLLs
-to upgrade or downgrade the existing Streamline files in one or several games.
+Choose and download an NVIDIA Streamline release. Use its files to upgrade or
+downgrade the existing Streamline files in one or several games.
 
-![Streamline Library showing eight SDK releases available to download](images/workflow-streamline-library.png)
+![Streamline Library showing eight releases available to download](images/workflow-streamline-library.png)
 
 [Native Linux desktop and CLI](../linux/README.md) · [Overview](../README.md) · [LLE features](FEATURE_CLUSTERS.md)

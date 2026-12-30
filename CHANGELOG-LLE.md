@@ -38,19 +38,19 @@ Reliability and bug-fix release for Linux desktop startups, Windows NVIDIA prese
 
 ## V1.0.3
 
-Adds custom game tags, batch tagging, library triage filters, batch backup restore, Steam launch-option preset syncing on Linux, and a Windows installer.
+Adds custom game tags, batch tagging, library filters, batch backup restore, Steam launch-option preset syncing on Linux, and a Windows installer.
 
 ### Highlights
 
 - **Custom tags and batch tagging (Windows & Linux).** Add your own tags to individual games or tag many games at once from the batch bar, sort your library by tag, and filter by one or more tags or untagged games.
-- **Library triage filters (Windows & Linux).** Filter large libraries down to games with updates available, games with active backups, or specific upscaler technologies (DLSS, DLSS Frame Generation, DLSS Ray Reconstruction, FSR 3.1, XeSS, and Streamline), with a one-click clear button.
+- **Library filters (Windows & Linux).** Filter large libraries down to games with updates available, games with active backups, or specific upscaler technologies (DLSS, DLSS Frame Generation, DLSS Ray Reconstruction, FSR 3.1, XeSS, and Streamline), with a one-click clear button.
 - **Batch restore in the desktop app (Windows & Linux).** Restore original DLL and Streamline backups across multiple selected games at once with confirmation, history logging, and a per-game summary.
 - **Faster Windows startup and offline handling.** NVIDIA driver profiles now load in the background instead of stalling startup, and offline catalog checks time out after 15 seconds instead of hanging.
 - **Steam launch-option preset sync on Linux.** Sync your DLSS preset overrides directly into Steam launch options while preserving your existing wrappers and arguments (such as `mangohud` or `gamemoderun`), with automatic backups and a safety check when Steam is running.
 - **Proton, Wine, and Bottles NGX model discovery on Linux.** Automatically finds NVIDIA NGX models inside Proton, Wine, and Bottles prefixes for import.
 - **Expanded Linux terminal commands.** Added terminal commands for managing tags, filtering operations by tag, adding/removing Lutris and Bottles folders, syncing Steam presets, and refreshing or importing DLL catalogs.
 - **Windows installer download.** Releases now include a standard Windows installer alongside the Windows portable ZIP and Linux archive.
-- **Dependency security update.** Updated `YamlDotNet` to `18.1.2` to pick up the upstream security fix.
+- **Dependency security update.** Updated a third-party configuration library to include an upstream security fix.
 
 ## V1.0.2
 
