@@ -1,0 +1,1 @@
+NuGet: [https://www.nuget.org/packages/Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2) (referenced as PrivateAssets="all" in the Windows project).

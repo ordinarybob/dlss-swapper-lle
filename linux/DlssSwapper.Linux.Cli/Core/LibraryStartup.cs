@@ -25,6 +25,16 @@ public static class LibraryStartup
         return catalog;
     }
 
+    internal static DllCatalog LoadVerifiedCatalog(string catalogPath, string fallbackCatalogPath)
+    {
+        if (!TryLoadVerifiedWithFreshness(catalogPath, fallbackCatalogPath, out var catalog, out var errorMessage))
+        {
+            throw new InvalidDataException(errorMessage ?? "Neither DLL catalog could be loaded.");
+        }
+
+        return catalog;
+    }
+
     // Loading must not create defaults on disk or replace unreadable user data.
     public static LibraryStartupResult Load(string catalogPath, LibraryStateStore stateStore,
         string? fallbackCatalogPath = null, bool verifySignature = false)

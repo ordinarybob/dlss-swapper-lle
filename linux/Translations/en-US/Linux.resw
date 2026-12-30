@@ -18,7 +18,6 @@
   <data name="Linux_BatchUpdateWindow_14" xml:space="preserve"><value>Stopping after the current file operation. Completed updates are kept.</value></data>
   <data name="Linux_BatchUpdateWindow_15" xml:space="preserve"><value>No Streamline components found in the selected games.</value></data>
   <data name="Linux_BatchUpdateWindow_16" xml:space="preserve"><value>Select components. Partial sets are not recommended because they can mix incompatible SDK versions.</value></data>
-  <data name="Linux_BatchUpdateWindow_17" xml:space="preserve"><value>Only installed files are updated. First originals are kept. NVIDIA preset controls are unavailable in this Linux app.</value></data>
   <data name="Linux_BatchUpdateWindow_18" xml:space="preserve"><value>Select latest detected DLL versions</value></data>
   <data name="Linux_BatchUpdateWindow_19" xml:space="preserve"><value>Batch update — {0} games</value></data>
   <data name="Linux_BatchUpdateWindow_20" xml:space="preserve"><value>View / save report</value></data>
@@ -156,7 +155,7 @@ No skips setup. Remembering Yes opens setup automatically on future imports.</va
   <data name="Linux_NgxModelImportWindow_144" xml:space="preserve"><value>Select NVIDIA model versions to download and import into the Library. Driver files and games are not changed.</value></data>
   <data name="Linux_NgxModelImportWindow_145" xml:space="preserve"><value>Fetching NVIDIA model versions…</value></data>
   <data name="Linux_NgxModelImportWindow_146" xml:space="preserve"><value>Import selected</value></data>
-  <data name="Linux_NgxModelImportWindow_147" xml:space="preserve"><value>Scanning configured NVIDIA model cache…</value></data>
+  <data name="Linux_NgxModelImportWindow_147" xml:space="preserve"><value>Scanning NVIDIA, Proton, Wine, and Bottles model caches…</value></data>
   <data name="Linux_OperationReportWindow_148" xml:space="preserve"><value>Could not save report: {0}</value></data>
   <data name="Linux_OperationReportWindow_149" xml:space="preserve"><value>Report saved.</value></data>
   <data name="Linux_OperationReportWindow_150" xml:space="preserve"><value>Save operation report</value></data>
@@ -272,9 +271,6 @@ Files changed successfully, but history could not be saved: {0}</value></data>
   <data name="Linux_Xaml_53" xml:space="preserve"><value>Restore original DLLs…</value></data>
   <data name="Linux_Xaml_54" xml:space="preserve"><value>Choose DLL versions…</value></data>
   <data name="Linux_Xaml_55" xml:space="preserve"><value>Streamline (experimental)</value></data>
-  <data name="Linux_Xaml_56" xml:space="preserve"><value>Inspect components</value></data>
-  <data name="Linux_Xaml_57" xml:space="preserve"><value>Update from local production folder</value></data>
-  <data name="Linux_Xaml_58" xml:space="preserve"><value>Restore originals</value></data>
   <data name="Linux_Xaml_59" xml:space="preserve"><value>Batch update</value></data>
   <data name="Linux_Xaml_60" xml:space="preserve"><value>Choose launcher</value></data>
   <data name="Linux_Xaml_61" xml:space="preserve"><value>More than one launcher knows about this installation. Choose which launcher should start it using its saved game settings.</value></data>
@@ -650,7 +646,6 @@ Files changed successfully, but history could not be saved: {0}</value></data>
   <data name="Linux_GuiRemainingFastScan" xml:space="preserve"><value>Fast Scan</value></data>
   <data name="Linux_GuiRemainingScan" xml:space="preserve"><value>Scan</value></data>
   <data name="Linux_GuiRemainingTrustedCatalog" xml:space="preserve"><value>Trusted catalog match</value></data>
-  <data name="Linux_NvidiaControlsUnavailable" xml:space="preserve"><value>NVIDIA driver-profile presets, DLSS indicators and DLSS logging controls from the Windows app are unavailable here. DLL and Streamline updates are unaffected.</value></data>
   <data name="Linux_PlanRescan" xml:space="preserve"><value>Scan the game again before updating; these are last-known files.</value></data>
   <data name="Linux_OperationCurrent" xml:space="preserve"><value>Already current.</value></data>
   <data name="Linux_PlanUpdate" xml:space="preserve"><value>Update to {0}.</value></data>

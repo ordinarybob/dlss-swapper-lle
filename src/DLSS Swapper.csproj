@@ -429,10 +429,42 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Translations\**\*.resw">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+
+  <Target Name="IncludeWin32SkiaNotices"
+          DependsOnTargets="ResolvePackageAssets"
+          BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems;GetCopyToPublishDirectoryItems"
+          Condition="'$(NuGetPackageRoot)' != ''">
+    <PropertyGroup>
+      <_NuGetRoot>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))</_NuGetRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SkiaWinPkgAssets Include="@(RuntimeTargetsCopyLocalItems);@(NativeCopyLocalItems);@(RuntimeCopyLocalItems)"
+                         Condition="'%(NuGetPackageId)' == 'SkiaSharp.NativeAssets.Win32'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_SkiaWinVersionRaw>@(_SkiaWinPkgAssets->'%(NuGetPackageVersion)', ';')</_SkiaWinVersionRaw>
+      <_SkiaWinVersion>$(_SkiaWinVersionRaw)</_SkiaWinVersion>
+      <_SkiaWinVersion Condition="$(_SkiaWinVersionRaw.Contains(';'))">$(_SkiaWinVersionRaw.Substring(0, $(_SkiaWinVersionRaw.IndexOf(';'))))</_SkiaWinVersion>
+      <_SkiaWinPkgDir Condition="'$(_SkiaWinVersion)' != '' and Exists('$(_NuGetRoot)skiasharp.nativeassets.win32/$(_SkiaWinVersion)')">$(_NuGetRoot)skiasharp.nativeassets.win32/$(_SkiaWinVersion)/</_SkiaWinPkgDir>
+      <_SkiaWinDirs Condition="'$(_SkiaWinPkgDir)' == '' and Exists('$(_NuGetRoot)skiasharp.nativeassets.win32')">$([System.IO.Directory]::GetDirectories('$(_NuGetRoot)skiasharp.nativeassets.win32'))</_SkiaWinDirs>
+      <_SkiaWinPkgDir Condition="'$(_SkiaWinPkgDir)' == '' and '$(_SkiaWinDirs)' != '' and $(_SkiaWinDirs.Contains(';'))">$(_SkiaWinDirs.Substring(0, $(_SkiaWinDirs.IndexOf(';'))))</_SkiaWinPkgDir>
+      <_SkiaWinPkgDir Condition="'$(_SkiaWinPkgDir)' == '' and '$(_SkiaWinDirs)' != ''">$(_SkiaWinDirs)</_SkiaWinPkgDir>
+      <_SkiaWinPkgDir Condition="'$(_SkiaWinPkgDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(_SkiaWinPkgDir)'))</_SkiaWinPkgDir>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_SkiaWinPkgDir)' != ''">
+      <_SkiaWinThirdParty Include="$(_SkiaWinPkgDir)THIRD-PARTY-NOTICES.txt" Condition="Exists('$(_SkiaWinPkgDir)THIRD-PARTY-NOTICES.txt')" />
+      <_SkiaWinThirdParty Include="$(_SkiaWinPkgDir)THIRD-PARTY-NOTICES.TXT" Condition="'@(_SkiaWinThirdParty)' == '' and Exists('$(_SkiaWinPkgDir)THIRD-PARTY-NOTICES.TXT')" />
+      <_SkiaWinThirdParty Include="$(_SkiaWinPkgDir)third-party-notices.txt" Condition="'@(_SkiaWinThirdParty)' == '' and Exists('$(_SkiaWinPkgDir)third-party-notices.txt')" />
+      <_SkiaWinThirdPartyOther Include="$(_SkiaWinPkgDir)THIRD-PARTY-NOTICES*" Exclude="$(_SkiaWinPkgDir)THIRD-PARTY-NOTICES.txt;$(_SkiaWinPkgDir)THIRD-PARTY-NOTICES.TXT;$(_SkiaWinPkgDir)third-party-notices.txt" Condition="'@(_SkiaWinThirdParty)' == ''" />
+      <Content Include="@(_SkiaWinThirdParty)" Link="Acknowledgements/SkiaSharp/third-party-notices.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <Content Include="@(_SkiaWinThirdPartyOther)" Link="Acknowledgements/SkiaSharp/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 
   <Import Project="CopyPriFile.targets" />
 

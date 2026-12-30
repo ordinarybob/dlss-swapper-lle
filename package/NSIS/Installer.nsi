@@ -16,6 +16,7 @@ OutFile "installer.exe"
 Var UninstLog
 
 Var DEFAULT_INSTALL_PATH
+Var IS_ADMIN
 
 !macro NormalizeInstDir
   StrLen $2 $INSTDIR
@@ -89,8 +90,10 @@ Function .onInit
   UserInfo::GetAccountType
   Pop $0
   ${If} $0 == "Admin"
+    StrCpy $IS_ADMIN "1"
     SetShellVarContext all
   ${Else}
+    StrCpy $IS_ADMIN "0"
     SetShellVarContext current
   ${EndIf}
 
@@ -126,8 +129,10 @@ Function un.onInit
   UserInfo::GetAccountType
   Pop $0
   ${If} $0 == "Admin"
+    StrCpy $IS_ADMIN "1"
     SetShellVarContext all
   ${Else}
+    StrCpy $IS_ADMIN "0"
     SetShellVarContext current
   ${EndIf}
 
@@ -151,9 +156,16 @@ Function .onVerifyInstDir
 FunctionEnd
 
 ; Block installing over a portable folder (StoredData present, or existing app without uninstall.log)
-; before entering the InstFiles page so interactive users can pick a separate folder safely.
+; before adjusting the folder name or entering the InstFiles page.
 Function OnDirectoryPageLeave
   !insertmacro NormalizeInstDir
+
+  IfFileExists "$INSTDIR\StoredData\*.*" PortableBlocked 0
+  IfFileExists "$INSTDIR\StoredData" PortableBlocked 0
+  IfFileExists "$INSTDIR\DLSS Swapper LLE.exe" 0 CheckDlssDirName
+    IfFileExists "$INSTDIR\${UninstLog}" CheckDlssDirName UnmanagedBlocked
+
+  CheckDlssDirName:
   ${StrContains} $0 "dlss" $INSTDIR
   ${If} $0 == ""
     !insertmacro EnsureDlssInstallDir
@@ -229,6 +241,18 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) DLSS Swapper contributors"
 ; Main installation section — all safety guards run BEFORE creating $INSTDIR or touching uninstall.log.
 Section
 
+  !insertmacro NormalizeInstDir
+
+  ; Check target directory for portable StoredData or unmanaged app BEFORE appending "\DLSS Swapper LLE".
+  IfFileExists "$INSTDIR\StoredData\*.*" BlockPortableData 0
+  IfFileExists "$INSTDIR\StoredData" BlockPortableData 0
+  IfFileExists "$INSTDIR\DLSS Swapper LLE.exe" 0 EnforceSafeName
+    IfFileExists "$INSTDIR\${UninstLog}" EnforceSafeName 0
+      MessageBox MB_OK|MB_ICONSTOP 'Cannot install into "$INSTDIR" because it contains an existing portable or unmanaged copy of DLSS Swapper LLE (missing ${UninstLog}).$\r$\n$\r$\nPlease choose a separate installation directory.' /SD IDOK
+      SetErrorLevel 3
+      Quit
+
+  EnforceSafeName:
   ; Enforce "dlss" path safety even on silent /S /D=... installs.
   !insertmacro EnsureDlssInstallDir
 
@@ -294,6 +318,11 @@ Section
 
   ; Create Start Menu shortcut
   CreateShortcut "$SMPROGRAMS\DLSS Swapper LLE.lnk" "$INSTDIR\DLSS Swapper LLE.exe"
+
+  ; Remove any stale pre-v1.0.4 per-user uninstall entry on elevated all-users installs.
+  ${If} $IS_ADMIN == "1"
+    DeleteRegKey HKCU "${UNINST_KEY}"
+  ${EndIf}
 
   WriteRegStr SHCTX "${UNINST_KEY}" "DisplayName" "DLSS Swapper LLE"
   WriteRegStr SHCTX "${UNINST_KEY}" "DisplayVersion" "1.0.6"

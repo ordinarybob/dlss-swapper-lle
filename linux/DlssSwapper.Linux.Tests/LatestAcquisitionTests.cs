@@ -31,4 +31,22 @@ public sealed class LatestAcquisitionTests
         Assert.Contains(debug.Md5[..8], summary, StringComparison.Ordinal);
         Assert.StartsWith("No new files", LibraryDownloadWorkflow.Describe([new(debug, LibraryDownloadStatus.Cached)]), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void LatestSelection_UsesFsr31InternalNameOrdering()
+    {
+        var dx12Older = new DllCatalogEntry(
+            DllType.Fsr31Dx12, "1.0.2.38022", 281474976879750UL, new string('1', 32), new string('2', 32),
+            new Uri("https://example.invalid/fsr312.zip"), 1, 1, true, false, InternalName: "3.1.2");
+        var dx12Newer = new DllCatalogEntry(
+            DllType.Fsr31Dx12, "1.0.1.41314", 281474976817506UL, new string('3', 32), new string('4', 32),
+            new Uri("https://example.invalid/fsr314.zip"), 1, 1, true, false, InternalName: "3.1.4");
+        var vkOlder = dx12Older with { Type = DllType.Fsr31Vulkan, Md5 = new string('5', 32), ZipMd5 = new string('6', 32) };
+        var vkNewer = dx12Newer with { Type = DllType.Fsr31Vulkan, Md5 = new string('7', 32), ZipMd5 = new string('8', 32) };
+
+        var selected = LibraryDownloadWorkflow.SelectLatestEligible([dx12Older, dx12Newer, vkOlder, vkNewer]);
+        Assert.Equal(2, selected.Count);
+        Assert.Contains(dx12Newer, selected);
+        Assert.Contains(vkNewer, selected);
+    }
 }

@@ -693,11 +693,6 @@
                             Grid.Row="1"
                             Style="{StaticResource HeaderCommandLabelStyle}"
                             Text="{x:Bind ViewModel.TranslationProperties.SelectGamesText, Mode=OneWay}" />
-                        <FontIcon
-                            Grid.Row="2"
-                            FontSize="8"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Glyph="&#xE70D;" />
                     </Grid>
                 </Button>
 

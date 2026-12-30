@@ -40,17 +40,22 @@ public sealed class SteamLaunchOptionsSyncTests
     }
 
     [Theory]
-    [InlineData("DXVK_NVAPI_DRS_SETTINGS=\"OLD_KEY=1,OTHER=2\" mangohud %command%")]
-    [InlineData("DXVK_NVAPI_DRS_SETTINGS=OLD_KEY=1 mangohud %command%")]
-    [InlineData("DXVK_NVAPI_DRS_SETTINGS='OLD_KEY=1,OTHER=2' mangohud %command%")]
+    [InlineData("DXVK_NVAPI_DRS_SETTINGS=\"NGX_DLSS_RR_OVERRIDE=on,NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION=render_preset_a,CUSTOM_KEY=1,OTHER=2\" mangohud %command%")]
+    [InlineData("DXVK_NVAPI_DRS_SETTINGS=CUSTOM_KEY=1,OTHER=2 mangohud %command%")]
+    [InlineData("DXVK_NVAPI_DRS_SETTINGS='NGX_DLSS_RR_OVERRIDE=on,CUSTOM_KEY=1,OTHER=2' mangohud %command%")]
     public void MergeLaunchOptions_ReplacesExistingQuotedUnquotedAndSingleQuotedDrs(string existing)
     {
         var preset = new DlssPresetSelection { RayReconstruction = "e" };
 
         var merged = SteamLaunchOptionsSync.MergeLaunchOptions(existing, preset);
 
-        Assert.Equal($"DXVK_NVAPI_DRS_SETTINGS=\"{PresetEDrs}\" mangohud %command%", merged);
-        Assert.DoesNotContain("OLD_KEY", merged, StringComparison.Ordinal);
+        Assert.Equal($"DXVK_NVAPI_DRS_SETTINGS=\"CUSTOM_KEY=1,OTHER=2,{PresetEDrs}\" mangohud %command%", merged);
+        Assert.DoesNotContain("render_preset_a", merged, StringComparison.Ordinal);
+        Assert.Contains("CUSTOM_KEY=1,OTHER=2", merged, StringComparison.Ordinal);
+
+        var cleared = SteamLaunchOptionsSync.MergeLaunchOptions(merged, null);
+        Assert.Equal("DXVK_NVAPI_DRS_SETTINGS=\"CUSTOM_KEY=1,OTHER=2\" mangohud %command%", cleared);
+        Assert.DoesNotContain("NGX_DLSS_RR_OVERRIDE", cleared, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -246,5 +251,17 @@ public sealed class SteamLaunchOptionsSyncTests
         var writtenText = File.ReadAllText(vdfPath);
         Assert.Contains(PresetKDrs, writtenText, StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateFiles(configDir, "*.tmp"));
+
+        // 4. A second modifying sync updates localconfig.vdf without overwriting the original pre-LLE .lle-bak.
+        state.GlobalDlssPresets = new DlssPresetSelection { SuperResolution = "j" };
+        var secondApply = SteamLaunchOptionsSync.Sync(
+            state,
+            steamGames,
+            dryRun: false,
+            isSteamRunning: () => false,
+            explicitLocalConfigPaths: [vdfPath]);
+        Assert.Equal(1, secondApply.FilesModified);
+        Assert.Contains("render_preset_j", File.ReadAllText(vdfPath), StringComparison.Ordinal);
+        Assert.Equal(originalBytes, File.ReadAllBytes(vdfPath + ".lle-bak"));
     }
 }

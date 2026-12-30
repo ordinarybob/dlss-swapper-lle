@@ -89,17 +89,23 @@ public static class SteamLaunchOptionsSync
     {
         var tokens = TokenizeLaunchOptions(existingLaunchOptions);
         var remaining = new List<string>(tokens.Count);
+        var existingDrsValues = new List<string>();
         foreach (var token in tokens)
         {
-            if (IsDrsSettingsToken(token))
+            if (TryExtractDrsValue(token, out var drsValue))
             {
+                if (!string.IsNullOrWhiteSpace(drsValue))
+                {
+                    existingDrsValues.Add(drsValue);
+                }
                 continue;
             }
 
             remaining.Add(token);
         }
 
-        var drs = LinuxDlssPresets.BuildDrsSettingsValue(effectivePresets);
+        var existingDrs = existingDrsValues.Count == 0 ? null : string.Join(',', existingDrsValues);
+        var drs = LinuxDlssPresets.MergeDrsSettings(existingDrs, effectivePresets);
         if (string.IsNullOrWhiteSpace(drs))
         {
             if (remaining.Count == 0
@@ -362,7 +368,10 @@ public static class SteamLaunchOptionsSync
                 }
 
                 var backupPath = path + BackupSuffix;
-                WriteBytesAtomically(backupPath, rawBytes);
+                if (!File.Exists(backupPath))
+                {
+                    WriteBytesAtomically(backupPath, rawBytes);
+                }
                 WriteBytesAtomically(path, encoding.GetBytes(updatedText));
                 filesModified++;
                 details.Add($"Updated {changedCount} app(s) in {path} (backup: {backupPath})");
@@ -728,7 +737,7 @@ public static class SteamLaunchOptionsSync
         return tokens;
     }
 
-    private static bool IsDrsSettingsToken(string token)
+    private static bool TryExtractDrsValue(string token, out string value)
     {
         var span = token.AsSpan();
         if (span.Length >= 2
@@ -738,9 +747,23 @@ public static class SteamLaunchOptionsSync
             span = span[1..^1];
         }
 
-        return span.StartsWith(
-            $"{LinuxDlssPresets.DrsSettingsEnvironmentVariable}=",
-            StringComparison.OrdinalIgnoreCase);
+        var prefix = $"{LinuxDlssPresets.DrsSettingsEnvironmentVariable}=";
+        if (!span.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            value = string.Empty;
+            return false;
+        }
+
+        var rawValue = span[prefix.Length..];
+        if (rawValue.Length >= 2
+            && ((rawValue[0] == '"' && rawValue[^1] == '"')
+                || (rawValue[0] == '\'' && rawValue[^1] == '\'')))
+        {
+            rawValue = rawValue[1..^1];
+        }
+
+        value = rawValue.ToString();
+        return true;
     }
 
     internal static string EscapeVdfString(string value)

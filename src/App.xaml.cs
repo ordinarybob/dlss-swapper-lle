@@ -238,18 +238,33 @@ public sealed partial class App : Application
             long installSize = 0;
             installSize += CalculateDirectorySize(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DLSS Swapper"));
 
-            using (var dlssSwapperRegistryKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\DLSS Swapper LLE", true))
+            const string uninstallSubKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DLSS Swapper LLE";
+            foreach (var root in new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser })
             {
-                var installLocation = dlssSwapperRegistryKey?.GetValue("InstallLocation") as string;
-                if (string.IsNullOrEmpty(installLocation) == false && Directory.Exists(installLocation) == true)
+                try
                 {
-                    installSize += CalculateDirectorySize(installLocation);
-                }
+                    using var dlssSwapperRegistryKey = root.OpenSubKey(uninstallSubKey, true);
+                    if (dlssSwapperRegistryKey is null)
+                    {
+                        continue;
+                    }
 
-                if (installSize > 0)
+                    var keyInstallSize = installSize;
+                    var installLocation = dlssSwapperRegistryKey.GetValue("InstallLocation") as string;
+                    if (string.IsNullOrEmpty(installLocation) == false && Directory.Exists(installLocation) == true)
+                    {
+                        keyInstallSize += CalculateDirectorySize(installLocation);
+                    }
+
+                    if (keyInstallSize > 0)
+                    {
+                        var installSizeKB = (int)(keyInstallSize / 1000);
+                        dlssSwapperRegistryKey.SetValue("EstimatedSize", installSizeKB, Microsoft.Win32.RegistryValueKind.DWord);
+                    }
+                }
+                catch (Exception err) when (err is UnauthorizedAccessException or System.Security.SecurityException)
                 {
-                    var installSizeKB = (int)(installSize / 1000);
-                    dlssSwapperRegistryKey?.SetValue("EstimatedSize", installSizeKB, Microsoft.Win32.RegistryValueKind.DWord);
+                    // Standard users cannot write HKLM uninstall metadata; skip without failing startup.
                 }
             }
         }

@@ -817,6 +817,8 @@ internal static class Program
             {
                 paths.AddRange(Directory.EnumerateDirectories(root));
             }
+
+            paths.AddRange(options.SteamRoots.Select(NormalizeExistingDirectory));
         }
         else
         {
@@ -970,14 +972,12 @@ internal static class Program
     private static DllCatalog LoadCatalog(CliOptions options, PersistentLibrary library)
     {
         var savedCatalog = Path.Combine(library.StateDirectory, "manifest.json");
-        var isCustomManifest = options.ManifestPath is not null;
-        var catalog = DllCatalog.Load(
-            !isCustomManifest && File.Exists(savedCatalog)
-                ? savedCatalog
-                : ResolveManifestPath(options),
-            verifySignature: !isCustomManifest);
+        var catalog = options.ManifestPath is not null
+            ? DllCatalog.Load(ResolveManifestPath(options), verifySignature: false)
+            : LibraryStartup.LoadVerifiedCatalog(savedCatalog, ResolveManifestPath(options));
         foreach (var entry in library.State.ImportedDlls ?? []) catalog.AddImported(entry);
-        // Keep CLI trust/debug defaults unchanged; GUI settings do not silently widen CLI eligibility.
+        // Catalog eligibility defaults remain unchanged here; catalog import applies GUI trust/debug flags,
+        // and update/streamline update read AllowUntrustedDlls for Authenticode signature checks.
         return catalog;
     }
 

@@ -221,7 +221,7 @@ public sealed class DllCatalog
                 .Where(entry => (Policy.AllowUntrusted || entry.IsSignatureValid) && (Policy.AllowDebug || !entry.IsDevFile)),
             type);
 
-    private static IOrderedEnumerable<DllCatalogEntry> OrderEntries(IEnumerable<DllCatalogEntry> entries, DllType type) =>
+    internal static IOrderedEnumerable<DllCatalogEntry> OrderEntries(IEnumerable<DllCatalogEntry> entries, DllType type) =>
         type is DllType.Fsr31Dx12 or DllType.Fsr31Vulkan
             ? entries
                 .OrderByDescending(entry => entry.InternalName ?? entry.Version, VersionTextComparer.Instance)

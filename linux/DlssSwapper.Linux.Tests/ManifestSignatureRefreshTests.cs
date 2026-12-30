@@ -89,4 +89,19 @@ public sealed class ManifestSignatureRefreshTests
         Assert.True(ManifestSignatureVerifier.TryGetSignatureDate(newerSigned, out var newerDate));
         Assert.True(newerDate > olderDate);
     }
+
+    [Fact]
+    public void LoadVerifiedCatalog_RefreshesOlderSavedManifestWithoutCreatingWhenAbsent()
+    {
+        using var temporary = new TemporaryDirectory("lle-sig-cli-refresh-");
+        var missingPath = Path.Combine(temporary.Path, "missing.json");
+        var bundled = LibraryStartup.LoadVerifiedCatalog(missingPath, StaticManifestPath);
+        Assert.NotEmpty(bundled.GetEntries());
+        Assert.False(File.Exists(missingPath));
+
+        var savedPath = Path.Combine(temporary.Path, "manifest.json");
+        File.WriteAllText(savedPath, "{invalid");
+        var refreshed = LibraryStartup.LoadVerifiedCatalog(savedPath, StaticManifestPath);
+        Assert.NotEmpty(refreshed.GetEntries());
+    }
 }

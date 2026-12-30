@@ -6,9 +6,9 @@ Built for large game collections, it also brings a redesigned
 Windows interface, parallel DLL updates and Streamline version management.
 
 **DLSS Swapper LLE** is forked from upstream **DLSS Swapper v1.2.5.0** with parity
-updates through **v1.2.8.0** (ECDSA-signed manifest verification, Epic Games Store v2
-& local artwork cache, Ubisoft Connect `uplay_install.state` fallback, DLSS Frame
-Generation Preset C, and MIT-licensed SkiaSharp).
+updates through **v1.2.8.0** (signed manifest verification, Epic Games Store v2
+& local artwork cache, Ubisoft Connect `uplay_install.state` fallback, and DLSS
+Frame Generation Preset C), plus MIT-licensed SkiaSharp for Windows cover resizing.
 
 [Releases](https://github.com/ordinarybob/dlss-swapper-lle/releases) ·
 [Complete feature list](docs/FEATURE_CLUSTERS.md) ·
@@ -53,15 +53,18 @@ Generation Preset C, and MIT-licensed SkiaSharp).
 - **One-click update-all, parallel batch updates, and batch restore.** Select
   the latest versions for all detected DLL types at once, or choose versions
   separately. Update or restore `.dlsss` (and Streamline) backups across several
-  games simultaneously, skip files already current, and copy or save per-game
-  results.
-- **Streamline version switching.** Download a chosen NVIDIA Streamline SDK
+  games simultaneously and skip files already current. Windows batch updates and
+  Linux batch reports can copy or save per-game results; Windows batch restore
+  copies results to the clipboard, and lets you opt in to restoring Streamline
+  backups (Linux restores detected Streamline backups automatically).
+- **Streamline version switching (experimental).** Download a chosen NVIDIA Streamline SDK
   release and use it to replace existing component DLLs in one or several games.
   Compare current and replacement versions before upgrading or downgrading;
   restore original files or recover interrupted updates.
 - **Automatic game covers and shared caching.** Find cover images for manually
-  added games and reuse covers already downloaded by Steam or LLE. Windows
-  portable copies can reuse a shared cover cache on the game-library drive.
+  added games and reuse covers already downloaded by Steam or LLE. On Windows,
+  copies running from a non-system drive with a root-level `SteamLibrary` folder
+  can reuse a shared cover cache on that drive.
 
 ![DLSS Swapper LLE on Windows: default list view on the left and grid view on the right](docs/images/windows-main.png)
 
@@ -80,24 +83,37 @@ All packages include the .NET runtime. Extract the Windows ZIP and run
 `DLSS Swapper LLE.exe` (or run the Windows installer); extract the Linux archive
 and run `./dlss-swapper-linux-gui` or `./dlss-swapper-linux --help`.
 
+On Windows, the portable ZIP stores its library and settings inside a
+`StoredData` folder next to the app, while the installer uses
+`%LOCALAPPDATA%\DLSS Swapper` (the same folder used by regular DLSS Swapper).
+The installer refuses to overwrite an existing portable folder or `StoredData`
+library so your portable files stay safe. Uninstalling asks before deleting
+shared `%LOCALAPPDATA%\DLSS Swapper` data (defaulting to **No**) and always
+keeps it during silent uninstalls.
+
 ## Using LLE's workflows
 
-1. Start LLE. Enable the **HDD** option if your games are on a mechanical hard
-   drive; leave it off for SSD or NVMe storage. LLE discovers installed games
-   from enabled launchers and scans their folders for supported DLLs.
-2. Use **Add Games → Add multiple game folders** to select individual game
-   folders together, or **Add a multi-game directory** to import the game folders
-   immediately inside a parent directory.
+1. Start LLE. On Windows, the HDD option is shown on first launch (turn it on if
+   your games are on a mechanical hard drive; leave it off for SSD or NVMe
+   storage—you can fine-tune limits later in Settings). LLE discovers installed
+   games from enabled launchers and scans their folders for supported DLLs.
+2. Use **Add Games** to select multiple individual game folders at once, or add a
+   parent directory containing several games (labelled **Add multiple game
+   folders** / **Add a multi-game directory** on Windows).
 3. After import, choose **Yes** for launch setup to scan the added games and
    preselect suggested executables. Review or change any selection, then
    **Save and close** saves the whole batch. Choose **No** to finish importing
    without configuring game launching.
-4. For parallel updates, choose **Batch**, select the games and click
-   **Apply updates**. Choose versions
+4. Use **Edit tags…** on a game (or **Tags…** in the batch bar) to organize
+   libraries with custom tags, and use the filter menu to narrow games by updates
+   available, active backups, upscaler type, or tags.
+5. For parallel updates or restores, choose **Batch**, select the games, and
+   click **Apply updates** or **Restore backups**. For updates, choose versions
    individually or click **Update detected DLLs to latest**, then **Apply**.
-5. **Library → Streamline** lists historical SDK releases to download.
-   The game's **Streamline components** window lets you select a
-   release, compare its components and apply or restore them.
+6. **Library → Streamline** lists historical SDK releases to download. On
+   Windows, open a game's **Streamline components** window; on Linux, open Game
+   Details and choose **Streamline (experimental)** to compare components and
+   apply or restore them.
 
 Close affected games before replacing files and keep their `.dlsss` backups.
 Game updates, file verification and anti-cheat systems may reject modified DLLs.
@@ -107,7 +123,7 @@ Game updates, file verification and anti-cheat systems may reject modified DLLs.
 | Platform | Requirements | Discovery |
 | --- | --- | --- |
 | Windows x64 | Windows 10 build 19041 or newer | Steam, GOG, Epic Games Store (legacy + v2), Ubisoft Connect (with `uplay_install.state` fallback), EA App, Xbox App, Battle.net and manual imports |
-| Linux x64 | glibc 2.38 or newer and a desktop session for the GUI | Native/Flatpak Steam, Lutris, Bottles, Legendary/Heroic, Wine-prefix Epic (legacy + v2)/GOG/Ubisoft/EA/Battle.net and manual imports |
+| Linux x64 | glibc 2.38 or newer, a desktop session for the GUI, and [desktop libraries](linux/README.md#install-and-start) | Native/Flatpak Steam, Lutris, Bottles, Legendary/Heroic, Wine-prefix Epic (legacy + v2)/GOG/Ubisoft/EA/Battle.net and manual imports |
 
 Linux signature verification checks cryptographic chains offline (`-ignore-crl`)
 against the bundled root snapshot and falls back to system `osslsigncode` if the
@@ -119,9 +135,10 @@ See the [Linux guide](linux/README.md) for dependencies, launcher setup, and
 
 ## Release policy
 
-LLE includes optional GitHub release notifications (checks `ordinarybob/dlss-swapper-lle`
-and opens the release page in your browser; never auto-downloads or executes binaries)
-and can be disabled in Settings. There is no ongoing support commitment.
+By default, LLE checks GitHub (`ordinarybob/dlss-swapper-lle`) on startup for
+newer releases and opens the release page in your browser if you click the
+banner; it never auto-downloads or executes binaries, and startup checks can be
+turned off in Settings. There is no ongoing support commitment.
 See [security and safe use](SECURITY.md).
 
 ## Credits and license

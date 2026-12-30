@@ -34,7 +34,7 @@ goto :end
 echo.
 echo.
 echo ERROR: Failed with error code %errorlevel%.
-cd %initial_directory% > NUL 2>&1
+cd "%initial_directory%" > NUL 2>&1
 exit /b %errorlevel%
 
 :end

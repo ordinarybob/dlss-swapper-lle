@@ -1,0 +1,1 @@
+GitHub: [https://github.com/ValveResourceFormat/ValveKeyValue](https://github.com/ValveResourceFormat/ValveKeyValue)

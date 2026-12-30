@@ -14,7 +14,7 @@ echo.
 DEL NSIS\installer.exe > NUL 2>&1
 DEL NSIS\FileList.nsh > NUL 2>&1
 
-pwsh.exe .\NSIS\create_nsh_file_list.ps1 || goto :error
+pwsh.exe -ExecutionPolicy Bypass -File .\NSIS\create_nsh_file_list.ps1 || goto :error
 
 makensis.exe NSIS\Installer.nsi || goto :error
  
@@ -26,7 +26,7 @@ goto :end
 echo.
 echo.
 echo ERROR: Failed with error code %errorlevel%.
-cd %initial_directory% > NUL 2>&1
+cd "%initial_directory%" > NUL 2>&1
 exit /b %errorlevel%
 
 :end

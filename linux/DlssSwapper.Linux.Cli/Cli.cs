@@ -833,7 +833,13 @@ internal static class CliHelp
               state [show]
               state (add-game|remove-game|add-steam-root|remove-steam-root) PATH
               state (add-pattern|remove-pattern) PATTERN
-              state restore-steam
+              state (add-provider-prefix|remove-provider-prefix) PATH
+              state (add-legendary-config|remove-legendary-config) PATH
+              state (add-heroic-config|remove-heroic-config) PATH
+              state set-heroic-executable PATH
+              state clear-heroic-executable
+              state (add-lutris-dir|remove-lutris-dir|add-bottles-dir|remove-bottles-dir) PATH
+              state (restore-steam|restore-providers)
               preset show <game|global>
               preset set <game|global> [--sr VAL] [--rr VAL] [--fg VAL]
               preset clear <game|global>
@@ -843,11 +849,14 @@ internal static class CliHelp
               tag list [--json]
               tag show (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all | PATH)
                        [--steam-root PATH ...] [--json]
-              tag add (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all) TAG ...
+              tag add (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all)
+                      [--steam-root PATH ...] TAG ...
               tag add PATH TAG ...
-              tag remove (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all) TAG ...
+              tag remove (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all)
+                         [--steam-root PATH ...] TAG ...
               tag remove PATH TAG ...
               tag clear (--app-id ID ... | --path PATH ... | --root PATH ... | --tag TAG ... | --all | PATH)
+                        [--steam-root PATH ...]
               reset --yes
               scan [--app-id ID ...] [--path PATH ...] [--root PATH ...] [--tag TAG ...] [--all]
                    [--steam-root PATH ...] [--manifest PATH]

@@ -50,6 +50,7 @@ Adds custom game tags, batch tagging, library triage filters, batch backup resto
 - **Proton, Wine, and Bottles NGX model discovery on Linux.** Automatically finds NVIDIA NGX models inside Proton, Wine, and Bottles prefixes for import.
 - **Expanded Linux terminal commands.** Added terminal commands for managing tags, filtering operations by tag, adding/removing Lutris and Bottles folders, syncing Steam presets, and refreshing or importing DLL catalogs.
 - **Windows installer download.** Releases now include a standard Windows installer alongside the Windows portable ZIP and Linux archive.
+- **Dependency security update.** Updated `YamlDotNet` to `18.1.2` to pick up the upstream security fix.
 
 ## V1.0.2
 
@@ -59,11 +60,11 @@ Brings upstream DLSS Swapper 1.2.7–1.2.8 catalog and launcher improvements tog
 
 - **Verified DLL catalog & latest bundled manifest.** Downloaded and local DLL catalogs are now cryptographically verified before use, and the bundled offline catalog is updated through DLSS 310.9.16.0.
 - **Epic Games Store v2 and Ubisoft Connect support (Windows & Linux).** Recognizes the newer Epic Games Launcher format and cached game artwork, and recovers Ubisoft Connect game titles even when launcher cache files are missing.
-- **DLSS Frame Generation Preset C.** Adds Preset C and improved "Always use latest" preset labels on Windows.
+- **DLSS Frame Generation Preset C.** Adds Preset C and improved "NVIDIA recommended" preset labels on Windows.
 - **Linux DLSS preset overrides.** Set global or per-game DLSS Super Resolution, Ray Reconstruction, and Frame Generation presets on Linux—applied automatically to Wine/Proton/launcher starts and ready to copy as Steam launch options, with both desktop and terminal controls.
 - **Linux Lutris and Bottles auto-discovery.** Automatically finds and launches games from native and Flatpak Lutris and Bottles installs, with cover art and custom directory support.
 - **Update notifications (Windows & Linux).** Checks GitHub Releases for newer LLE versions with a dismissible banner, a manual check button in Settings, and an option to disable startup checks.
-- **Smaller Windows download.** Removed accidentally bundled debug symbols from the Windows portable archive, reducing its download size by ~26 MB.
+- **Debug symbols excluded from Windows packages.** Stopped debug symbol files from shipping in the Windows portable archive (avoiding ~26 MB of extra bloat compared to an unstripped build).
 
 ## V1.0.1
 
@@ -76,7 +77,7 @@ Stability, security, and performance polish across Windows and Linux.
 - **Smoother Linux desktop and CLI.** Virtualized large game lists and cover caches for lower memory use, fixed bundled signature verification out of the box, improved single-instance window activation, and made settings save immediately.
 - **Cleaner Steam and launcher handling.** Improved executable detection for manual games, safer cached game cleanup when launchers are unavailable, and better handling of large game executable resources.
 
-## V1
+## V1.0.0
 
 ### Ultra fast library scanning and parsing
 
@@ -84,7 +85,7 @@ Stability, security, and performance polish across Windows and Linux.
 - Adaptive Fast Scan checks known DLL locations; Deep Scan searches complete game folders and learns new locations.
 - Adjustable numbers of simultaneous game scans, cover loads and game updates, plus the number of entries added to the screen together. HDD mode reduces simultaneous scans and cover loads for mechanical drives.
 - Finds installed games when Steam library indexes are missing or outdated and retains cached entries when a launcher is unavailable.
-- Finds covers for manually added games and reuses images already cached by Steam or LLE.
+- Finds covers for manually added games and reuses images already cached by Steam or LLE. Windows portable copies can share a cover cache on the game-library drive.
 
 ### Native Linux support
 
@@ -97,3 +98,26 @@ Stability, security, and performance polish across Windows and Linux.
 
 - Import all games inside a parent folder or select several game folders in one operation.
 - Skip duplicate library entries and scan the imported games for supported DLLs.
+
+### Automatic executable detection and batch launch setup
+
+- After import, choose launch setup to scan all added games for executables.
+- Review and change suggestions in one window, set per-game launch arguments and working folders, then save the whole batch.
+
+### Redesigned interface and game actions
+
+- Vertical navigation, grouped toolbars, resizable cover cards and dialogs that fit smaller windows.
+- Sort games by name or DLSS version and access update-all from a game's right-click menu.
+- Remove several games from the library at once; excluded launcher games stay hidden after a rescan.
+
+### One-click update-all, parallel batch updates, and Streamline
+
+- Select the latest versions for all detected DLL types at once and update several games simultaneously. Skip files already current and copy or save per-game results. Windows preset changes check for matching DLSS components and NVIDIA driver profiles.
+- Download a selected Streamline SDK release, compare current and replacement component versions, then upgrade or downgrade one or several games. Restore original files or recover interrupted updates.
+- Combined Windows Library progress bar shows simultaneous downloads, with percentage and received/total size.
+
+### Credits
+
+Based on [DLSS Swapper v1.2.5.0](https://github.com/beeradmoore/dlss-swapper/releases/tag/v1.2.5.0), with selected fixes, DLL catalog updates and translations from later upstream releases.
+The batch-selection foundation comes from RafaelHGOliveira's
+[PR #913](https://github.com/beeradmoore/dlss-swapper/pull/913).

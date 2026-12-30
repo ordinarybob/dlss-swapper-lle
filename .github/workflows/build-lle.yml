@@ -29,6 +29,23 @@ jobs:
           $ver = ($line -replace '^\s*set\s+app_version=', '').Trim()
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
+          # Confirm version stamps stay aligned across projects, manifest, and installer.
+          $checks = @(
+            @{ Path = 'src/DLSS Swapper.csproj'; Pattern = "<Version>$([regex]::Escape($ver))</Version>" },
+            @{ Path = 'src/app.manifest'; Pattern = "version=`"$([regex]::Escape($ver))\.0`"" },
+            @{ Path = 'linux/DlssSwapper.Linux.Cli/DlssSwapper.Linux.Cli.csproj'; Pattern = "<Version>$([regex]::Escape($ver))</Version>" },
+            @{ Path = 'linux/DlssSwapper.Linux.Gui/DlssSwapper.Linux.Gui.csproj'; Pattern = "<Version>$([regex]::Escape($ver))</Version>" },
+            @{ Path = 'package/NSIS/Installer.nsi'; Pattern = "!define MUI_VERSION `"$([regex]::Escape($ver))`"" },
+            @{ Path = 'package/NSIS/Installer.nsi'; Pattern = "VIProductVersion `"$([regex]::Escape($ver))\.0`"" },
+            @{ Path = 'package/NSIS/Installer.nsi'; Pattern = "`"DisplayVersion`" `"$([regex]::Escape($ver))`"" }
+          )
+          foreach ($check in $checks) {
+            $text = Get-Content -LiteralPath $check.Path -Raw
+            if ($text -notmatch $check.Pattern) {
+              throw "Version mismatch in $($check.Path): expected pattern $($check.Pattern) for app_version=$ver"
+            }
+          }
+
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -90,7 +107,7 @@ jobs:
             $names = $zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') }
             $pdbs = $names | Where-Object { $_ -like '*.pdb' }
             if ($pdbs) { throw "Unexpected PDB debug symbols in Windows portable archive: $($pdbs -join ', ')" }
-            foreach ($required in @('DLSS Swapper LLE.exe', 'libSkiaSharp.dll', 'e_sqlite3.dll', 'DlssSwapper.Shared.dll', 'Assets/dlss_g_presets.json')) {
+            foreach ($required in @('DLSS Swapper LLE.exe', 'libSkiaSharp.dll', 'e_sqlite3.dll', 'DlssSwapper.Shared.dll', 'Assets/dlss_g_presets.json', 'LICENSE', 'Acknowledgements/SkiaSharp/third-party-notices.txt')) {
               if ($names -notcontains $required) { throw "Missing required archive entry: $required" }
             }
             $presetEntry = $zip.Entries | Where-Object { $_.FullName.Replace('\', '/') -eq 'Assets/dlss_g_presets.json' } | Select-Object -First 1
@@ -107,6 +124,11 @@ jobs:
           $installerPdbs = Get-ChildItem -LiteralPath 'src/bin/publish/installer' -Recurse -Filter '*.pdb' -File -ErrorAction SilentlyContinue
           if ($installerPdbs) {
             throw "Unexpected PDB debug symbols in Windows installer publish output: $(($installerPdbs | ForEach-Object Name) -join ', ')"
+          }
+          foreach ($instRequired in @('src/bin/publish/installer/LICENSE', 'src/bin/publish/installer/Acknowledgements/SkiaSharp/third-party-notices.txt')) {
+            if (-not (Test-Path -LiteralPath $instRequired -PathType Leaf)) {
+              throw "Missing required file in Windows installer publish output: $instRequired"
+            }
           }
           $exePath = [IO.Path]::GetFullPath("package/Output/DLSS.Swapper-LLE-$env:APP_VERSION-windows-x64-installer.exe")
           if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
@@ -235,6 +257,14 @@ jobs:
             fi
           done
 
+          if [[ ! -s "$ROOT/app/CLI-README.md" ]]; then
+            echo "Missing CLI-README.md in Linux archive" >&2
+            exit 1
+          fi
+          if grep -qE '\]\((DlssSwapper\.Linux\.Cli/|Runtime/|\.\./docs/)' "$ROOT/app/README.md"; then
+            echo "Broken source-relative link found in packaged Linux README.md" >&2
+            exit 1
+          fi
           if grep -q '1\.0\.0' "$ROOT/app/README.md"; then
             echo "Stale 1.0.0 reference found in packaged Linux README.md" >&2
             exit 1

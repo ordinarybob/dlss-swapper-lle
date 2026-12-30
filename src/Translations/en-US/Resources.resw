@@ -300,7 +300,7 @@ To verify what preset is being used please enable the DLSS on-screen indicator.<
     <value>This title is not manually added and can't be removed.</value>
   </data>
   <data name="GamePage_ManuallyAdded_RemoveGameTemplate" xml:space="preserve">
-    <value>Are you sure you want to remove "{0}" from DLSS Swapper? This will not make any changes to DLSS files that have already been swapped.</value>
+    <value>Are you sure you want to remove "{0}" from DLSS Swapper LLE? Swapped DLLs stay as they are, but this also deletes any .dlsss backup files saved for this game.</value>
     <comment>{0} is the game name</comment>
   </data>
   <data name="GamePage_Discovered_RemoveGameTemplate" xml:space="preserve">
@@ -1007,7 +1007,7 @@ Because of this we recommend using caution for multiplayer games.</value>
     <value>DLLs are checked if they are trusted in Windows by validating the signature before being swapped into a game folder. If a DLL fails signature validation then it will not be used. It is recommended to keep this off.</value>
   </data>
   <data name="SettingsPage_AppliesOnlyToDllPickerNotLibrary" xml:space="preserve">
-    <value>This only applies to the DLL picker, not the library page.</value>
+    <value>This applies to the DLL picker and Streamline SDK selection/downloads, not the Library page.</value>
   </data>
   <data name="SettingsPage_BuildCommit" xml:space="preserve">
     <value>Build commit</value>
@@ -1286,7 +1286,7 @@ Because of this we recommend using caution for multiplayer games.</value>
     <value>Errors:</value>
   </data>
   <data name="GamesPage_Batch_Summary_NeedsAdminTemplate" xml:space="preserve">
-    <value>Games needing administrator access: {0}. Run DLSS Swapper as administrator and try again.</value>
+    <value>Games needing write access: {0}. Check folder permissions for those games and try again in DLSS Swapper LLE.</value>
   </data>
   <data name="GamesPage_Batch_Summary_PresetsApplied" xml:space="preserve">
     <value>Presets applied:</value>
@@ -1337,7 +1337,7 @@ Because of this we recommend using caution for multiplayer games.</value>
     <value>Select all</value>
   </data>
   <data name="GamesPage_SelectionMode_RemoveDescriptionTemplate" xml:space="preserve">
-    <value>Selected: {0}. Manually added: {1} (removed from DLSS Swapper and app-created cached data/backups are cleaned up). Automatically discovered: {2} (hidden from the normal Games view and recoverable with Restore excluded games and refresh). No game will be uninstalled.</value>
+    <value>Selected: {0}. Manually added: {1} (removed from DLSS Swapper LLE; existing .dlsss backups in the game folder are kept). Automatically discovered: {2} (hidden from the normal Games view and recoverable with Restore excluded games and refresh). No game will be uninstalled.</value>
     <comment>{0} is total selected, {1} is manually added, and {2} is automatically discovered</comment>
   </data>
   <data name="GamesPage_SelectionMode_RemoveTitleTemplate" xml:space="preserve">
@@ -1511,7 +1511,7 @@ Because of this we recommend using caution for multiplayer games.</value>
     <value>Reset and restart</value>
   </data>
   <data name="SettingsPage_ResetLocalDataDescription" xml:space="preserve">
-    <value>This permanently deletes all data stored by DLSS Swapper, including settings, discovered and manually added games, scan results, history, notes, favourites, hidden-game state, cached and custom covers, downloaded and imported DLLs, manifests, logs, temporary files, and saved proxy credentials.&#xD;&#xA;&#xD;&#xA;The app will close and restart at the first-run performance selector. Game installations and .dlsss backup files are not changed.</value>
+    <value>This permanently deletes all data stored by DLSS Swapper LLE, including settings, discovered and manually added games, scan results, history, notes, favourites, hidden-game state, custom tags, cached and custom covers, downloaded and imported DLLs, cached Streamline SDKs, manifests, logs, temporary files, and saved proxy credentials.&#xD;&#xA;&#xD;&#xA;The app will close and restart at the first-run performance selector. Game installations and .dlsss backup files are not changed.</value>
   </data>
   <data name="SettingsPage_ResetLocalDataFailureTemplate" xml:space="preserve">
     <value>DLSS Swapper could not start the reset process. No app data was deleted.&#xD;&#xA;&#xD;&#xA;{0}</value>

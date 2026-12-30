@@ -10,7 +10,11 @@ if (!$Dotnet) {
     $Dotnet = 'dotnet'
 }
 $output = if ($OutputPath) { [IO.Path]::GetFullPath($OutputPath) } else {
-    [IO.Path]::GetFullPath((Join-Path $repo 'package/Output/DLSS.Swapper-LLE-1.0.6-linux-x64.tar.gz'))
+    $configPath = Join-Path $repo 'package/config.cmd'
+    $versionLine = Get-Content -LiteralPath $configPath | Where-Object { $_ -match '^\s*set\s+app_version=(.+)$' } | Select-Object -First 1
+    if (-not $versionLine) { throw "Could not read app_version from $configPath" }
+    $appVersion = ($versionLine -replace '^\s*set\s+app_version=', '').Trim()
+    [IO.Path]::GetFullPath((Join-Path $repo "package/Output/DLSS.Swapper-LLE-$appVersion-linux-x64.tar.gz"))
 }
 $stageRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'obj'))
 $stage = Join-Path $stageRoot ('package-' + [Guid]::NewGuid().ToString('N'))
@@ -55,7 +59,16 @@ try {
             'dlss-swapper-linux', 'dlss-swapper-linux-gui')) {
         if (!(Test-Path -LiteralPath (Join-Path $package $asset) -PathType Leaf)) { throw "Missing $asset" }
     }
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination (Join-Path $package 'README.md')
+    $linuxReadme = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'README.md'))
+    $linuxReadme = $linuxReadme.Replace('(DlssSwapper.Linux.Cli/README.md)', '(CLI-README.md)')
+    $linuxReadme = $linuxReadme.Replace('(Runtime/VERIFIER-SOURCES.md)', '(VERIFIER-SOURCES.md)')
+    $linuxReadme = $linuxReadme.Replace('(Runtime/trust/README.md)', '(trust/README.md)')
+    $linuxReadme = $linuxReadme.Replace('(../docs/BUILDING.md)', '(https://github.com/ordinarybob/dlss-swapper-lle/blob/main/docs/BUILDING.md)')
+    [IO.File]::WriteAllText((Join-Path $package 'README.md'), $linuxReadme)
+
+    $cliReadme = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'DlssSwapper.Linux.Cli/README.md'))
+    $cliReadme = $cliReadme.Replace('(../README.md)', '(README.md)')
+    [IO.File]::WriteAllText((Join-Path $package 'CLI-README.md'), $cliReadme)
     # Notices cover the entire archive, including the CLI/runtime.
     $requiredNotices = @(
         'Acknowledgements/SkiaSharp/license.txt',

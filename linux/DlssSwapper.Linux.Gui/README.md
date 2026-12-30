@@ -9,8 +9,8 @@ native/Flatpak Steam, Lutris, Bottles, Legendary/Heroic, and configured Wine
 prefixes (including Epic v2 and Ubisoft Connect fallbacks), discovers NVIDIA NGX
 OTA models across native configs and Proton/Wine/Bottles prefixes, provides
 per-game/global/batch `dxvk-nvapi` DLSS preset controls with safe Steam
-`localconfig.vdf` Launch Options sync, and includes optional GitHub release
-update notifications. Streamline controls download SDK releases, compare
+`localconfig.vdf` Launch Options sync, and default-on GitHub release update notifications (disableable in Settings).
+Recent distros such as Ubuntu 25.10 and 26.04 are supported automatically. Streamline controls download SDK releases, compare
 component versions, upgrade or downgrade game-local DLLs, and restore original
 files.
 

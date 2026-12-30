@@ -13,7 +13,7 @@ public static class LibraryDownloadWorkflow
     public static IReadOnlyList<DllCatalogEntry> SelectLatestEligible(IEnumerable<DllCatalogEntry> eligible) =>
         eligible.Where(entry => !entry.IsImported)
             .GroupBy(entry => (entry.Type, entry.IsDevFile))
-            .Select(group => group.OrderByDescending(entry => entry.VersionNumber).First()).ToArray();
+            .Select(group => DllCatalog.OrderEntries(group, group.Key.Type).First()).ToArray();
 
     public static async Task<IReadOnlyList<LibraryDownloadResult>> RunAsync(
         IEnumerable<DllCatalogEntry> entries,

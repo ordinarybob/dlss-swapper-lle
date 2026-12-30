@@ -112,13 +112,13 @@ Windows and Linux.
 
 Set how much work runs at once to suit the processor and storage. First-start HDD mode reduces simultaneous game scans from 15 to 2 and cover loads from 38 to 1 for mechanical drives. Leave HDD mode off for the standard SSD/NVMe settings, or enter individual limits in Settings.
 
-| Control | What it changes | Range |
-| --- | --- | --- |
-| Concurrent game scans | Number of game folders scanned at once | 1–26 |
-| Concurrent artwork loading | Number of cover images loaded at once | 1–64 |
-| Concurrent game updates | Number of selected games updated at once | 1–26 |
-| Games added per UI batch | Maximum game entries added to the screen before allowing other interface work | 10–1,000 |
-| Database records per transaction (Windows) | Maximum saved game records grouped into one database write operation | 10–1,000 |
+| Control | What it changes | Default | Range |
+| --- | --- | --- | --- |
+| Concurrent game scans | Number of game folders scanned at once | 15 (HDD mode: 2) | 1–26 |
+| Concurrent artwork loading | Number of cover images loaded at once | 38 (HDD mode: 1) | 1–64 |
+| Concurrent game updates | Number of selected games updated at once | 15 (HDD mode: 2 on Windows) | 1–26 |
+| Games added per UI batch | Maximum game entries added to the screen before allowing other interface work | 100 | 10–1,000 |
+| Database records per transaction (Windows) | Maximum saved game records grouped into one database write operation | 100 | 10–1,000 |
 
 Windows applies scan and cover-loading limits to running queues. Linux reads those limits when starting a scan or cover-loading pass. Game-update limits apply when starting a batch update.
 
@@ -154,6 +154,8 @@ Windows and Linux.
 
 Organizes large libraries with arbitrary per-game and batch user tags (`GameTagRules`), sorting by game name, detected DLSS version, or **Tag (A–Z)**, and triage filters for **updates available**, **modified games (backups present)**, **DLL/SDK technology** (DLSS, DLSS FG, DLSS RR, FSR 3.1, XeSS, Streamline), and **tags / untagged** with one-click filter clearing.
 
+FSR 3.1 update checks compare public FSR versions (for example, `3.1.4` over `3.1.2`) rather than raw file build numbers, and DLSS 1.x games are not flagged against incompatible DLSS 2/3/4 releases.
+
 **Commits:** [d22493d](https://github.com/ordinarybob/dlss-swapper-lle/commit/d22493d2787868b57bff2e072d283a19108539b2), [4238177](https://github.com/ordinarybob/dlss-swapper-lle/commit/4238177934f4a53f302b382ecdec708e45efd0f2), [5286737](https://github.com/ordinarybob/dlss-swapper-lle/commit/528673714e001525acf1a68993daee73a503fd1a), [4f8f447](https://github.com/ordinarybob/dlss-swapper-lle/commit/4f8f4478d62f2c61f10d9930238d7196441d2e47).
 
 **Implementation references:** [shared/DlssSwapper.Shared/GameTagRules.cs](../shared/DlssSwapper.Shared/GameTagRules.cs); [src/Data/GameSortMode.cs](../src/Data/GameSortMode.cs); [src/Data/Game.TagsAndTriage.cs](../src/Data/Game.TagsAndTriage.cs); [src/UserControls/GameTagsDialog.cs](../src/UserControls/GameTagsDialog.cs); [src/UserControls/BatchTagsDialog.cs](../src/UserControls/BatchTagsDialog.cs); [src/UserControls/GameFilterControl.xaml](../src/UserControls/GameFilterControl.xaml); [linux/DlssSwapper.Linux.Cli/Core/GameTriageFilter.cs](../linux/DlssSwapper.Linux.Cli/Core/GameTriageFilter.cs); [linux/DlssSwapper.Linux.Gui/GameTagsWindow.cs](../linux/DlssSwapper.Linux.Gui/GameTagsWindow.cs); [linux/DlssSwapper.Linux.Gui/BatchTagWindow.cs](../linux/DlssSwapper.Linux.Gui/BatchTagWindow.cs).
@@ -176,7 +178,7 @@ The Windows redesign and native Linux desktop use the following layout:
 
 - **Navigation:** compact vertical icon controls for Games, Library and Settings, leaving more space for page content.
 - **Games:** redesigned header with game count, search and grouped icon-and-text commands; batch actions sit in their own row below the toolbar. Controls rearrange as the window narrows.
-- **Library:** redesigned action bar, horizontally scrollable component tabs and compact version cards with aligned download, export and delete controls.
+- **Library:** redesigned action bar, horizontally scrollable component tabs on Windows (wrapping rows on Linux as of `v1.0.6`), and compact version cards with aligned download, export and delete controls.
 - **Game details and history:** compact, scrollable dialogs that fit the available window; game details adapt the cover panel and action-button layout to the window width.
 - **Window behaviour:** display-aware default sizing and saved-window restoration that keeps the window on screen.
 
@@ -212,7 +214,7 @@ Update all detected DLL types for one game, or update or restore `.dlsss` (and o
 
 The game-update limit in Settings controls how many games update or restore at once. A downloaded DLL is verified once and reused across the batch instead of repeating verification for every game.
 
-Results list changed/restored files, already-current files, skipped items and errors for each game. Copy the report to the clipboard or save it as a text file.
+Results list changed/restored files, already-current files, skipped items and errors for each game. Windows batch updates and Linux batch reports let you copy or save the report as a text file; Windows batch restore copies results to the clipboard and includes an opt-in checkbox for Streamline backups (Linux includes detected Streamline backups automatically).
 
 **Commits:** [aa7ec4b](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa7ec4b0a2427fe79bf99a7d7642cd201844ffff), [2a6b54b](https://github.com/ordinarybob/dlss-swapper-lle/commit/2a6b54bda9aa3bf7f63cd92f0673ed5eab6edfbe), [b637dcb](https://github.com/ordinarybob/dlss-swapper-lle/commit/b637dcbe63cfd66c8e6b61f05488eb10519c22a6), [aa5f1bb](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa5f1bb4a77cc76dd5734711359e68b6cdebb912), [ed6a2e7](https://github.com/ordinarybob/dlss-swapper-lle/commit/ed6a2e77df0f818b58734bc08ee5452d612cffd7), [4f8f447](https://github.com/ordinarybob/dlss-swapper-lle/commit/4f8f4478d62f2c61f10d9930238d7196441d2e47), [5595e31](https://github.com/ordinarybob/dlss-swapper-lle/commit/5595e317a4ecd4f75c2ef8e1d876d143e934954f), [8069d8b](https://github.com/ordinarybob/dlss-swapper-lle/commit/8069d8b9d25db0016769659ba0934f8d84840bdc).
 
@@ -224,7 +226,7 @@ Extends PR #913; Windows and Linux.
 
 On Windows, `NVAPIHelper.InitializeAsync()` initializes `nvapi64.dll` and driver profile enumeration off the UI thread, and batch preset changes check each game for the matching DLSS component and an NVIDIA driver profile before changing the setting (including Frame Generation Preset C and `0x00FFFFFE` translation handling). Games without a matching profile are skipped. Results identify changed settings, settings already selected, skipped games and failures.
 
-On Linux, per-game, global, and batch SR/RR/FG preset overrides are saved in `state.json`, merged into `DXVK_NVAPI_DRS_SETTINGS` for Wine/Proton/Provider launches without overwriting unrelated keys, exposed as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), safely synced directly into Steam `localconfig.vdf` when Steam is closed (`SteamLaunchOptionsSync` with `.lle-bak` backups and span-only editing), and managed via CLI `preset show|set|clear|sync-steam` commands.
+On Linux, per-game, global, and batch SR/RR/FG preset overrides are saved in `state.json`, merged into `DXVK_NVAPI_DRS_SETTINGS` for Wine/Proton/Provider launches without overwriting unrelated keys, exposed as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), safely synced directly into Steam `localconfig.vdf` when Steam is closed (`SteamLaunchOptionsSync`, merging custom keys, keeping the first `.lle-bak` backup, and editing spans only), and managed via CLI `preset show|set|clear|sync-steam` commands.
 
 **Commits:** [aa7ec4b](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa7ec4b0a2427fe79bf99a7d7642cd201844ffff), [4beeead](https://github.com/ordinarybob/dlss-swapper-lle/commit/4beeead33b164cde0376266775b23fdc0835594f), [5595e31](https://github.com/ordinarybob/dlss-swapper-lle/commit/5595e317a4ecd4f75c2ef8e1d876d143e934954f), [ed6a2e7](https://github.com/ordinarybob/dlss-swapper-lle/commit/ed6a2e77df0f818b58734bc08ee5452d612cffd7).
 
@@ -276,16 +278,23 @@ Adds a full reset of saved library data, settings and application caches.
 
 ## F22 Signed manifest verification and SkiaSharp imaging
 
-Windows and Linux.
+Windows and Linux (desktop and CLI).
 
 Both platforms verify downloaded and cached `manifest.json` catalogs via ECDSA P-384/SHA-384 (`ManifestSignatureVerifier`) before accepting or replacing the catalog, and refresh stale on-disk catalogs when a newer signed bundled `static_manifest.json` ships. Windows replaces `SixLabors.ImageSharp` with MIT-licensed `SkiaSharp` for cover resizing.
 
 **Implementation references:** [shared/DlssSwapper.Shared/ManifestSignatureVerifier.cs](../shared/DlssSwapper.Shared/ManifestSignatureVerifier.cs); [src/Data/DLLManager.cs](../src/Data/DLLManager.cs); [src/Data/Game.cs](../src/Data/Game.cs); [linux/DlssSwapper.Linux.Cli/Core/DllCatalogRefresh.cs](../linux/DlssSwapper.Linux.Cli/Core/DllCatalogRefresh.cs).
 
-## F23 Optional GitHub release update notifier
+## F23 Default-on GitHub release update notifier
 
 Windows and Linux.
 
-Checks `ordinarybob/dlss-swapper-lle/releases/latest` over HTTPS with strict GitHub host validation, displays a dismissible update banner when a newer release exists, and provides manual check buttons and opt-out toggles in Settings. Opens the release page in the browser and never auto-downloads or executes binaries.
+Checks `https://api.github.com/repos/ordinarybob/dlss-swapper-lle/releases/latest` over HTTPS by default on startup (with strict GitHub host validation), displays a dismissible update banner when a newer release exists, and provides manual check buttons and opt-out toggles in Settings. Opens the release page in the browser and never auto-downloads or executes binaries.
 
 **Implementation references:** [shared/DlssSwapper.Shared/LleUpdateChecker.cs](../shared/DlssSwapper.Shared/LleUpdateChecker.cs); [src/MainWindow.xaml.cs](../src/MainWindow.xaml.cs); [linux/DlssSwapper.Linux.Gui/MainWindow.axaml.cs](../linux/DlssSwapper.Linux.Gui/MainWindow.axaml.cs).
+
+## Post-V1 additions (`v1.0.1`–`v1.0.6`)
+
+- **Windows NSIS installer (`v1.0.3`–`v1.0.5`):** `package/NSIS/Installer.nsi` registers all-users shortcuts on elevated installs, protects portable `StoredData` folders and unmanaged installs (exit code `3`), upgrades only files recorded in `uninstall.log`, and keeps `%LOCALAPPDATA%\DLSS Swapper` on silent uninstalls.
+- **Linux startup and verifier compatibility (`v1.0.4`):** Automatic `HarfBuzzSharp` library isolation for Ubuntu 25.10/26.04 and system `osslsigncode` fallback on older `glibc < 2.38` systems.
+- **Hung-test runner (`v1.0.3`):** `scripts/Invoke-TestSuite.ps1` wraps all four suites with `--blame-hang` detection and `Sequence*.xml` diagnostics.
+- **Linux desktop layout overhaul (`v1.0.6`):** Wrapping Library tabs, scrollbar clearance, fixed theme/button states, balanced dialogs, and non-blocking navigation while scanning.

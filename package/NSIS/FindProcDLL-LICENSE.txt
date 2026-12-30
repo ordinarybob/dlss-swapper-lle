@@ -1,0 +1,20 @@
+FindProcDLL attribution and original copyright notice
+
+Original project by iceman_k (Sunil Kamath), 2003:
+https://nsis.sourceforge.io/Find_Process_By_Name
+Based on FIND_PROC_BY_NAME by Ravi Kochhar:
+http://www.physiology.wisc.edu/ravi/
+
+Modified version by hnedka, 2011:
+http://forums.winamp.com/showpost.php?p=2777719&postcount=7
+
+Modified version by aranor01 (Giuseppe Angelone), 2021:
+https://github.com/aranor01/FindProcDLL
+
+Original Copyright (from aranor01/FindProcDLL README.md):
+The original source file for the FIND_PROC_BY_NAME function is included in this
+distribution. The file name is: exam38.cpp, and it MUST BE in this zip file.
+Other than that, you may use or modify this source code as you wish in any of
+your projects. However, you MUST include this file as well as the exam38.cpp
+file if you are distributing the original or modified source to anyone or
+anywhere.
