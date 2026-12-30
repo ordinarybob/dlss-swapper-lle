@@ -1,6 +1,6 @@
 # DLSS Swapper LLE features
 
-LLE features grouped with their source files and commits, relative to upstream `v1.2.5.0`. See [upstream contributions](COMMITS.md#upstream-imports-and-adaptations) for imported changes and [CHANGELOG-LLE.md](../CHANGELOG-LLE.md) for releases after V1.
+LLE features grouped with their source files and commits, relative to upstream `v1.2.5.0`. See [upstream contributions](COMMITS.md#upstream-imports-and-adaptations) for imported changes and [CHANGELOG-LLE.md](../CHANGELOG-LLE.md) for release history.
 
 ## F02 Ultra fast library scanning and parsing
 

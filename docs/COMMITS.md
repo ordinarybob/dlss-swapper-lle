@@ -1,12 +1,8 @@
-# LLE V1 commit inventory
-
-Covers the initial LLE V1 (`v1.0.0`) baseline, plus the `v1.0.2` upstream parity
-import noted under **Upstream imports and adaptations**. Subsequent releases
-(`v1.0.1`+) are tracked in [CHANGELOG-LLE.md](../CHANGELOG-LLE.md) and
-[GitHub Releases](https://github.com/ordinarybob/dlss-swapper-lle/releases).
+# LLE commit inventory
 
 Based on upstream [v1.2.5.0](https://github.com/beeradmoore/dlss-swapper/commit/4c58e1969ea39b35f21754e4f81e4e3baed5f8ca).
-The [feature list](FEATURE_CLUSTERS.md) groups these commits by functionality.
+The [feature list](FEATURE_CLUSTERS.md) groups these commits by functionality, and
+[CHANGELOG-LLE.md](../CHANGELOG-LLE.md) summarizes each release.
 
 ## LLE changes
 
@@ -122,12 +118,34 @@ The [feature list](FEATURE_CLUSTERS.md) groups these commits by functionality.
 110. [509ac0b](https://github.com/ordinarybob/dlss-swapper-lle/commit/509ac0ba8a55124448b1c583ca7cc6c7d62395e3) — Preserve settings edits on navigation and exercise native desktop events.
 111. [1273888](https://github.com/ordinarybob/dlss-swapper-lle/commit/1273888ce08f836927f1774d82a5935984b8bb00) — Include the Git revision in Linux build information.
 112. [7517294](https://github.com/ordinarybob/dlss-swapper-lle/commit/75172943214fa4890fe19a77b8c5268d97e3fdae) — Pass the Linux package revision as one MSBuild argument.
+113. [4d641fb](https://github.com/ordinarybob/dlss-swapper-lle/commit/4d641fb3cf03036e09b8c86105a2226cc04ad4f4) — Release v1.0.1: harden Windows and Linux core workflows, virtualize Linux lists, and clean up the codebase.
+114. [3f04b6d](https://github.com/ordinarybob/dlss-swapper-lle/commit/3f04b6d479933e1c0bcc38de881533af4e9d057b) — Fix Windows packaging script chaining and Linux build restore order.
+115. [ea91f09](https://github.com/ordinarybob/dlss-swapper-lle/commit/ea91f09e5a277645e14c12d5ccbd028d28a94c0f) — Release v1.0.2: import upstream v1.2.7.0–v1.2.8.0 updates, add Linux DLSS presets, Lutris and Bottles discovery, and GitHub release update notices.
+116. [d2c8210](https://github.com/ordinarybob/dlss-swapper-lle/commit/d2c8210493a8e0dcf9930ba65b2e03a38bb8e526) — Fix Linux Ubisoft Connect and Lutris discovery build issues.
+117. [73fc5f7](https://github.com/ordinarybob/dlss-swapper-lle/commit/73fc5f7413c622b458b7835fe0d6678d04fd2ae8) — Fix Linux desktop clipboard imports and grid layout reference.
+118. [9603310](https://github.com/ordinarybob/dlss-swapper-lle/commit/960331047b8419e18db79520d8a4aeb4d7c41f5d) — Keep Ubisoft configuration records out of title fallback and fix Linux signature tests.
+119. [ddc43e2](https://github.com/ordinarybob/dlss-swapper-lle/commit/ddc43e21aeabb84145f96cfaa82313f316b696f0) — Prefer LocalAppData when Ubisoft Connect cache timestamps tie.
+120. [9337247](https://github.com/ordinarybob/dlss-swapper-lle/commit/9337247df6658c365f061428d5204883034e49a8) — Exclude debug symbols from Windows release packages and add packaged-binary verification checks.
+121. [d531960](https://github.com/ordinarybob/dlss-swapper-lle/commit/d531960b9372c2f0ad8a546e40ec843df366919d) — Automate tag-triggered GitHub Release publishing.
+122. [5160e40](https://github.com/ordinarybob/dlss-swapper-lle/commit/5160e4037514830f597775a6c52ae93458bdaac5) — Release v1.0.3: add custom tags, batch tagging and restore, library filters, background NVIDIA profile loading, Linux Steam launch-option sync, Proton/Wine/Bottles NVIDIA model discovery, and the Windows installer.
+123. [4521af4](https://github.com/ordinarybob/dlss-swapper-lle/commit/4521af4df76235605841dbe11195494d49520ce3) — Update YamlDotNet for a security fix and honor cancellation during catalog refreshes.
+124. [04cbd75](https://github.com/ordinarybob/dlss-swapper-lle/commit/04cbd755a74545c4b72a9dd35ee1e6ddfb8a7214) — Update the Linux Streamline batch test helper.
+125. [eb23265](https://github.com/ordinarybob/dlss-swapper-lle/commit/eb232655dff4e890c04b395089db541b6b864995) — Add stalled-test diagnostics and fix a Linux headless desktop test hang.
+126. [a088fda](https://github.com/ordinarybob/dlss-swapper-lle/commit/a088fdacad119fa33ece0c2cd08b15804352e203) — Raise headless desktop test watchdog and hang timeouts.
+127. [24d336a](https://github.com/ordinarybob/dlss-swapper-lle/commit/24d336ab5562ce377a36b361756f1232055a7176) — Release v1.0.4: fix Ubuntu 25.10 and 26.04 startup crash, Windows preset loading from alternate folders, all-users installer shortcuts, FSR 3.1 and DLSS v1 update detection, immediate Linux list refresh, and complete Linux license notices.
+128. [8bb563f](https://github.com/ordinarybob/dlss-swapper-lle/commit/8bb563f1d661b9e718da33c4953acc15a00ac89f) — Align version-text comparison tests with non-ASCII separators.
+129. [c5c8f63](https://github.com/ordinarybob/dlss-swapper-lle/commit/c5c8f63e8e8305f72479ea43feeca29113822a07) — Release v1.0.5: block overwriting existing portable folders in the Windows installer, remove recursive folder wipes, and fix custom install paths.
+130. [b59096f](https://github.com/ordinarybob/dlss-swapper-lle/commit/b59096fa662b65b7d1d31688d15e637307beacbb) — Clean up Windows installer guard comments.
+131. [1c23ee4](https://github.com/ordinarybob/dlss-swapper-lle/commit/1c23ee405a4a3eeb4425e1458a84925dc09102e4) — Release v1.0.6: fix Linux desktop layout overlaps, control sizing, wrapping Library tabs, scrollbar clearance, and button behavior.
+132. [48b40dd](https://github.com/ordinarybob/dlss-swapper-lle/commit/48b40dd39686d90189719956ed076de5902ee7e9) — Fix slowdowns during live language switching on Linux.
+133. [04b024e](https://github.com/ordinarybob/dlss-swapper-lle/commit/04b024e66a20ef33631f21768d55a1842aea49e0) — Fix Linux FSR 3.1 Download Latest ordering, preserve unrelated Steam preset keys and original backups during sync, add Linux CLI bundled-catalog fallback, fix archive README links, bundle Windows license and acknowledgements, and harden installer path checks.
+134. [3b48748](https://github.com/ordinarybob/dlss-swapper-lle/commit/3b487487428899243d16e35b8935d7b9bb370fc8) — Update Linux CLI catalog test for verified bundled fallback.
 
 ## Upstream imports and adaptations
 
 1. [aa7ec4b](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa7ec4b0a2427fe79bf99a7d7642cd201844ffff) — Batch selection, update execution and result reporting from RafaelHGOliveira's [PR #913](https://github.com/beeradmoore/dlss-swapper/pull/913), with LLE-specific extensions in the same commit.
 2. [21adc8c](https://github.com/ordinarybob/dlss-swapper-lle/commit/21adc8c7c04f16120a0637e51957a0eff5b73b9b) — Official DLL catalog through DLSS 310.7.129 and XeLL 1.3.2.10 from upstream [9c757eb](https://github.com/beeradmoore/dlss-swapper/commit/9c757eb); Ray Reconstruction Preset F from [935534b](https://github.com/beeradmoore/dlss-swapper/commit/935534b).
 3. [8abfd44](https://github.com/ordinarybob/dlss-swapper-lle/commit/8abfd44ed8b58cfa14745ad4bb08ac5ca7e28f68) — Scan/loading correction from [#933](https://github.com/beeradmoore/dlss-swapper/pull/933), eleven additional DLSS SR/RR/FG catalog records through 310.9.1, Japanese translations from [9015474](https://github.com/beeradmoore/dlss-swapper/commit/9015474) and [9c757eb](https://github.com/beeradmoore/dlss-swapper/commit/9c757eb), and Hebrew from [#950](https://github.com/beeradmoore/dlss-swapper/pull/950).
-4. [ddc43e2](https://github.com/ordinarybob/dlss-swapper-lle/commit/ddc43e21aeabb84145f96cfaa82313f316b696f0) (`v1.0.2`) — Upstream `v1.2.7.0`–`v1.2.8.0` parity: DLSS FG Preset C ([#961](https://github.com/beeradmoore/dlss-swapper/pull/961)), Epic Games Store v2 & local image cache ([#978](https://github.com/beeradmoore/dlss-swapper/pull/978), [#987](https://github.com/beeradmoore/dlss-swapper/pull/987)), RR/FG preset translation fixes ([#983](https://github.com/beeradmoore/dlss-swapper/pull/983)), Ubisoft Connect `uplay_install.state` fallback ([#991](https://github.com/beeradmoore/dlss-swapper/pull/991)), and ECDSA P-384/SHA-384 manifest verification ([#992](https://github.com/beeradmoore/dlss-swapper/pull/992)), with the bundled catalog updated through DLSS `310.9.16.0`.
+4. [ea91f09](https://github.com/ordinarybob/dlss-swapper-lle/commit/ea91f09e5a277645e14c12d5ccbd028d28a94c0f) — Upstream v1.2.7.0–v1.2.8.0 updates: Frame Generation Preset C ([#961](https://github.com/beeradmoore/dlss-swapper/pull/961)), Epic Games Store v2 and local cover caching ([#978](https://github.com/beeradmoore/dlss-swapper/pull/978), [#987](https://github.com/beeradmoore/dlss-swapper/pull/987)), preset translation fixes ([#983](https://github.com/beeradmoore/dlss-swapper/pull/983)), Ubisoft Connect title fallback ([#991](https://github.com/beeradmoore/dlss-swapper/pull/991), refined in [ddc43e2](https://github.com/ordinarybob/dlss-swapper-lle/commit/ddc43e21aeabb84145f96cfaa82313f316b696f0)), signed catalog verification ([#992](https://github.com/beeradmoore/dlss-swapper/pull/992)), and the bundled DLL catalog updated through DLSS 310.9.16.0.
 
 [Attribution](../ATTRIBUTION.md) · [Reusing LLE changes](../UPSTREAMING.md)
