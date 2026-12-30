@@ -1,6 +1,6 @@
 # DLSS Swapper LLE features
 
-LLE features grouped with their source files and commits, relative to upstream `v1.2.5.0` (with parity updates through `v1.2.8.0`). See [upstream contributions](COMMITS.md#upstream-imports-and-adaptations) for imported changes and [CHANGELOG-LLE.md](../CHANGELOG-LLE.md) for releases after V1.
+LLE features grouped with their source files and commits, relative to upstream `v1.2.5.0`. See [upstream contributions](COMMITS.md#upstream-imports-and-adaptations) for imported changes and [CHANGELOG-LLE.md](../CHANGELOG-LLE.md) for releases after V1.
 
 ## F02 Ultra fast library scanning and parsing
 
@@ -8,7 +8,7 @@ Windows and Linux.
 
 Reads launcher records and scans game folders in parallel. First library scan takes ~15 seconds for a 4,000-game Steam library, with cached reloads instantaneous.
 
-Adaptive Fast Scan checks known locations for supported game DLLs. Deep Scan searches complete game folders using managed `FileSystemEnumerable` traversal and an adaptive pattern DAG/trie (no NTFS metadata indexing), and remembers newly found DLL locations for later Fast Scans. Scan results and folder listings are reused so overlapping search patterns do not repeat the same work.
+Adaptive Fast Scan checks known locations for supported game DLLs. Deep Scan searches full game folders and remembers newly found DLL locations for later Fast Scans. Scan results and folder listings are reused so overlapping search patterns do not repeat the same work.
 
 View and edit the learned folder patterns, or add custom paths for Fast Scan to search.
 
@@ -20,7 +20,7 @@ View and edit the learned folder patterns, or add custom paths for Fast Scan to 
 
 Linux x64.
 
-A native Linux desktop application for scanning game libraries, importing several games at once, setting their launch executables, downloading DLL versions, configuring `dxvk-nvapi` DLSS presets, and updating or restoring game files. Finds games in native/Flatpak Steam, Lutris, Bottles, Legendary/Heroic and supported launchers in configured Wine prefixes (including Epic v2 and Ubisoft Connect fallbacks), with optional GitHub release update notifications.
+A native Linux desktop application for scanning game libraries, importing several games at once, setting their launch executables, downloading DLL versions, configuring Linux DLSS presets, and updating or restoring game files. Finds games in native and Flatpak Steam, Lutris, Bottles, Legendary, Heroic, and supported launchers in configured Wine prefixes, with startup GitHub release update notifications.
 
 Includes list and cover-grid views, sorting and filtering, game details, parallel batch updates and per-game result reports. Streamline controls download a chosen SDK release, compare component versions and apply or restore them. Settings control simultaneous scans, cover loads and game updates; toolbars rearrange to fit narrow windows.
 
@@ -32,7 +32,7 @@ Includes list and cover-grid views, sorting and filtering, game details, paralle
 
 Linux x64.
 
-Discover and scan games, add or remove saved library entries and launcher directories (including Lutris and Bottles), manage arbitrary game tags (`tag list|show|add|remove|clear`, `--tag`), refresh or import DLL catalogs (`catalog refresh|import`), select exact DLL versions, configure and sync `dxvk-nvapi` DLSS presets (`preset show|set|clear|sync-steam`), update game files and restore originals from the terminal. Commands can target individual games, tagged games, the game folders inside a parent directory, or the saved library. Dry-run previews show planned DLL and Steam Launch Options changes before writing files.
+Discover and scan games, add or remove saved library entries and launcher directories, manage custom game tags, refresh or import DLL catalogs, select exact DLL versions, configure and sync Linux DLSS presets, update game files, and restore originals from the terminal. Commands can target individual games, tagged games, the game folders inside a parent directory, or the saved library. Dry-run previews show planned DLL and Steam launch-option changes before writing files.
 
 Shares saved games, tags, settings and history with the Linux desktop. Streamline commands inspect installed components, replace them from an extracted SDK package, restore originals or recover interrupted updates. A filesystem report identifies the storage used by game libraries. See the [command reference](../linux/DlssSwapper.Linux.Cli/README.md).
 
@@ -84,7 +84,7 @@ Saved launch settings can also be reopened for an individual manually added game
 
 Windows and Linux.
 
-Linux discovery supports native and Flatpak Steam, Lutris (`pga.db` read-only + YAML fallback), Bottles (`bottle.yml`), Epic through Legendary/Heroic, GOG through Heroic, and Epic (legacy + `com.epicgames.eglv2`), GOG, Ubisoft Connect (with `uplay_install.state` fallback), EA App and Battle.net installations in configured Wine prefixes. Windows discovery likewise supports both legacy and v2 Epic Games Store plus Ubisoft `uplay_install.state` fallback.
+Linux discovery supports native and Flatpak Steam, Lutris, Bottles, Legendary, Heroic, and Epic Games Store, GOG, Ubisoft Connect, EA App, and Battle.net installations in configured Wine prefixes. Windows discovery supports Steam, GOG, Epic Games Store, Ubisoft Connect, EA App, Xbox App, Battle.net, and manual imports.
 
 Finds installed games when Steam library indexes are missing or outdated. Keeps cached games visible when their launcher data is temporarily unavailable and uses available installation records when other metadata is missing.
 
@@ -148,13 +148,13 @@ Cached covers are reused without another download. On Windows, portable copies o
 
 **Implementation references:** [src/Data/Steam/SteamArtworkLookup.cs](../src/Data/Steam/SteamArtworkLookup.cs); [src/Data/ManuallyAdded/WikipediaArtworkLookup.cs](../src/Data/ManuallyAdded/WikipediaArtworkLookup.cs); [linux/DlssSwapper.Linux.Cli/Core/ArtworkService.cs](../linux/DlssSwapper.Linux.Cli/Core/ArtworkService.cs).
 
-## F09 Sort, triage filters, and arbitrary tags
+## F09 Sort, filters, and custom tags
 
 Windows and Linux.
 
-Organizes large libraries with arbitrary per-game and batch user tags (`GameTagRules`), sorting by game name, detected DLSS version, or **Tag (A–Z)**, and triage filters for **updates available**, **modified games (backups present)**, **DLL/SDK technology** (DLSS, DLSS FG, DLSS RR, FSR 3.1, XeSS, Streamline), and **tags / untagged** with one-click filter clearing.
+Organizes large libraries with custom per-game and batch tags, sorting by game name, detected DLSS version, or tag, and filters for updates available, modified games, upscaler type, and tags with one-click filter clearing.
 
-FSR 3.1 update checks compare public FSR versions (for example, `3.1.4` over `3.1.2`) rather than raw file build numbers, and DLSS 1.x games are not flagged against incompatible DLSS 2/3/4 releases.
+FSR 3.1 update checks compare public FSR versions rather than raw build numbers, and DLSS 1.x games are not flagged against incompatible DLSS 2/3/4 releases.
 
 **Commits:** [d22493d](https://github.com/ordinarybob/dlss-swapper-lle/commit/d22493d2787868b57bff2e072d283a19108539b2), [4238177](https://github.com/ordinarybob/dlss-swapper-lle/commit/4238177934f4a53f302b382ecdec708e45efd0f2), [5286737](https://github.com/ordinarybob/dlss-swapper-lle/commit/528673714e001525acf1a68993daee73a503fd1a), [4f8f447](https://github.com/ordinarybob/dlss-swapper-lle/commit/4f8f4478d62f2c61f10d9930238d7196441d2e47).
 
@@ -178,7 +178,7 @@ The Windows redesign and native Linux desktop use the following layout:
 
 - **Navigation:** compact vertical icon controls for Games, Library and Settings, leaving more space for page content.
 - **Games:** redesigned header with game count, search and grouped icon-and-text commands; batch actions sit in their own row below the toolbar. Controls rearrange as the window narrows.
-- **Library:** redesigned action bar, horizontally scrollable component tabs on Windows (wrapping rows on Linux as of `v1.0.6`), and compact version cards with aligned download, export and delete controls.
+- **Library:** redesigned action bar, scrollable component tabs on Windows and wrapping tab rows on Linux, and compact version cards with aligned download, export and delete controls.
 - **Game details and history:** compact, scrollable dialogs that fit the available window; game details adapt the cover panel and action-button layout to the window width.
 - **Window behaviour:** display-aware default sizing and saved-window restoration that keeps the window on screen.
 
@@ -210,23 +210,23 @@ Writes replacement files to a temporary location before replacing game DLLs, che
 
 LLE extension of upstream PR #913; Windows and Linux.
 
-Update all detected DLL types for one game, or update or restore `.dlsss` (and optional Streamline) backups across several selected games simultaneously. Select the latest versions with one click or choose a version for each DLL type. The selected packages are downloaded before use, and files already at the requested version are skipped.
+Update all detected DLL types for one game, or update or restore backups across several selected games simultaneously. Select the latest versions with one click or choose a version for each DLL type. The selected packages are downloaded before use, and files already at the requested version are skipped.
 
 The game-update limit in Settings controls how many games update or restore at once. A downloaded DLL is verified once and reused across the batch instead of repeating verification for every game.
 
-Results list changed/restored files, already-current files, skipped items and errors for each game. Windows batch updates and Linux batch reports let you copy or save the report as a text file; Windows batch restore copies results to the clipboard and includes an opt-in checkbox for Streamline backups (Linux includes detected Streamline backups automatically).
+Results list changed or restored files, already-current files, skipped items, and errors for each game. Windows batch updates and Linux batch reports can be copied or saved as a text file. Windows batch restore copies results to the clipboard and lets you choose whether to include Streamline backups, while Linux includes detected Streamline backups automatically.
 
 **Commits:** [aa7ec4b](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa7ec4b0a2427fe79bf99a7d7642cd201844ffff), [2a6b54b](https://github.com/ordinarybob/dlss-swapper-lle/commit/2a6b54bda9aa3bf7f63cd92f0673ed5eab6edfbe), [b637dcb](https://github.com/ordinarybob/dlss-swapper-lle/commit/b637dcbe63cfd66c8e6b61f05488eb10519c22a6), [aa5f1bb](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa5f1bb4a77cc76dd5734711359e68b6cdebb912), [ed6a2e7](https://github.com/ordinarybob/dlss-swapper-lle/commit/ed6a2e77df0f818b58734bc08ee5452d612cffd7), [4f8f447](https://github.com/ordinarybob/dlss-swapper-lle/commit/4f8f4478d62f2c61f10d9930238d7196441d2e47), [5595e31](https://github.com/ordinarybob/dlss-swapper-lle/commit/5595e317a4ecd4f75c2ef8e1d876d143e934954f), [8069d8b](https://github.com/ordinarybob/dlss-swapper-lle/commit/8069d8b9d25db0016769659ba0934f8d84840bdc).
 
 **Implementation references:** [src/Data/DllUpdateWorkflow.cs](../src/Data/DllUpdateWorkflow.cs); [src/Data/BatchRestoreWorkflow.cs](../src/Data/BatchRestoreWorkflow.cs); [src/Helpers/VerifiedDllSource.cs](../src/Helpers/VerifiedDllSource.cs); [src/UserControls/BatchSwapSummaryControl.xaml.cs](../src/UserControls/BatchSwapSummaryControl.xaml.cs); [src/UserControls/EasyContentDialog.cs](../src/UserControls/EasyContentDialog.cs); [linux/DlssSwapper.Linux.Cli/Core/BatchUpdateWorkflow.cs](../linux/DlssSwapper.Linux.Cli/Core/BatchUpdateWorkflow.cs); [linux/DlssSwapper.Linux.Gui/MainWindow.BatchRestore.cs](../linux/DlssSwapper.Linux.Gui/MainWindow.BatchRestore.cs); [linux/DlssSwapper.Linux.Gui/OperationReportWindow.cs](../linux/DlssSwapper.Linux.Gui/OperationReportWindow.cs).
 
-## F15 DLSS preset controls (Windows NVAPI & Linux `dxvk-nvapi`)
+## F15 DLSS preset controls
 
 Extends PR #913; Windows and Linux.
 
-On Windows, `NVAPIHelper.InitializeAsync()` initializes `nvapi64.dll` and driver profile enumeration off the UI thread, and batch preset changes check each game for the matching DLSS component and an NVIDIA driver profile before changing the setting (including Frame Generation Preset C and `0x00FFFFFE` translation handling). Games without a matching profile are skipped. Results identify changed settings, settings already selected, skipped games and failures.
+On Windows, NVIDIA driver profiles load in the background during startup, and batch preset changes check each game for the matching DLSS component and driver profile before updating the setting, including Frame Generation Preset C. Games without a matching profile are skipped, and results show what changed, stayed the same, was skipped, or failed.
 
-On Linux, per-game, global, and batch SR/RR/FG preset overrides are saved in `state.json`, merged into `DXVK_NVAPI_DRS_SETTINGS` for Wine/Proton/Provider launches without overwriting unrelated keys, exposed as copyable Steam launch options (`DXVK_NVAPI_DRS_SETTINGS="..." %command%`), safely synced directly into Steam `localconfig.vdf` when Steam is closed (`SteamLaunchOptionsSync`, merging custom keys, keeping the first `.lle-bak` backup, and editing spans only), and managed via CLI `preset show|set|clear|sync-steam` commands.
+On Linux, global, per-game, and batch preset overrides apply automatically to launches started through LLE, can be copied as Steam launch options, or can be synced directly into Steam while Steam is closed. Syncing keeps unrelated custom options and preserves the first backup of your Steam config.
 
 **Commits:** [aa7ec4b](https://github.com/ordinarybob/dlss-swapper-lle/commit/aa7ec4b0a2427fe79bf99a7d7642cd201844ffff), [4beeead](https://github.com/ordinarybob/dlss-swapper-lle/commit/4beeead33b164cde0376266775b23fdc0835594f), [5595e31](https://github.com/ordinarybob/dlss-swapper-lle/commit/5595e317a4ecd4f75c2ef8e1d876d143e934954f), [ed6a2e7](https://github.com/ordinarybob/dlss-swapper-lle/commit/ed6a2e77df0f818b58734bc08ee5452d612cffd7).
 
@@ -276,25 +276,25 @@ Adds a full reset of saved library data, settings and application caches.
 
 **Implementation references:** [src/AppDataReset.cs](../src/AppDataReset.cs); [linux/DlssSwapper.Linux.Cli/Core/LocalDataResetService.cs](../linux/DlssSwapper.Linux.Cli/Core/LocalDataResetService.cs).
 
-## F22 Signed manifest verification and SkiaSharp imaging
-
-Windows and Linux (desktop and CLI).
-
-Both platforms verify downloaded and cached `manifest.json` catalogs via ECDSA P-384/SHA-384 (`ManifestSignatureVerifier`) before accepting or replacing the catalog, and refresh stale on-disk catalogs when a newer signed bundled `static_manifest.json` ships. Windows replaces `SixLabors.ImageSharp` with MIT-licensed `SkiaSharp` for cover resizing.
-
-**Implementation references:** [shared/DlssSwapper.Shared/ManifestSignatureVerifier.cs](../shared/DlssSwapper.Shared/ManifestSignatureVerifier.cs); [src/Data/DLLManager.cs](../src/Data/DLLManager.cs); [src/Data/Game.cs](../src/Data/Game.cs); [linux/DlssSwapper.Linux.Cli/Core/DllCatalogRefresh.cs](../linux/DlssSwapper.Linux.Cli/Core/DllCatalogRefresh.cs).
-
-## F23 Default-on GitHub release update notifier
+## F22 Verified catalogs and SkiaSharp imaging
 
 Windows and Linux.
 
-Checks `https://api.github.com/repos/ordinarybob/dlss-swapper-lle/releases/latest` over HTTPS by default on startup (with strict GitHub host validation), displays a dismissible update banner when a newer release exists, and provides manual check buttons and opt-out toggles in Settings. Opens the release page in the browser and never auto-downloads or executes binaries.
+Verifies downloaded and saved DLL catalogs before use, refreshes older cached catalogs when a newer bundled catalog ships, and uses MIT-licensed SkiaSharp for Windows cover resizing.
+
+**Implementation references:** [shared/DlssSwapper.Shared/ManifestSignatureVerifier.cs](../shared/DlssSwapper.Shared/ManifestSignatureVerifier.cs); [src/Data/DLLManager.cs](../src/Data/DLLManager.cs); [src/Data/Game.cs](../src/Data/Game.cs); [linux/DlssSwapper.Linux.Cli/Core/DllCatalogRefresh.cs](../linux/DlssSwapper.Linux.Cli/Core/DllCatalogRefresh.cs).
+
+## F23 GitHub release update notifications
+
+Windows and Linux.
+
+Checks GitHub on startup for newer releases, shows a dismissible banner when an update is available, and provides manual check buttons and opt-out toggles in Settings. Clicking the notice opens the release page in your browser; LLE never downloads or runs updates automatically.
 
 **Implementation references:** [shared/DlssSwapper.Shared/LleUpdateChecker.cs](../shared/DlssSwapper.Shared/LleUpdateChecker.cs); [src/MainWindow.xaml.cs](../src/MainWindow.xaml.cs); [linux/DlssSwapper.Linux.Gui/MainWindow.axaml.cs](../linux/DlssSwapper.Linux.Gui/MainWindow.axaml.cs).
 
 ## Post-V1 additions (`v1.0.1`–`v1.0.6`)
 
-- **Windows NSIS installer (`v1.0.3`–`v1.0.5`):** `package/NSIS/Installer.nsi` registers all-users shortcuts on elevated installs, protects portable `StoredData` folders and unmanaged installs (exit code `3`), upgrades only files recorded in `uninstall.log`, and keeps `%LOCALAPPDATA%\DLSS Swapper` on silent uninstalls.
-- **Linux startup and verifier compatibility (`v1.0.4`):** Automatic `HarfBuzzSharp` library isolation for Ubuntu 25.10/26.04 and system `osslsigncode` fallback on older `glibc < 2.38` systems.
-- **Hung-test runner (`v1.0.3`):** `scripts/Invoke-TestSuite.ps1` wraps all four suites with `--blame-hang` detection and `Sequence*.xml` diagnostics.
-- **Linux desktop layout overhaul (`v1.0.6`):** Wrapping Library tabs, scrollbar clearance, fixed theme/button states, balanced dialogs, and non-blocking navigation while scanning.
+- **Windows installer:** Registers Start Menu shortcuts for all users on elevated installs, protects existing portable folders, upgrades only previously installed files, and keeps shared data on silent uninstalls.
+- **Linux compatibility:** Recent distros such as Ubuntu 25.10 and 26.04 work out of the box, and older systems fall back to a system `osslsigncode` package when needed.
+- **Hung-test reporting:** The test runner automatically detects and reports stalled test cases.
+- **Linux desktop layout polish:** Wrapping Library tabs, cleaner spacing and scrollbars, clearer active button states, right-sized dialogs, and responsive navigation while scanning.

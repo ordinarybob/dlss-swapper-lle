@@ -23,10 +23,9 @@ git fetch lle main
 git cherry-pick <commit> [<next-commit> ...]
 ```
 
-Note: commits listed in `docs/FEATURE_CLUSTERS.md` focus on the V1 baseline,
-and upstream `v1.2.7.0`–`v1.2.8.0` parity fixes are already imported in `v1.0.2`
-(`ddc43e2`). Check [CHANGELOG-LLE.md](CHANGELOG-LLE.md) for post-V1 changes and
-avoid re-cherry-picking fixes already present upstream.
+Note: `docs/FEATURE_CLUSTERS.md` mostly lists V1 commits. Check
+[CHANGELOG-LLE.md](CHANGELOG-LLE.md) for later changes so you do not
+re-cherry-pick fixes already brought over from upstream `v1.2.7`–`v1.2.8`.
 
 For batch workflows, also review RafaelHGOliveira's
 [PR #913](https://github.com/beeradmoore/dlss-swapper/pull/913), whose selection

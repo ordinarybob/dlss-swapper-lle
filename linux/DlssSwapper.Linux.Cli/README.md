@@ -1,14 +1,15 @@
 # DLSS Swapper LLE Linux CLI
 
-Discover and scan games, select DLL versions, update game files and restore
-originals from the Linux terminal. Streamline commands inspect, replace, restore
-and recover game-local components. The command-line tool shares saved games and
-settings with the Linux desktop application.
-Use `--help` to see the available commands; starting without arguments also
-shows help. See the [Linux guide](../README.md) for installation and requirements.
+Discover and scan games, pick DLL versions, update game files, and restore
+originals from the Linux terminal. Streamline commands inspect, replace,
+restore, and recover game-local Streamline files. The CLI shares saved games and
+settings with the Linux desktop app.
 
-Do not run it with `sudo`. Close every selected game before updating or
-restoring files.
+Run with no arguments or `--help` to list commands. See the
+[Linux guide](../README.md) for installation and requirements.
+
+Do not run with `sudo`. Close every selected game before updating or restoring
+files.
 
 ## Commands
 
@@ -58,118 +59,100 @@ dlss-swapper-linux restore (--app-id ID ... | --path PATH ... | --root PATH ... 
 dlss-swapper-linux restore --tag RPG --yes
 ```
 
-Selector and option details (some options apply only to specific commands):
+## Options
 
-- `--app-id ID` selects a game found by Steam discovery (`preset sync-steam` accepts at most one `--app-id`, and also checks saved per-App-ID preset overrides if the game isn't currently discovered).
-- `--path PATH` selects one explicit game directory.
-- `--root PATH` selects each immediate child directory, never the root itself
-  or grandchildren.
-- `--steam-root PATH` adds a Steam root, `steamapps` directory, or
+- `--app-id ID` selects a Steam game. `preset sync-steam` accepts at most one
+  `--app-id`.
+- `--path PATH` selects one game folder.
+- `--root PATH` selects each immediate child folder inside `PATH`.
+- `--steam-root PATH` adds a Steam folder, `steamapps` folder, or
   `libraryfolders.vdf`.
-- `--tag TAG` filters or selects games by persisted user tag across `discover`,
-  `scan`, `update`, `restore`, and `tag`.
-- `--all` selects the saved library, including Steam, manual games and supported
-  launcher sources, while respecting exclusions. It cannot be combined with
-  `--app-id`, `--path`, or `--root`, though `--tag` can still filter `--all`.
-- `--family KEY` limits update or restore to a DLL type. Valid keys are `dlss`,
+- `--tag TAG` filters or selects games by saved tag across `discover`, `scan`,
+  `update`, `restore`, and `tag`.
+- `--all` selects the full saved library, respecting exclusions. It cannot be
+  combined with `--app-id`, `--path`, or `--root`, but works with `--tag`.
+- `--family KEY` limits updates or restores to specific DLL types: `dlss`,
   `dlss_d`, `dlss_g`, `fsr_31_dx12`, `fsr_31_vk`, `xess`, `xell`, `xess_fg`,
-  and `xess_dx11`.
-- `--version KEY=VERSION` chooses an exact catalog version. If that version
-  has multiple builds, use `KEY=VERSION@MD5PREFIX`.
-- `--manifest PATH` overrides the active catalog (`~/.config/dlss-swapper-lle/manifest.json`
-  or bundled `Assets/static_manifest.json`) on `scan`, `update`, and `catalog import`.
-  Default catalog loading and refresh verify signatures and automatically refresh
-  an older saved `manifest.json` when a newer signed bundled catalog ships; an
-  explicit `--manifest PATH` skips signature verification so custom catalogs work.
+  `xess_dx11`.
+- `--version KEY=VERSION` picks an exact catalog version. Use
+  `KEY=VERSION@MD5PREFIX` when a version has multiple builds.
+- `--manifest PATH` uses a custom catalog file on `scan`, `update`, and
+  `catalog import`. Custom catalogs skip signature checks.
 
-`scan` with no game selector scans the saved library. DLL `update` and `restore`
-commands require an explicit selector, `--tag`, or `--all`, and require `--yes`
-unless run with `--dry-run`. Filesystem roots such as `/` are rejected.
+`scan` with no selector scans the full saved library. `update` and `restore`
+require a selector, `--tag`, or `--all`, plus `--yes` unless `--dry-run` is
+passed. Filesystem roots like `/` are rejected.
 
 ## How updates and restoration work
 
-- Only DLL types actually detected in each game are selected for changes.
-- Latest selection picks eligible non-development, signature-valid releases
-  (including eligible imported DLLs). Most families sort by `version_number`,
-  while FSR 3.1 (`fsr_31_dx12` and `fsr_31_vk`) ranks by its public version
-  (`internal_name`, so `3.1.4` beats `3.1.2`) before `version_number`.
-- DLSS 1.x cannot be replaced with a 2.x-or-newer DLL, or vice versa.
-- Files whose MD5 already matches the selected build are not downloaded or rewritten.
-- Each DLL type/version is downloaded at most once per run and reused from
-  `${XDG_CACHE_HOME:-~/.cache}/dlss-swapper-lle`.
-- The ZIP size and MD5 and extracted DLL size and MD5 are checked against the
-  manifest.
-- Before replacing a DLL, the original is copied beside it as
-  `<filename>.dlsss` only when that backup does not already exist.
-- Restore moves the adjacent `.dlsss` file over the live DLL, consuming the backup.
-- `--dry-run` uses the normal selection, scan, eligibility, compatibility, and
-  planning logic, but performs no downloads, cache writes, backups, updates, or
-  restores.
+- Only DLL types actually found in each game are changed.
+- Latest picks skip development builds and invalid signatures, and include
+  eligible imported DLLs. FSR 3.1 compares public FSR versions before raw build
+  numbers so `3.1.4` ranks above `3.1.2`.
+- DLSS 1.x is never replaced with DLSS 2.x or newer, or vice versa.
+- Files that already match the selected build are skipped.
+- Downloads are cached once per run in `${XDG_CACHE_HOME:-~/.cache}/dlss-swapper-lle`
+  and checked for matching size and MD5.
+- Original files are copied beside the live DLL as `<filename>.dlsss` the first
+  time they are replaced.
+- Restore moves the `.dlsss` backup back into place and removes the backup file.
+- `--dry-run` previews the full plan without downloading or changing files.
 
 ## Saved library and launcher locations
 
-Steam discovery checks native, XDG and Flatpak locations and additional
-libraries from `libraryfolders.vdf`. State lives under
-`${XDG_CONFIG_HOME:-~/.config}/dlss-swapper-lle/state.json`. The GUI and `state`
-commands share manual games, launcher locations, exclusions, tags, scan patterns,
-and history; however, the CLI always scans all configured launchers (ignoring
-GUI launcher visibility toggles).
+Saved state lives in `${XDG_CONFIG_HOME:-~/.config}/dlss-swapper-lle/state.json`.
+Steam, Lutris, Bottles, Legendary, Heroic, and Wine prefixes are discovered
+automatically where configured. The CLI always scans all configured launchers,
+even if one is hidden in the desktop app.
 
-Trust and debug toggles saved by the GUI affect specific CLI commands:
-`catalog import` honors both untrusted and debug DLL toggles, while `update`
-and `streamline update` honor the untrusted-DLL setting for signature checks.
+Desktop trust and debug overrides apply selectively in the CLI:
+`catalog import` honors both, while `update` and `streamline update` honor the
+untrusted-DLL toggle during signature verification.
 
-Use `state add-provider-prefix` for Wine installations, `add-legendary-config`
-for Legendary and `add-heroic-config` for Heroic (the folder name must end in
-`heroic`). Matching `remove-...` commands remove those locations.
-`state set-heroic-executable PATH` chooses Heroic's executable;
-`state clear-heroic-executable` clears that override. Paths must be absolute,
-and `state add-game` / `add-steam-root` require the directory to exist.
-`state restore-steam` and `state restore-providers` clear the respective
-launcher exclusions.
+Use the `state` commands to add or remove Wine prefixes, Legendary, Heroic,
+Lutris, or Bottles folders, or to set a custom Heroic executable. All configured
+paths must be absolute, and Heroic config folders must end in `heroic`.
+`state add-game` and `add-steam-root` require the directory to exist.
+`state restore-steam` and `state restore-providers` clear exclusions.
 
-`filesystems` reports the backing filesystem and warns about NTFS/FUSE libraries.
+`filesystems` reports backing drives and warns about NTFS or FUSE libraries.
 
-Lutris (`pga.db` read-only + YAML fallback) and Bottles (`bottle.yml`) are discovered automatically alongside Steam, Legendary, Heroic, and configured Wine prefixes (including Epic v2 and Ubisoft `uplay_install.state` fallbacks). Configure extra directories via `state add-lutris-dir`/`remove-lutris-dir` and `state add-bottles-dir`/`remove-bottles-dir` or the GUI Settings page.
+## Catalog and tags
 
-## Catalog management & tags
+- `catalog refresh` downloads and verifies the latest official catalog into
+  local state. Default loading refreshes an older saved catalog automatically
+  when a newer bundled catalog ships.
+- `catalog import PATH ... [--manifest PATH]` validates and imports local `.dll`
+  or `.zip` files into the shared cache.
+- `tag list`, `tag show`, `tag add`, `tag remove`, and `tag clear` manage custom
+  tags shared with the desktop app.
 
-- `catalog refresh` downloads and ECDSA-verifies the latest signed manifest into local state (`manifest.json`).
-- `catalog import PATH ... [--manifest PATH]` validates and imports local `.dll` or `.zip` files into the shared DLL cache (entries not already in the catalog are also recorded in `state.json`).
-- `tag list [--json]`, `tag show`, `tag add`, `tag remove`, and `tag clear` manage arbitrary user tags shared with the Linux desktop app.
+## DLSS presets
 
-## DLSS presets (`dxvk-nvapi`)
+Manage global and per-game `dxvk-nvapi` preset overrides shared with the desktop
+app:
 
-Manage per-game and global `DXVK_NVAPI_DRS_SETTINGS` overrides shared with the Linux desktop app:
+- **SR (`--sr`):** `default`, `a`–`f`, `j`–`m`, `latest`, or `inherit`
+- **RR (`--rr`):** `default`, `a`–`f`, `latest`, or `inherit`
+- **FG (`--fg`):** `default`, `a`–`c`, `latest`, or `inherit`
 
-- **SR (`--sr`):** `default`, `a`–`f`, `j`–`m`, `latest` (or `inherit` per game)
-- **RR (`--rr`):** `default`, `a`–`f`, `latest` (or `inherit` per game)
-- **FG (`--fg`):** `default`, `a`–`c`, `latest` (or `inherit` per game)
+Pass a game's full install folder path for `<game>` so both the desktop app and
+`preset sync-steam` recognize it. For `preset sync-steam` fallback overrides, a
+Steam App ID also works.
 
-For `<game>`, pass the game's full install directory path (so the GUI and
-`preset sync-steam` match it), or a Steam App ID if you only want a fallback
-override for `preset sync-steam`. `preset set` accepts `inherit` or `unset` to
-clear individual values.
+`preset show <game|global>` prints effective values and the raw settings string.
+For a specific game with active overrides, it also prints copyable Steam launch
+options. `preset clear <game|global>` removes overrides.
 
-`preset show <game|global>` prints effective values and the
-`DXVK_NVAPI_DRS_SETTINGS` string; for a specific `<game>` with active
-overrides, it also prints copyable Steam launch options
-(`DXVK_NVAPI_DRS_SETTINGS="..." %command%`). `preset clear <game|global>`
-removes saved overrides. `preset sync-steam [--dry-run] [--app-id ID] [--steam-root PATH ...]`
-safely syncs effective presets directly into Steam
-`userdata/*/config/localconfig.vdf` (merging alongside unrelated custom
-`DXVK_NVAPI_DRS_SETTINGS` keys, keeping the first `.lle-bak` backup safe across
-repeated syncs, preserving wrappers like `mangohud`/`gamemoderun`/`%command%`
-args, and refusing live writes while Steam is running—`--dry-run` still runs
-while Steam is open).
+`preset sync-steam` updates Steam `localconfig.vdf` files while Steam is closed.
+It keeps unrelated wrappers and custom keys, preserves the first `.lle-bak`
+backup across repeated runs, and accepts `--dry-run` even while Steam is open.
 
 ## Streamline components
 
-The CLI can inspect, update, restore, and recover installed Streamline components.
-Its `--package` option accepts an **extracted NVIDIA production DLL folder**
-(the SDK's `bin/x64` directory), not development binaries or a ZIP. Older SDK
-folders without `package-components.json` must contain all 11 supported
-Streamline DLLs. The Linux GUI also provides SDK downloads and version selection.
+The Streamline commands accept an extracted NVIDIA production DLL folder
+(`bin/x64`), not development binaries or a ZIP. Older folders without
+`package-components.json` need all 11 supported Streamline DLLs.
 
 ```sh
 dlss-swapper-linux streamline inspect --path "/games/My Game"
@@ -181,16 +164,13 @@ dlss-swapper-linux streamline recover --path "/games/My Game" --dry-run
 dlss-swapper-linux streamline recover --path "/games/My Game" --yes
 ```
 
-Only already-installed supported components are replaced. Close the game before
-updating or restoring. Dry-run lists the current components and recovery status;
-it does not validate package contents, check signatures, create backups, or
-write game/cache/state files. The Linux GUI exposes the same operations via the
-**Streamline (experimental)** button inside a game's Details window, with SDK
-version selection and component comparison. Updates, restore and recovery
-require confirmation.
+Only already-installed Streamline files are replaced. Close the game before
+updating or restoring. Dry-run shows current files and recovery status without
+checking packages or writing files. In the Linux desktop app, open Game Details
+and click **Streamline (experimental)** for the same actions.
 
 ## Reset application data
 
-`dlss-swapper-linux reset --yes` removes LLE's Linux configuration and application
-cache, including the saved game library and settings. Artwork cached beside a
-SteamLibrary, keyring proxy passwords, and game-local backups are preserved.
+`dlss-swapper-linux reset --yes` removes Linux config and cache files, including
+your saved library and settings. Cached Steam artwork, keyring proxy passwords,
+and game-local backups are kept.
