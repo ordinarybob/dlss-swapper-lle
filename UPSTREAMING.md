@@ -23,9 +23,9 @@ git fetch lle main
 git cherry-pick <commit> [<next-commit> ...]
 ```
 
-Note: `docs/FEATURE_CLUSTERS.md` mostly lists V1 commits. Check
-[CHANGELOG-LLE.md](CHANGELOG-LLE.md) for later changes so you do not
-re-cherry-pick fixes already brought over from upstream `v1.2.7`–`v1.2.8`.
+Note: check [CHANGELOG-LLE.md](CHANGELOG-LLE.md) and
+[upstream imports](docs/COMMITS.md#upstream-imports-and-adaptations) so you do
+not re-cherry-pick fixes already brought over from upstream.
 
 For batch workflows, also review RafaelHGOliveira's
 [PR #913](https://github.com/beeradmoore/dlss-swapper/pull/913), whose selection
