@@ -1,7 +1,6 @@
 # LLE workflows
 
-These screenshots show the Windows v1.0.0 interface (newer releases add custom
-tags, filters, batch restore, and an updated Linux desktop layout).
+These screenshots show the Windows v1.0.0 interface.
 
 ## Ultra fast library scanning
 
@@ -39,7 +38,7 @@ Streamline release, and apply those selections to multiple games at once. Files
 already current are skipped; the result report lists changes and failures for
 each game.
 
-![LLE v1.0.0 batch picker with DLSS v310.9.1 and Streamline v2.14.1 selected for 41 games (newer releases also add Tags and Restore backups to the batch bar)](images/workflow-game-updates.png)
+![LLE batch picker with DLSS v310.9.1 and Streamline v2.14.1 selected for 41 games](images/workflow-game-updates.png)
 
 ## Streamline package library
 
