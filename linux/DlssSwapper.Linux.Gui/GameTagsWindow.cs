@@ -62,6 +62,7 @@ public sealed class GameTagsWindow : Window
         {
             Name = "ExistingTagsPanel",
             Spacing = 4,
+            Margin = new Thickness(0, 0, 16, 0),
         };
         if (allExisting.Count == 0)
         {

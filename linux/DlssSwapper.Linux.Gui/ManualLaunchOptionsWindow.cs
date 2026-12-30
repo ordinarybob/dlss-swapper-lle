@@ -13,7 +13,7 @@ internal sealed class ManualLaunchOptionsWindow : Window
         Width = 540; Height = 540; MinWidth = 440; MinHeight = 340;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var layout = new Grid { RowDefinitions = new("*,Auto"), Margin = new Thickness(20), RowSpacing = 12 };
-        var fields = new StackPanel { Spacing = 8 };
+        var fields = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 16, 0) };
         var method = new ComboBox { Name = "LaunchMethod", ItemsSource = new[] { "Native Linux", "Wine" },
             SelectedIndex = draft.Kind == ManualLaunchKind.Wine ? 1 : 0, HorizontalAlignment = HorizontalAlignment.Stretch };
         fields.Children.Add(new TextBlock { Text = LanguageAppearance.Get("Linux_LaunchMethod", "Launch method") }); fields.Children.Add(method);
@@ -43,9 +43,9 @@ internal sealed class ManualLaunchOptionsWindow : Window
         var args = Field(LanguageAppearance.Get("Linux_LaunchArguments", "Arguments (one argument per line; do not add shell quoting)"), "LaunchArguments", string.Join("\n", draft.Arguments));
         args.AcceptsReturn = true; args.MinHeight = 80;
         fields.Children.Add(error);
-        layout.Children.Add(new ScrollViewer { Content = fields });
+        layout.Children.Add(new ScrollViewer { Content = fields, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        var done = new Button { Content = "Done" }; var cancel = new Button { Content = "Cancel" };
+        var done = new Button { Content = "Done", MinWidth = 88, Classes = { "primary" } }; var cancel = new Button { Content = "Cancel", MinWidth = 88 };
         done.Click += (_, _) => Close(draft with
         {
             Kind = method.SelectedIndex == 1 ? ManualLaunchKind.Wine : ManualLaunchKind.Native,

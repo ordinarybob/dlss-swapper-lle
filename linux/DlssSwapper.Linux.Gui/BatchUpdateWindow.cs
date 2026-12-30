@@ -44,8 +44,8 @@ public sealed class BatchUpdateWindow : Window
     private readonly TextBlock _sdkStatus = Text("");
     private readonly ComboBox _sdkVersion = new() { PlaceholderText = "Streamline SDK version", HorizontalAlignment = HorizontalAlignment.Stretch, IsVisible = false };
     private readonly TextBlock _status = Text("");
-    private readonly StackPanel _settings = new() { Spacing = 12 };
-    private readonly Button _apply = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Apply"), MinWidth = 120 };
+    private readonly StackPanel _settings = new() { Spacing = 12, Margin = new Thickness(0, 0, 16, 0) };
+    private readonly Button _apply = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Apply"), MinWidth = 120, Classes = { "primary" } };
     private readonly Button _cancel = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Cancel"), MinWidth = 120 };
     private readonly Button _report = new() { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_20", "View / save report"), IsEnabled = false };
     private readonly HttpClient _http;
@@ -90,7 +90,8 @@ public sealed class BatchUpdateWindow : Window
         foreach (var family in DllTypes.All.Where(family => detected.Contains(family.Type)))
         {
             var row = new Grid { ColumnDefinitions = new("220,*"), ColumnSpacing = 12 };
-            row.Children.Add(Text(family.DisplayName));
+            var label = Text(family.DisplayName); label.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(label);
             var picker = new ComboBox { Tag = family.Type, ItemsSource = new[] { new Choice(null) }.Concat(catalog.GetEntries(family.Type).Where(entry => !downloadedOnly || cache.IsCached(entry)).Select(entry => new Choice(entry))).ToArray(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
             Grid.SetColumn(picker, 1); row.Children.Add(picker); _families.Add(family.Type, picker); _settings.Children.Add(row);
         }
@@ -106,7 +107,8 @@ public sealed class BatchUpdateWindow : Window
         foreach (var definition in presetDefinitions)
         {
             var row = new Grid { ColumnDefinitions = new("220,*"), ColumnSpacing = 12 };
-            row.Children.Add(Text(definition.Label));
+            var label = Text(definition.Label); label.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(label);
             var picker = new ComboBox
             {
                 Name = definition.ControlName,
@@ -150,11 +152,10 @@ public sealed class BatchUpdateWindow : Window
         var scroll = new ScrollViewer { Content = _settings, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Grid.SetRow(scroll, 1); layout.Children.Add(scroll);
         var footer = new StackPanel { Spacing = 8 };
-        footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 140 });
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        actions.Children.Add(_apply); actions.Children.Add(_cancel); footer.Children.Add(actions);
+        footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 140, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        actions.Children.Add(_report); actions.Children.Add(_cancel); actions.Children.Add(_apply); footer.Children.Add(actions);
         _report.Click += async (_, _) => await new OperationReportWindow(LanguageAppearance.Get("Linux_BatchResults", "Batch update results"), Results).ShowDialog(this);
-        actions.Children.Add(_report);
         Grid.SetRow(footer, 2); layout.Children.Add(footer); Content = layout;
         _apply.Click += async (_, _) => await ApplyAsync();
         _cancel.Click += (_, _) => { if (_busy) RequestCancellation(); else Close(); };

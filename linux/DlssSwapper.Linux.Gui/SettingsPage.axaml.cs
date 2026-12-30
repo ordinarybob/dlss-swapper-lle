@@ -235,6 +235,7 @@ public sealed partial class SettingsPage : UserControl
         FindRequired<NumericUpDown>("ArtworkConcurrencyInput").Value = defaults.ArtworkConcurrency;
         FindRequired<NumericUpDown>("UiBatchInput").Value = defaults.UiCollectionBatchSize;
         FindRequired<NumericUpDown>("BatchConcurrencyInput").Value = defaults.BatchSwapConcurrency;
+        SaveLive(allowHidden: true);
     }
     private void ResetScanArtwork()
     {

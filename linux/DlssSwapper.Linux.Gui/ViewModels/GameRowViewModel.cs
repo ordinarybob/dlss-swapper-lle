@@ -109,6 +109,7 @@ public sealed class GameRowViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(FavoriteActionText));
                 OnPropertyChanged(nameof(FavoriteMarker));
+                OnPropertyChanged(nameof(ShowCardFavoriteBadge));
             }
         }
     }
@@ -143,6 +144,18 @@ public sealed class GameRowViewModel : ObservableObject
 
     public bool HasTags => _tags.Count > 0;
 
+    public bool IsCompactCard => CardWidth < 100;
+
+    public bool ShowCardTags => HasTags && CardWidth >= 100;
+
+    public int CardTitleMaxLines => CardWidth < 90 ? 1 : 2;
+
+    public double CardTitleFontSize => CardWidth < 90 ? 10 : 12;
+
+    public double CardMetaFontSize => CardWidth < 90 ? 9 : 10;
+
+    public bool ShowCardFavoriteBadge => IsFavorite;
+
     public string TagsDisplay => GameTagRules.FormatSummary(_tags);
 
     public string TagSortKey => GameTagRules.BuildSortKey(_tags);
@@ -158,6 +171,7 @@ public sealed class GameRowViewModel : ObservableObject
         _tags = normalized;
         OnPropertyChanged(nameof(Tags));
         OnPropertyChanged(nameof(HasTags));
+        OnPropertyChanged(nameof(ShowCardTags));
         OnPropertyChanged(nameof(TagsDisplay));
         OnPropertyChanged(nameof(TagSortKey));
     }
@@ -188,8 +202,17 @@ public sealed class GameRowViewModel : ObservableObject
 
     public void SetCardSize(double width, double height)
     {
+        var previousWidth = CardWidth;
         CardWidth = width;
         CardHeight = height;
+        if (Math.Abs(previousWidth - width) > 0.01)
+        {
+            OnPropertyChanged(nameof(IsCompactCard));
+            OnPropertyChanged(nameof(ShowCardTags));
+            OnPropertyChanged(nameof(CardTitleMaxLines));
+            OnPropertyChanged(nameof(CardTitleFontSize));
+            OnPropertyChanged(nameof(CardMetaFontSize));
+        }
     }
 
     public void ApplyPreference(GamePreferenceState preference)

@@ -9,10 +9,10 @@ namespace DlssSwapper.Linux.Gui;
 public sealed class DllRestoreWindow : Window
 {
     private readonly SelectedGame _game;
-    private readonly StackPanel _rows = new() { Spacing = 12 };
+    private readonly StackPanel _rows = new() { Spacing = 12, Margin = new Thickness(0, 0, 16, 0) };
     private readonly TextBlock _status = Text(LanguageAppearance.Get("Linux_DllRestoreWindow_69", "Inspecting original backups…"));
-    private readonly Button _restore = new() { Content = LanguageAppearance.Get("Linux_DllRestoreWindow_68", "Restore selected families"), IsEnabled = false };
-    private readonly Button _close = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Close") };
+    private readonly Button _restore = new() { Content = LanguageAppearance.Get("Linux_DllRestoreWindow_68", "Restore selected families"), IsEnabled = false, Classes = { "primary" } };
+    private readonly Button _close = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Close"), MinWidth = 88 };
     private readonly HashSet<DllType> _selected = [];
     private IReadOnlyList<DllRestorePreview> _preview = [];
     private IReadOnlyList<string> _warnings = [];
@@ -28,13 +28,15 @@ public sealed class DllRestoreWindow : Window
         var scroll = new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Grid.SetRow(scroll, 1); layout.Children.Add(scroll);
         var footer = new StackPanel { Spacing = 8 };
-        footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 130 });
-        var actions = new WrapPanel(); actions.Children.Add(_restore); actions.Children.Add(_close); footer.Children.Add(actions);
+        footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 130, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        actions.Children.Add(_restore); actions.Children.Add(_close); footer.Children.Add(actions);
         Grid.SetRow(footer, 2); layout.Children.Add(footer); Content = layout;
         _close.Click += (_, _) => { if (!_busy) Close(); };
         Closing += (_, e) => { if (_busy) e.Cancel = true; };
         Opened += async (_, _) => await LoadAsync();
         _restore.Click += async (_, _) => await RestoreAsync();
+        UpdateActions();
     }
     private static TextBlock Text(string text) => DialogUi.Text(text);
     private async Task LoadAsync()

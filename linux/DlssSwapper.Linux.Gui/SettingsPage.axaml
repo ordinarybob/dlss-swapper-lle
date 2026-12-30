@@ -3,9 +3,9 @@
         x:Class="DlssSwapper.Linux.Gui.SettingsPage"
         x:DataType="x:Object"
         x:CompileBindings="True">
-  <Grid RowDefinitions="*,Auto" Margin="20">
-    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
-      <StackPanel x:Name="SettingsSections" Spacing="18">
+  <Grid RowDefinitions="*,Auto" Margin="0,6,12,12">
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="SettingsSections" Spacing="16" Margin="0,0,18,8">
         <TextBlock Text="{DynamicResource SettingsPage_Title}" FontSize="27" FontWeight="SemiBold" />
         <Border Classes="card">
           <StackPanel Spacing="8">
@@ -18,6 +18,7 @@
             <TextBlock Text="{DynamicResource Linux_Xaml_69}" Classes="sectionTitle" />
             <TextBlock Text="{DynamicResource Linux_Xaml_70}" TextWrapping="Wrap" />
             <StackPanel x:Name="LibrarySelectionPanel" Spacing="8" />
+            <TextBlock x:Name="LibrarySelectionStatusText" Classes="muted" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
         <Border Classes="card">
@@ -41,20 +42,20 @@
                        Classes="muted"
                        TextWrapping="Wrap" />
             <TextBlock Text="{DynamicResource SettingsPage_ConcurrentGameScans}" FontWeight="SemiBold" />
-            <NumericUpDown x:Name="ScanConcurrencyInput" Minimum="1" Maximum="26" Increment="1" Width="112" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource SettingsPage_ConcurrentGameScans}" />
+            <NumericUpDown x:Name="ScanConcurrencyInput" Minimum="1" Maximum="26" Increment="1" Width="156" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource SettingsPage_ConcurrentGameScans}" />
             <TextBlock Text="{DynamicResource SettingsPage_ConcurrentArtworkLoading}" FontWeight="SemiBold" />
-            <NumericUpDown x:Name="ArtworkConcurrencyInput" Minimum="1" Maximum="64" Increment="1" Width="112" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource SettingsPage_ConcurrentArtworkLoading}" />
+            <NumericUpDown x:Name="ArtworkConcurrencyInput" Minimum="1" Maximum="64" Increment="1" Width="156" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource SettingsPage_ConcurrentArtworkLoading}" />
             <TextBlock Text="{DynamicResource Linux_Xaml_82}" TextWrapping="Wrap" />
-            <NumericUpDown x:Name="UiBatchInput" Minimum="10" Maximum="1000" Increment="10" Width="112" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource Linux_Xaml_83}" />
+            <NumericUpDown x:Name="UiBatchInput" Minimum="10" Maximum="1000" Increment="10" Width="156" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource Linux_Xaml_83}" />
             <TextBlock Text="{DynamicResource SettingsPage_ConcurrentGameUpdates}" FontWeight="SemiBold" />
-            <NumericUpDown x:Name="BatchConcurrencyInput" Minimum="1" Maximum="26" Increment="1" Width="112" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource SettingsPage_ConcurrentGameUpdates}" />
+            <NumericUpDown x:Name="BatchConcurrencyInput" Minimum="1" Maximum="26" Increment="1" Width="156" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource SettingsPage_ConcurrentGameUpdates}" />
             <Button Content="{DynamicResource Linux_Xaml_85}" Click="ResetPerformanceDefaults_Click" HorizontalAlignment="Left" />
             <TextBlock Text="{DynamicResource SettingsPage_GamesGridInfo}"
                        Classes="muted"
                        TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="12">
               <TextBlock Text="{DynamicResource SettingsPage_CardSize}" VerticalAlignment="Center" />
-              <NumericUpDown x:Name="GridCardSizeInput" Minimum="1" Maximum="10" Width="112" />
+              <NumericUpDown x:Name="GridCardSizeInput" Minimum="1" Maximum="10" Width="156" />
             </StackPanel>
             <TextBlock Text="{DynamicResource SettingsPage_CardSizeInfo}"
                        Classes="muted"
@@ -87,7 +88,10 @@
             <TextBox x:Name="AdditionalSteamRootsTextBox"
                      AutomationProperties.Name="{DynamicResource Linux_Xaml_92}"
                      AcceptsReturn="True"
-                                  FontFamily="Monospace"
+                     MinHeight="68"
+                     MaxHeight="180"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     FontFamily="Monospace"
                      PlaceholderText="{DynamicResource Linux_Xaml_93}" />
           </StackPanel>
         </Border>
@@ -112,23 +116,25 @@
             <TextBlock Text="{DynamicResource SettingsPage_FastScanPaths}" Classes="sectionTitle" />
             <TextBlock Text="{DynamicResource Linux_Xaml_96}"
                        TextWrapping="Wrap" />
-            <Expander Header="{DynamicResource SettingsPage_BuiltInPatterns}">
+            <Expander Header="{DynamicResource SettingsPage_BuiltInPatterns}" HorizontalAlignment="Stretch">
               <TextBox x:Name="BuiltInPatternsTextBox"
                        IsReadOnly="True"
                        AcceptsReturn="True"
                        FontFamily="Monospace"
-                                      MaxHeight="280"
+                       MaxHeight="280"
                        ScrollViewer.VerticalScrollBarVisibility="Auto" />
             </Expander>
             <TextBlock Text="{DynamicResource SettingsPage_IgnoredPaths}" FontWeight="SemiBold" />
             <TextBlock Text="{DynamicResource Linux_IgnoredFoldersHelp}" TextWrapping="Wrap" />
-            <TextBox x:Name="IgnoredPathsTextBox" AcceptsReturn="True" MinHeight="80" />
-            <Button Content="{DynamicResource Linux_IgnoredFolderBrowse}" Click="AddIgnoredPath_Click" />
+            <TextBox x:Name="IgnoredPathsTextBox" AcceptsReturn="True" MinHeight="80" MaxHeight="180" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            <Button Content="{DynamicResource Linux_IgnoredFolderBrowse}" HorizontalAlignment="Left" Click="AddIgnoredPath_Click" />
             <TextBlock Text="{DynamicResource SettingsPage_LearnedCustomPatterns}" FontWeight="SemiBold" />
             <TextBox x:Name="CustomPatternsTextBox"
                      AcceptsReturn="True"
                      FontFamily="Monospace"
-                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     MinHeight="80"
+                     MaxHeight="180"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
                      PlaceholderText="{DynamicResource Linux_Xaml_97}" />
           </StackPanel>
         </Border>
@@ -136,17 +142,17 @@
         <Expander Header="{DynamicResource Linux_Xaml_98}" HorizontalAlignment="Stretch">
           <StackPanel Spacing="10">
             <TextBlock Text="{DynamicResource Linux_Xaml_99}" TextWrapping="Wrap" />
-            <TextBox x:Name="ProviderPrefixesTextBox" AcceptsReturn="True" MinHeight="80" />
+            <TextBox x:Name="ProviderPrefixesTextBox" AcceptsReturn="True" MinHeight="80" MaxHeight="160" ScrollViewer.VerticalScrollBarVisibility="Auto" />
             <TextBlock Text="{DynamicResource Linux_Xaml_100}" TextWrapping="Wrap" />
-            <TextBox x:Name="LegendaryDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" />
+            <TextBox x:Name="LegendaryDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" MaxHeight="160" ScrollViewer.VerticalScrollBarVisibility="Auto" />
             <TextBlock Text="{DynamicResource Linux_Xaml_101}" TextWrapping="Wrap" />
-            <TextBox x:Name="HeroicDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" />
+            <TextBox x:Name="HeroicDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" MaxHeight="160" ScrollViewer.VerticalScrollBarVisibility="Auto" />
             <TextBlock Text="{DynamicResource Linux_Xaml_102}" TextWrapping="Wrap" />
             <TextBox x:Name="HeroicExecutableTextBox" PlaceholderText="{DynamicResource Linux_Xaml_103}" />
             <TextBlock Text="Lutris directories (absolute paths, one per line)" TextWrapping="Wrap" />
-            <TextBox x:Name="LutrisDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" />
+            <TextBox x:Name="LutrisDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" MaxHeight="160" ScrollViewer.VerticalScrollBarVisibility="Auto" />
             <TextBlock Text="Bottles directories (absolute paths, one per line)" TextWrapping="Wrap" />
-            <TextBox x:Name="BottlesDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" />
+            <TextBox x:Name="BottlesDirectoriesTextBox" AcceptsReturn="True" MinHeight="80" MaxHeight="160" ScrollViewer.VerticalScrollBarVisibility="Auto" />
           </StackPanel>
         </Expander>
         <Border Classes="card">
@@ -172,20 +178,21 @@
           <StackPanel Spacing="8">
             <TextBlock Text="{DynamicResource SettingsPage_Language}" Classes="sectionTitle" />
             <ComboBox x:Name="LanguageComboBox" HorizontalAlignment="Stretch" />
-            <Button Content="{DynamicResource SettingsPage_OpenTranslationToolbox}" Click="TranslationToolbox_Click" />
+            <Button Content="{DynamicResource SettingsPage_OpenTranslationToolbox}" HorizontalAlignment="Left" Click="TranslationToolbox_Click" />
           </StackPanel>
         </Border>
         <Border Classes="card">
           <StackPanel Spacing="8">
             <TextBlock Text="{DynamicResource SettingsPage_Networking}" Classes="sectionTitle" />
-            <Button Content="{DynamicResource Linux_Xaml_104}" Click="Proxy_Click" />
+            <Button Content="{DynamicResource Linux_Xaml_104}" HorizontalAlignment="Left" Click="Proxy_Click" />
           </StackPanel>
         </Border>
         <Border Classes="card">
           <StackPanel Spacing="8">
             <TextBlock Text="{DynamicResource Linux_ApplicationLogLevel}" Classes="sectionTitle" />
             <ComboBox x:Name="ApplicationLogLevelComboBox" HorizontalAlignment="Stretch" />
-            <Button Content="{DynamicResource Linux_OpenApplicationLog}" Click="OpenApplicationLog_Click" />
+            <Button Content="{DynamicResource Linux_OpenApplicationLog}" HorizontalAlignment="Left" Click="OpenApplicationLog_Click" />
+            <TextBlock x:Name="LogStatusText" Classes="muted" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
         <Border Classes="card">
@@ -198,6 +205,7 @@
               <Button Content="{DynamicResource Linux_Acknowledgements}" Click="Acknowledgements_Click" Margin="0,0,8,8" />
               <Button Content="{DynamicResource Linux_CopyBuildIdentity}" Click="CopyBuildIdentity_Click" Margin="0,0,8,8" />
             </WrapPanel>
+            <TextBlock x:Name="BuildIdentityStatusText" Classes="muted" TextWrapping="Wrap" />
             <TextBlock x:Name="UpdateCheckStatusText" Classes="muted" TextWrapping="Wrap" />
           </StackPanel>
         </Border>

@@ -77,11 +77,16 @@ public sealed class MainWindowViewModel : ObservableObject
         set
         {
             if (SetProperty(ref _startupError, value))
+            {
                 OnPropertyChanged(nameof(HasStartupError));
+                OnPropertyChanged(nameof(CanNavigate));
+            }
         }
     }
 
     public bool HasStartupError => !string.IsNullOrEmpty(StartupError);
+
+    public bool CanNavigate => !HasStartupError;
 
     public ObservableCollection<GameRowViewModel> Games { get; } = [];
     public ObservableCollection<DlssSwapper.Shared.GameGroup<GameRowViewModel>> GameGroups { get; } = [];

@@ -32,9 +32,9 @@ public sealed class NetworkTestsWindow : Window
         var passed = new Button { Content = LanguageAppearance.Get("Linux_NetworkTestsWindow_127", "Download worked") }; var failed = new Button { Content = LanguageAppearance.Get("Linux_NetworkTestsWindow_126", "Download failed") };
         foreach (var button in new[] { open, copyLink, passed, failed }) { button.Margin = new Thickness(0, 0, 8, 8); browser.Children.Add(button); }
         Grid.SetRow(browser, 3); layout.Children.Add(browser);
-        var actions = new WrapPanel(); var run = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("NetworkTesterPage_RunTest") }; var stop = new Button { Content = LanguageAppearance.Get("Linux_NetworkTestsWindow_125", "Cancel test"), IsEnabled = false };
-        var copy = new Button { Content = LanguageAppearance.Get("Linux_NetworkTestsWindow_124", "Copy results") }; var close = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Close") };
-        foreach (var button in new[] { run, stop, copy, close }) { button.Margin = new Thickness(0, 0, 8, 0); actions.Children.Add(button); }
+        var actions = new WrapPanel { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right }; var run = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("NetworkTesterPage_RunTest"), Classes = { "primary" } }; var stop = new Button { Content = LanguageAppearance.Get("Linux_NetworkTestsWindow_125", "Cancel test"), IsEnabled = false };
+        var copy = new Button { Content = LanguageAppearance.Get("Linux_NetworkTestsWindow_124", "Copy results") }; var close = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Close"), MinWidth = 88 };
+        foreach (var button in new[] { run, stop, copy, close }) { button.Margin = new Thickness(8, 0, 0, 0); actions.Children.Add(button); }
         Grid.SetRow(actions, 4); layout.Children.Add(actions); Content = layout;
         selection.SelectionChanged += (_, _) => { agent.IsVisible = selection.SelectedIndex == 9; browser.IsVisible = false; stop.IsEnabled = false; };
         void Append(string message) => results.Text += $"{DateTimeOffset.Now:O} {message}\n";

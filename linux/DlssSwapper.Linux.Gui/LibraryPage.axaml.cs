@@ -331,7 +331,7 @@ public sealed partial class LibraryPage : UserControl
             var button = new Button { Content = cached ? LanguageAppearance.Get("Linux_Downloaded", "Downloaded") : "Download", IsEnabled = !cached, Tag = release };
             button.Click += DownloadStreamline_Click;
             var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 16 };
-            row.Children.Add(new TextBlock { Text = release.Tag, FontSize = 20, MinWidth = 120 });
+            row.Children.Add(new TextBlock { Text = release.Tag, FontSize = 16, FontWeight = Avalonia.Media.FontWeight.SemiBold, MinWidth = 120, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             row.Children.Add(button); rows.Children.Add(row);
         }
     }

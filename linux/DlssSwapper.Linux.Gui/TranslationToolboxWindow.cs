@@ -30,13 +30,13 @@ public sealed class TranslationToolboxWindow : Window
         heading.Children.Add(_language); layout.Children.Add(heading);
         var body = new Grid { ColumnDefinitions = new("2*,3*"), ColumnSpacing = 12 };
         body.Children.Add(_keys);
-        var edit = new StackPanel { Spacing = 8 };
+        var edit = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 16, 0) };
         edit.Children.Add(new TextBlock { Text = Text("TranslationToolboxPage_SourceTranslation", "Source translation") });
         edit.Children.Add(_source);
         edit.Children.Add(_comment);
         edit.Children.Add(new TextBlock { Text = Text("TranslationToolboxPage_NewTranslation", "New translation") });
         edit.Children.Add(_editor);
-        var scroll = new ScrollViewer { Content = edit };
+        var scroll = new ScrollViewer { Content = edit, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Grid.SetColumn(scroll, 1); body.Children.Add(scroll); Grid.SetRow(body, 1); layout.Children.Add(body);
         Grid.SetRow(_status, 2); layout.Children.Add(_status);
         var actions = new WrapPanel { Orientation = Orientation.Horizontal };

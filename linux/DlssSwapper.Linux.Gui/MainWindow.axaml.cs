@@ -615,6 +615,20 @@ public sealed partial class MainWindow : Window
         var gamesHost = this.FindControl<Control>("GamesPageHost")!;
         var settingsHost = this.FindControl<Control>("SettingsPageHost")!;
         var libraryHost = this.FindControl<Control>("LibraryPageHost")!;
+        var leavingSettings = settingsHost.IsVisible && !ReferenceEquals(host, settingsHost);
+        if (leavingSettings)
+        {
+            _settingsPage?.FlushPendingSaves();
+            if (_settingsPage?.ConsumeDiscoverySettingsChanged() == true)
+            {
+                RequestLibraryRediscovery();
+            }
+        }
+        else if (ReferenceEquals(host, settingsHost))
+        {
+            _settingsPage?.SyncCardSize(_viewModel.GridCardSize);
+        }
+
         gamesHost.IsVisible = ReferenceEquals(host, gamesHost);
         settingsHost.IsVisible = ReferenceEquals(host, settingsHost);
         libraryHost.IsVisible = ReferenceEquals(host, libraryHost);
@@ -633,7 +647,7 @@ public sealed partial class MainWindow : Window
 
     private void Settings_Click(object? sender, RoutedEventArgs e)
     {
-        if (_viewModel.IsBusy || !TryGetLibrary(out var library))
+        if (!TryGetLibrary(out var library))
         {
             return;
         }
@@ -653,7 +667,8 @@ public sealed partial class MainWindow : Window
                 _gridCardSizeInput.SelectedItem = library.State.CardSize;
                 UpdateGridGeometry();
                 ApplyGameView();
-                if (page.ConsumeDiscoverySettingsChanged())
+                if (this.FindControl<Control>("GamesPageHost")!.IsVisible
+                    && page.ConsumeDiscoverySettingsChanged())
                 {
                     RequestLibraryRediscovery();
                 }

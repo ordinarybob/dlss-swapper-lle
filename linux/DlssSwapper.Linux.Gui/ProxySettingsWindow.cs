@@ -18,13 +18,13 @@ public sealed class ProxySettingsWindow : Window
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap,
             Text = LanguageAppearance.Get("Linux_ProxySettingsWindow_167", "Changes take effect after restarting the app. Passwords are stored in the desktop keyring. Clear restores the system proxy settings.") };
         var layout = new Grid { RowDefinitions = new("*,Auto"), Margin = new Thickness(18), RowSpacing = 12 };
-        var fields = new StackPanel { Spacing = 8 };
+        var fields = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 16, 0) };
         foreach (var pair in new[] { ("Server", server), ("Username", username), ("Password", password) })
         { fields.Children.Add(new TextBlock { [!TextBlock.TextProperty] = new DynamicResourceExtension("ProxySettings_" + pair.Item1) }); fields.Children.Add(pair.Item2); }
-        fields.Children.Add(status); layout.Children.Add(new ScrollViewer { Content = fields });
-        var actions = new WrapPanel();
-        var save = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Save") }; var clear = new Button { Content = LanguageAppearance.Get("Linux_ProxySettingsWindow_166", "Clear proxy and password") }; var cancel = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Cancel") };
-        foreach (var button in new[] { save, clear, cancel }) { button.Margin = new Thickness(0, 0, 8, 0); actions.Children.Add(button); }
+        fields.Children.Add(status); layout.Children.Add(new ScrollViewer { Content = fields, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        var actions = new WrapPanel { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+        var save = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Save"), Classes = { "primary" }, MinWidth = 88 }; var clear = new Button { Content = LanguageAppearance.Get("Linux_ProxySettingsWindow_166", "Clear proxy and password") }; var cancel = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Cancel"), MinWidth = 88 };
+        foreach (var button in new[] { save, clear, cancel }) { button.Margin = new Thickness(8, 0, 0, 4); actions.Children.Add(button); }
         Grid.SetRow(actions, 1); layout.Children.Add(actions); Content = layout;
         var busy = false;
         Closing += (_, e) => e.Cancel = busy;

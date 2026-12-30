@@ -24,7 +24,7 @@ public sealed class GameDllPickerWindow : Window
     private readonly ComboBox _locations = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Button _openFolder = new() { Content = LanguageAppearance.Get("Linux_GameDllPickerWindow_84", "Open containing folder") };
     private readonly Button _cancel = new() { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_7", "Cancel operation"), IsVisible = false };
-    private readonly TextBlock _empty = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _empty = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(12), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Classes = { "muted" } };
     private readonly CancellationTokenSource _startupCancellation = new();
     private CancellationTokenSource? _operation;
     private Task _startup = Task.CompletedTask;
@@ -32,7 +32,7 @@ public sealed class GameDllPickerWindow : Window
     private readonly TextBox _installed = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 120 };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly CheckBox _downloaded = new() { Content = LanguageAppearance.Get("Linux_GameDllPickerWindow_83", "Show downloaded releases only") };
-    private readonly Button _apply = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Apply") }, _restore = new() { Content = LanguageAppearance.Get("Linux_GameDllPickerWindow_82", "Restore this family") }, _info = new() { Content = LanguageAppearance.Get("Linux_GameDllPickerWindow_81", "DLL information") }, _close = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Close") };
+    private readonly Button _apply = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Apply"), Classes = { "primary" } }, _restore = new() { Content = LanguageAppearance.Get("Linux_GameDllPickerWindow_82", "Restore this family") }, _info = new() { Content = LanguageAppearance.Get("Linux_GameDllPickerWindow_81", "DLL information") }, _close = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Close") };
     private ScanResult? _scan;
     private DllRestoreInspection? _originals;
     private bool _busy = true;
@@ -49,7 +49,7 @@ public sealed class GameDllPickerWindow : Window
         var releaseArea = new Grid(); releaseArea.Children.Add(_releases); releaseArea.Children.Add(_empty);
         Grid.SetRow(releaseArea, 2); grid.Children.Add(releaseArea);
         var footer = new StackPanel { Spacing = 8 }; footer.Children.Add(_downloaded);
-        footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 60 });
+        footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 60, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
         footer.Children.Add(_locations);
         var actions = new WrapPanel(); foreach (var button in new[] { _apply, _restore, _info, _openFolder, _cancel, _close }) { button.Margin = new Thickness(0, 0, 8, 4); actions.Children.Add(button); }
         footer.Children.Add(actions); Grid.SetRow(footer, 3); grid.Children.Add(footer); Content = grid;

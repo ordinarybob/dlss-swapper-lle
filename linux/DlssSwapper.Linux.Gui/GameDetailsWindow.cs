@@ -47,14 +47,14 @@ public sealed class GameDetailsWindow : Window
         _globalPresets = globalPresets?.Clone() ?? new DlssPresetSelection();
         _savePresets = savePresets;
         _syncSteamLaunchOptionsAction = syncSteamLaunchOptions;
-        Title = game.Name; Width = 840; Height = 760; MinWidth = 600; MinHeight = 520;
+        Title = game.Name; Width = 900; Height = 820; MinWidth = 640; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var root = new Grid { RowDefinitions = new("*,Auto"), Margin = new Thickness(24), RowSpacing = 18 };
+        var root = new Grid { RowDefinitions = new("*,Auto"), Margin = new Thickness(24), RowSpacing = 14 };
         var body = new Grid { ColumnDefinitions = new("180,*"), ColumnSpacing = 20 };
         var cover = new Image { Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Top };
         cover.Bind(Image.SourceProperty, new Avalonia.Data.Binding(nameof(GameRowViewModel.CoverImage)) { Source = game });
         body.Children.Add(cover);
-        var fields = new StackPanel { Spacing = 8 };
+        var fields = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 18, 0) };
         fields.Children.Add(Label("General_Name", "Name"));
         var nameRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
         _name = new TextBox { Text = game.Name, IsReadOnly = !manual };
@@ -64,8 +64,8 @@ public sealed class GameDetailsWindow : Window
         _name.TextChanged += (_, _) => save.IsEnabled = !string.IsNullOrWhiteSpace(_name.Text) && _name.Text != _game.Name;
         save.Click += (_, _) =>
         {
-            try { saveTitle(_name.Text!.Trim()); Title = _game.Name; save.IsEnabled = false; _status.Text = ""; }
-            catch (Exception error) { _status.Text = error.Message; }
+            try { saveTitle(_name.Text!.Trim()); Title = _game.Name; save.IsEnabled = false; ShowStatus(""); }
+            catch (Exception error) { ShowStatus(error.Message); }
         };
         fields.Children.Add(Label("GamePage_InstallPath", "Install path"));
         var pathRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
@@ -74,7 +74,7 @@ public sealed class GameDetailsWindow : Window
         open.Click += (_, _) =>
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(game.RootPath) { UseShellExecute = true })?.Dispose(); }
-            catch (Exception error) { _status.Text = error.Message; }
+            catch (Exception error) { ShowStatus(error.Message); }
         };
         Grid.SetColumn(open, 1); pathRow.Children.Add(open); fields.Children.Add(pathRow);
         fields.Children.Add(new TextBlock { Text = "Tags", FontWeight = FontWeight.SemiBold });
@@ -111,13 +111,14 @@ public sealed class GameDetailsWindow : Window
         fields.Children.Add(families);
         var presetPanel = new StackPanel { Spacing = 8 };
         presetPanel.Children.Add(new TextBlock { Text = "DLSS Presets (dxvk-nvapi)", FontWeight = FontWeight.SemiBold, FontSize = 15 });
-        var presetGrid = new Grid { ColumnDefinitions = new("*,*,*"), ColumnSpacing = 12, RowSpacing = 4 };
+        var presetGrid = new Grid { ColumnDefinitions = new("*,*,*"), RowDefinitions = new("Auto,Auto,Auto"), ColumnSpacing = 12, RowSpacing = 6 };
         (DlssPresetFamily Family, string Label, string ControlName)[] presetDefinitions =
         [
             (DlssPresetFamily.SuperResolution, "Super Resolution", "PresetSuperResolutionComboBox"),
             (DlssPresetFamily.RayReconstruction, "Ray Reconstruction", "PresetRayReconstructionComboBox"),
             (DlssPresetFamily.FrameGeneration, "Frame Generation", "PresetFrameGenerationComboBox"),
         ];
+        var presetCells = new List<Control>();
         for (var i = 0; i < presetDefinitions.Length; i++)
         {
             var definition = presetDefinitions[i];
@@ -137,7 +138,9 @@ public sealed class GameDetailsWindow : Window
             _presetPickers[definition.Family] = picker;
             cell.Children.Add(picker);
             Grid.SetColumn(cell, i);
+            Grid.SetRow(cell, 0);
             presetGrid.Children.Add(cell);
+            presetCells.Add(cell);
         }
         presetPanel.Children.Add(presetGrid);
         _steamLaunchOptions = new TextBox
@@ -180,10 +183,23 @@ public sealed class GameDetailsWindow : Window
         var presetCard = new Border { Classes = { "card" }, Margin = new Thickness(0, 4, 0, 4), Child = presetPanel };
         fields.Children.Add(presetCard);
         UpdateSteamLaunchOptionsPreview();
-        fields.Children.Add(_status);
         var scroll = new ScrollViewer { Content = fields, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Grid.SetColumn(scroll, 1); body.Children.Add(scroll); root.Children.Add(body);
-        SizeChanged += (_, _) => { var wide = ClientSize.Width >= 780; body.ColumnDefinitions[0].Width = new GridLength(wide ? 180 : 0); cover.IsVisible = wide; body.ColumnSpacing = wide ? 20 : 0; };
+        SizeChanged += (_, _) =>
+        {
+            var wide = ClientSize.Width >= 780;
+            body.ColumnDefinitions[0].Width = new GridLength(wide ? 180 : 0);
+            cover.IsVisible = wide;
+            body.ColumnSpacing = wide ? 20 : 0;
+
+            var widePresets = ClientSize.Width >= 820;
+            presetGrid.ColumnDefinitions = widePresets ? new ColumnDefinitions("*,*,*") : new ColumnDefinitions("*");
+            for (var i = 0; i < presetCells.Count; i++)
+            {
+                Grid.SetColumn(presetCells[i], widePresets ? i : 0);
+                Grid.SetRow(presetCells[i], widePresets ? 0 : i);
+            }
+        };
         Add(GameDetailsAction.Launch, "GamePage_Launch", "Launch");
         if (manual || game.Game.ProviderLaunchChoices.Count > 0) Add(GameDetailsAction.LaunchSetup, "Linux_Xaml_50", "Launch setup");
         Add(GameDetailsAction.Notes, "GamePage_Notes", "Notes");
@@ -197,10 +213,23 @@ public sealed class GameDetailsWindow : Window
         Add(GameDetailsAction.Restore, "Linux_Xaml_53", "Restore original DLLs…");
         Add(GameDetailsAction.ScanDetails, "Linux_Xaml_52", "Scan details");
         Add(GameDetailsAction.Remove, "General_Remove", "Remove");
-        var close = new Button { Content = L("General_Close", "Close"), IsCancel = true, Margin = new Thickness(0, 0, 4, 4) };
-        close.Click += (_, _) => { if (!_busy) Close(); }; _actions.Children.Add(close);
-        var footer = new StackPanel { Spacing = 4 };
-        footer.Children.Add(_icons); footer.Children.Add(_actions);
+        var close = new Button { Content = L("General_Close", "Close"), IsCancel = true, MinWidth = 88, VerticalAlignment = VerticalAlignment.Center };
+        close.Click += (_, _) => { if (!_busy) Close(); };
+        var topFooterRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
+        topFooterRow.Children.Add(_icons);
+        Grid.SetColumn(close, 1);
+        topFooterRow.Children.Add(close);
+        var statusScroll = new ScrollViewer
+        {
+            Content = _status,
+            MaxHeight = 64,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        };
+        _status.IsVisible = false;
+        var footer = new StackPanel { Spacing = 8 };
+        footer.Children.Add(statusScroll);
+        footer.Children.Add(topFooterRow);
+        footer.Children.Add(_actions);
         Grid.SetRow(footer, 1); root.Children.Add(footer); Content = root;
         Closing += (_, e) => e.Cancel = _busy;
         Refresh();
@@ -208,7 +237,7 @@ public sealed class GameDetailsWindow : Window
 
     private Button Add(GameDetailsAction action, string key, string fallback)
     {
-        var button = new Button { Content = L(key, fallback), Margin = new Thickness(0, 0, 4, 4), Tag = action };
+        var button = new Button { Content = L(key, fallback), Margin = new Thickness(0, 0, 6, 4), Tag = action };
         var geometry = action switch
         {
             GameDetailsAction.Launch => "M6,3 L21,12 L6,21 Z",
@@ -230,7 +259,14 @@ public sealed class GameDetailsWindow : Window
             Avalonia.Automation.AutomationProperties.SetName(button, L(key, fallback));
         }
         button.Click += async (_, _) => await RunAsync(() => _action(action));
-        (geometry is not null || action == GameDetailsAction.LaunchSetup ? _icons : _actions).Children.Add(button); return button;
+        (geometry is not null ? _icons : _actions).Children.Add(button); return button;
+    }
+
+    internal void ShowStatus(string? message)
+    {
+        var text = message ?? string.Empty;
+        _status.Text = text;
+        _status.IsVisible = !string.IsNullOrWhiteSpace(text);
     }
 
     private async Task RunAsync(Func<Task> action)
@@ -242,7 +278,7 @@ public sealed class GameDetailsWindow : Window
         foreach (var button in _versions.Values) button.IsEnabled = false;
         foreach (var picker in _presetPickers.Values) picker.IsEnabled = false;
         try { await action(); }
-        catch (Exception error) { _status.Text = error.Message; }
+        catch (Exception error) { ShowStatus(error.Message); }
         finally { _busy = false; _actions.IsEnabled = true; _icons.IsEnabled = true; Refresh(); }
     }
 
@@ -255,7 +291,7 @@ public sealed class GameDetailsWindow : Window
             DlssPresetUi.SetValue(_gamePresets, family, choice.Value);
             _savePresets?.Invoke(_gamePresets.Clone());
             UpdateSteamLaunchOptionsPreview();
-            _status.Text = string.Empty;
+            ShowStatus(string.Empty);
         }
         catch (Exception error)
         {
@@ -270,7 +306,7 @@ public sealed class GameDetailsWindow : Window
             }
             finally { _loadingPresets = false; }
             UpdateSteamLaunchOptionsPreview();
-            _status.Text = $"Could not save DLSS preset: {error.Message}";
+            ShowStatus($"Could not save DLSS preset: {error.Message}");
         }
     }
 
@@ -291,15 +327,15 @@ public sealed class GameDetailsWindow : Window
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
             if (clipboard is null)
             {
-                _status.Text = "Clipboard is unavailable.";
+                ShowStatus("Clipboard is unavailable.");
                 return;
             }
             await clipboard.SetTextAsync(text);
-            _status.Text = "Copied Steam launch options.";
+            ShowStatus("Copied Steam launch options.");
         }
         catch (Exception error)
         {
-            _status.Text = $"Could not copy Steam launch options: {error.Message}";
+            ShowStatus($"Could not copy Steam launch options: {error.Message}");
         }
     }
 
@@ -308,13 +344,13 @@ public sealed class GameDetailsWindow : Window
         if (_busy) return;
         if (_syncSteamLaunchOptionsAction is null)
         {
-            _status.Text = "Steam Launch Options sync is unavailable.";
+            ShowStatus("Steam Launch Options sync is unavailable.");
             return;
         }
 
         await RunAsync(async () =>
         {
-            _status.Text = await _syncSteamLaunchOptionsAction();
+            ShowStatus(await _syncSteamLaunchOptionsAction());
         });
     }
 
@@ -327,6 +363,21 @@ public sealed class GameDetailsWindow : Window
         ToolTip.SetTip(_favorite, _game.FavoriteActionText); ToolTip.SetTip(_hide, _game.HideActionText);
         Avalonia.Automation.AutomationProperties.SetName(_favorite, _game.FavoriteActionText);
         Avalonia.Automation.AutomationProperties.SetName(_hide, _game.HideActionText);
+        _favorite.Classes.Set("commandActive", _game.IsFavorite);
+        _hide.Classes.Set("commandActive", _game.IsHidden);
+        if (_favorite.Content is Avalonia.Controls.Shapes.Path favIcon)
+        {
+            if (_game.IsFavorite)
+            {
+                favIcon[!Avalonia.Controls.Shapes.Shape.StrokeProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("LleFavoriteBrush");
+                favIcon[!Avalonia.Controls.Shapes.Shape.FillProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("LleFavoriteBrush");
+            }
+            else
+            {
+                favIcon.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, _favorite.GetObservable(ForegroundProperty));
+                favIcon.Fill = null;
+            }
+        }
         foreach (var (type, button) in _versions)
         {
             var dlls = _game.ScanResult?.Dlls.Where(file => file.Type == type).ToArray() ?? [];

@@ -15,9 +15,9 @@ public sealed class NgxModelImportWindow : Window
     private readonly PersistentLibrary _library;
     private readonly IReadOnlyList<SteamGame> _steamGames;
     private readonly CancellationTokenSource _cancel = new();
-    private readonly StackPanel _items = new() { Spacing = 12 };
+    private readonly StackPanel _items = new() { Spacing = 12, Margin = new Thickness(0, 0, 16, 0) };
     private readonly TextBlock _status = new() { Text = LanguageAppearance.Get("Linux_NgxModelImportWindow_147", "Scanning NVIDIA, Proton, Wine, and Bottles model caches…"), TextWrapping = TextWrapping.Wrap };
-    private readonly Button _import = new() { Content = LanguageAppearance.Get("Linux_NgxModelImportWindow_146", "Import selected"), IsEnabled = false };
+    private readonly Button _import = new() { Content = LanguageAppearance.Get("Linux_NgxModelImportWindow_146", "Import selected"), IsEnabled = false, Classes = { "primary" } };
     private readonly Button _selectAll = new() { [!ContentControl.ContentProperty] = new DynamicResourceExtension("GamesPage_SelectionMode_SelectAll"), IsEnabled = false };
     private readonly Button _stop = new() { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_7", "Cancel operation") };
     private readonly List<(NgxModelCandidate Model, CheckBox Check, TextBlock Status)> _rows = [];
@@ -46,8 +46,8 @@ public sealed class NgxModelImportWindow : Window
         layout.Children.Add(new TextBlock { Text = fromServer
             ? LanguageAppearance.Get("Linux_NgxModelImportWindow_144", "Select NVIDIA model versions to download and import into the Library. Driver files and games are not changed.")
             : LanguageAppearance.Get("Linux_NgxModelImportWindow_143", "Select cached NVIDIA models to add to the Library. Driver files and games are not changed."), TextWrapping = TextWrapping.Wrap });
-        var list = new ScrollViewer { Content = _items }; Grid.SetRow(list, 1); layout.Children.Add(list);
-        var statusScroll = new ScrollViewer { Content = _status, MaxHeight = 140 }; Grid.SetRow(statusScroll, 2); layout.Children.Add(statusScroll);
+        var list = new ScrollViewer { Content = _items, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }; Grid.SetRow(list, 1); layout.Children.Add(list);
+        var statusScroll = new ScrollViewer { Content = _status, MaxHeight = 140, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }; Grid.SetRow(statusScroll, 2); layout.Children.Add(statusScroll);
         var actions = new WrapPanel { Orientation = Orientation.Horizontal };
         var close = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Close") };
         foreach (var button in new[] { _selectAll, _import, _stop, close }) { button.Margin = new Thickness(0, 0, 8, 8); actions.Children.Add(button); }

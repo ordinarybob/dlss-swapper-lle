@@ -28,7 +28,7 @@ public sealed class ManualLaunchSetupWindow : Window
         : StringComparer.Ordinal;
     private readonly PersistentLibrary _library;
     private readonly Row[] _rows;
-    private readonly StackPanel _list = new() { Spacing = 8 };
+    private readonly StackPanel _list = new() { Spacing = 8, Margin = new Thickness(0, 0, 16, 0) };
     private readonly TextBlock _status = Text("");
     private readonly Button _apply = new() { Content = "Apply", HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
     private readonly Button _saveClose = new() { Content = "Save and close", HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
@@ -43,12 +43,12 @@ public sealed class ManualLaunchSetupWindow : Window
         {
             var prompt = new Window { Title = LanguageAppearance.Get("Linux_ManualLaunchSetupWindow_122", "Set up game launching?"), Width = 600, Height = 370, MinWidth = 460, MinHeight = 300, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var grid = new Grid { RowDefinitions = new("*,Auto"), Margin = new Thickness(20), RowSpacing = 12 };
-            var content = new StackPanel { Spacing = 12 };
+            var content = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 16, 0) };
             content.Children.Add(Text(LanguageAppearance.Get("Linux_ManualLaunchListOffer", "Do you want a manifest for launching these games?\n\nThe app will scan all added games, then show their suggested executables together for review. Suggestions are best-effort and may need correcting. Saving changes only this app's library and does not launch the game.\n\nNo skips setup. Remembering Yes opens setup automatically on future imports.")));
             var remember = new CheckBox { Content = LanguageAppearance.Get("Linux_ManualLaunchSetupWindow_120", "Don't show this again") }; content.Children.Add(remember);
             var error = Text("");
             content.Children.Add(error);
-            grid.Children.Add(new ScrollViewer { Content = content });
+            grid.Children.Add(new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             var yes = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Yes"), MinWidth = 100 }; yes.Classes.Add("primary");
             var no = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_No"), MinWidth = 100 };
@@ -125,7 +125,7 @@ public sealed class ManualLaunchSetupWindow : Window
         };
     }
 
-    private static Grid MakeRow() => new() { ColumnDefinitions = new("2*,3*,90"), ColumnSpacing = 12 };
+    private static Grid MakeRow() => new() { ColumnDefinitions = new("2*,3*,92"), ColumnSpacing = 12 };
 
     private void AddRow(Row row)
     {

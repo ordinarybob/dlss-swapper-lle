@@ -26,7 +26,7 @@ public sealed class StreamlineGameWindow : Window
     private readonly Button _cancel = new() { Content = LanguageAppearance.Get("Linux_BatchUpdateWindow_7", "Cancel operation"), IsVisible = false };
     private readonly Button _close = new() { Content = LanguageAppearance.Get("General_Close", "Close"), Margin = new Thickness(0, 0, 8, 4) };
     private readonly HashSet<string> _selected = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-    private readonly StackPanel _rows = new() { Spacing = 12 };
+    private readonly StackPanel _rows = new() { Spacing = 12, Margin = new Thickness(0, 0, 16, 0) };
     private readonly TextBlock _packageText = Text(LanguageAppearance.Get("Linux_BatchUpdateWindow_13", "Checking latest SDK version…"));
     private readonly TextBlock _status = Text("");
     private readonly ProgressBar _downloadProgress = new() { Name = "SdkDownloadProgress", MinWidth = 0, Height = 4, IsVisible = false, Maximum = 100 };
@@ -85,7 +85,7 @@ public sealed class StreamlineGameWindow : Window
             finally { _busy = false; if (!_closed) UpdateActions(); }
         };
         header.Children.Add(_all);
-        var columns = new Grid { ColumnDefinitions = new("1.6*,*,*,*"), ColumnSpacing = 10, Margin = new Thickness(46, 0, 16, 0) };
+        var columns = new Grid { ColumnDefinitions = new("1.6*,*,*,*"), ColumnSpacing = 10, Margin = new Thickness(46, 0, 32, 0) };
         foreach (var (label, index) in new[] { ("Component (hover for details)", 0), ("Installed", 1), ("Available", 2), ("Original", 3) })
         {
             var title = Text(label); title.FontWeight = FontWeight.SemiBold;
@@ -97,27 +97,31 @@ public sealed class StreamlineGameWindow : Window
         Grid.SetRow(scroll, 1); layout.Children.Add(scroll);
         var footer = new StackPanel { Spacing = 8 };
         footer.Children.Add(_downloadProgress);
-        footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 100 });
+        footer.Children.Add(new ScrollViewer { Content = _status, MaxHeight = 100, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
         var packageActions = new WrapPanel();
         packageActions.Children.Add(Action("Download selected package", async () => { var p = await PrepareSelectedAsync(); _package = p.DirectoryPath; _status.Text = p.WasDownloaded ? LanguageAppearance.Format("Linux_StreamlineGameWindow_198", "Downloaded SDK {0}. No game files changed.", p.Tag) : LanguageAppearance.Get("Linux_StreamlineGameWindow_197", "No new files downloaded."); await RefreshAsync(); }));
         packageActions.Children.Add(Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_196", "Use local package"), ChooseLocalAsync));
+        packageActions.Children.Add(Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_193", "Recover interrupted operation"), RecoverAsync));
+        _restoreSelected = Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_194", "Restore selected"), () => ApplyAsync(true, false));
+        packageActions.Children.Add(_restoreSelected);
         _restoreAll = Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_195", "Restore all originals"), () => ApplyAsync(true, true));
         packageActions.Children.Add(_restoreAll);
         footer.Children.Add(packageActions);
-        var restoration = new WrapPanel();
-        _restoreSelected = Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_194", "Restore selected"), () => ApplyAsync(true, false));
-        restoration.Children.Add(_restoreSelected);
-        restoration.Children.Add(Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_193", "Recover interrupted operation"), RecoverAsync));
-        footer.Children.Add(restoration);
+        var actionsRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
         var actions = new WrapPanel();
         _applySelected = Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_192", "Apply selected"), () => ApplyAsync(false, false));
         _applyAll = Action(LanguageAppearance.Get("Linux_StreamlineGameWindow_191", "Apply all"), () => ApplyAsync(false, true));
+        _applyAll.Classes.Add("primary");
         actions.Children.Add(_applySelected); actions.Children.Add(_applyAll);
         actions.Children.Add(_cancel);
         _cancel.Click += (_, _) => RequestCancellation();
+        _close.Margin = new Thickness(0, 0, 0, 4);
+        _close.MinWidth = 88;
         _close.Click += (_, _) => { if (_busy) CancelActiveWork(); else Close(); };
-        actions.Children.Add(_close);
-        footer.Children.Add(actions);
+        actionsRow.Children.Add(actions);
+        Grid.SetColumn(_close, 1);
+        actionsRow.Children.Add(_close);
+        footer.Children.Add(actionsRow);
         Grid.SetRow(footer, 2); layout.Children.Add(footer); Content = layout;
         _all.IsCheckedChanged += (_, _) =>
         {

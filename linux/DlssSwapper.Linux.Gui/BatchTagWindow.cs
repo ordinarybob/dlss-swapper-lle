@@ -65,7 +65,7 @@ public sealed class BatchTagWindow : Window
         });
         layout.Children.Add(header);
 
-        var contentStack = new StackPanel { Spacing = 12 };
+        var contentStack = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 16, 0) };
 
         var addSection = new StackPanel { Spacing = 6 };
         addSection.Children.Add(new TextBlock { Text = "Add tags", FontWeight = FontWeight.SemiBold });
@@ -81,6 +81,7 @@ public sealed class BatchTagWindow : Window
         {
             Name = "AddExistingTagsPanel",
             Spacing = 4,
+            Margin = new Thickness(0, 0, 16, 0),
         };
         if (normalizedLibraryTags.Count == 0)
         {
@@ -125,6 +126,7 @@ public sealed class BatchTagWindow : Window
         {
             Name = "RemoveTagsPanel",
             Spacing = 4,
+            Margin = new Thickness(0, 0, 16, 0),
         };
         if (normalizedSelectedTags.Count == 0)
         {

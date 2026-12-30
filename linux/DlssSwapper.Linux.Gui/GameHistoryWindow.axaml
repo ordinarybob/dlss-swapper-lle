@@ -11,18 +11,18 @@
     <TextBlock x:Name="HeadingText" FontSize="20" FontWeight="SemiBold" />
     <Border Grid.Row="1" Classes="card">
       <Grid RowDefinitions="Auto,*">
-        <Grid ColumnDefinitions="1.4*,1.05*,1.05*,0.85*,2*" ColumnSpacing="10" Margin="8">
+        <Grid ColumnDefinitions="1.4*,1.05*,1.05*,0.85*,2*" ColumnSpacing="10" Margin="8,4,24,8">
           <TextBlock Text="{DynamicResource Linux_Xaml_24}" FontWeight="SemiBold" />
           <TextBlock Grid.Column="1" Text="{DynamicResource Linux_Xaml_25}" FontWeight="SemiBold" />
           <TextBlock Grid.Column="2" Text="{DynamicResource Linux_Xaml_26}" FontWeight="SemiBold" />
           <TextBlock Grid.Column="3" Text="{DynamicResource General_Version}" FontWeight="SemiBold" />
           <TextBlock Grid.Column="4" Text="{DynamicResource Linux_Xaml_27}" FontWeight="SemiBold" />
         </Grid>
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-          <ItemsControl x:Name="HistoryItems">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="HistoryItems" Margin="0,0,16,0">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border Classes="row">
+                <Border Classes="row" Padding="8,6">
                   <Grid ColumnDefinitions="1.4*,1.05*,1.05*,0.85*,2*" ColumnSpacing="10">
                     <TextBlock Text="{Binding EventTime}" TextWrapping="Wrap" />
                     <TextBlock Grid.Column="1" Text="{Binding EventType}" TextWrapping="Wrap" />

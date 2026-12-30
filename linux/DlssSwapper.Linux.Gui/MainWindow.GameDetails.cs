@@ -12,15 +12,38 @@ namespace DlssSwapper.Linux.Gui;
 public sealed partial class MainWindow
 {
     private GameDetailsWindow? _gameDetails;
+    private GameRowViewModel? _pressedGameRow;
     private DllType? _detailsFamily;
     private Window GameDialogOwner => _gameDetails ?? (Window)this;
 
-    private async void GameItem_PointerReleased(object? sender, PointerReleasedEventArgs e)
+    private void GameItem_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.InitialPressMouseButton != MouseButton.Left || e.Handled) return;
+        _pressedGameRow = null;
+        if (!e.GetCurrentPoint(sender as Control).Properties.IsLeftButtonPressed) return;
         if (e.Source is Control source && (source is ToggleButton || source.GetVisualAncestors().Any(control => control is ToggleButton))) return;
         if (sender is Control { DataContext: GameRowViewModel row })
         {
+            _pressedGameRow = row;
+        }
+    }
+
+    private async void GameItem_PointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var pressedRow = _pressedGameRow;
+        _pressedGameRow = null;
+        if (e.InitialPressMouseButton != MouseButton.Left || e.Handled) return;
+        if (e.Source is Control source && (source is ToggleButton || source.GetVisualAncestors().Any(control => control is ToggleButton))) return;
+        if (sender is Control { DataContext: GameRowViewModel row } control)
+        {
+            if (pressedRow is not null)
+            {
+                var localPoint = e.GetPosition(control);
+                var localBounds = new Avalonia.Rect(control.Bounds.Size);
+                if (!ReferenceEquals(pressedRow, row) || !localBounds.Contains(localPoint))
+                {
+                    return;
+                }
+            }
             e.Handled = true;
             try { await ActivateGameAsync(row); }
             catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -53,6 +76,7 @@ public sealed partial class MainWindow
             ApplyGameView();
         }, async action =>
         {
+            var previousStatus = _viewModel.StatusText;
             switch (action)
             {
                 case GameDetailsAction.Launch: await GameLaunchAsync(sender); break;
@@ -70,11 +94,20 @@ public sealed partial class MainWindow
                 case GameDetailsAction.Remove: await GameRemoveAsync(sender); break;
                 case GameDetailsAction.EditTags: await GameEditTagsAsync(sender); break;
             }
+            if (_gameDetails is not null && !string.Equals(_viewModel.StatusText, previousStatus, StringComparison.Ordinal))
+            {
+                _gameDetails.ShowStatus(_viewModel.StatusText);
+            }
         }, async family =>
         {
             _detailsFamily = family;
+            var previousStatus = _viewModel.StatusText;
             try { await GameDllVersionsAsync(sender); }
             finally { _detailsFamily = null; }
+            if (_gameDetails is not null && !string.Equals(_viewModel.StatusText, previousStatus, StringComparison.Ordinal))
+            {
+                _gameDetails.ShowStatus(_viewModel.StatusText);
+            }
         },
         gamePresets: library.State.GameDlssPresets.GetValueOrDefault(presetKey),
         globalPresets: library.State.GlobalDlssPresets,

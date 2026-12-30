@@ -22,9 +22,11 @@ public sealed partial class MainWindow
         var strip = this.FindControl<Grid>("SelectionStrip")!;
         strip.RowDefinitions = new RowDefinitions("Auto,Auto");
         var actions = this.FindControl<Border>("SelectionCommandsHost")!;
-        Grid.SetRow(actions, ClientSize.Width < 920 ? 1 : 0);
-        Grid.SetColumn(actions, ClientSize.Width < 920 ? 0 : 1);
-        Grid.SetColumnSpan(actions, ClientSize.Width < 920 ? 2 : 1);
+        var stacked = ClientSize.Width < 940;
+        Grid.SetRow(actions, stacked ? 1 : 0);
+        Grid.SetColumn(actions, stacked ? 0 : 1);
+        Grid.SetColumnSpan(actions, stacked ? 2 : 1);
+        actions.Margin = stacked ? new Thickness(0, 6, 0, 0) : new Thickness(8, 0, 0, 0);
     }
 
     private void FilterFlyout_Opening(object? sender, EventArgs e)

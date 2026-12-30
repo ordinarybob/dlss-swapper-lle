@@ -1,5 +1,18 @@
 # DLSS Swapper LLE changelog
 
+## V1.0.6
+
+Fixes layout overlaps, control sizing, scrollbar clearance, and button behavior across the Linux desktop app.
+
+### Fixes
+
+- **Cleaner Games toolbar and header.** Widened toolbar buttons so labels wrap cleanly without splitting words, replaced tiny arrow symbols with crisp dropdown arrows, removed the misleading arrow from the Batch button, and added a clear highlighted state when Batch mode is active.
+- **No more overlapping batch bar or warning banners.** Separated the card-size and batch-action strip from its divider line, widened the card-size dropdown so numbers are no longer cut off, allowed warning banners to span the full width of the window, and added a persistent status bar at the bottom of the Games page so button feedback is always visible.
+- **Fixed Library tabs and DLL cards.** Library family tabs now wrap into neat rows so every family—including Streamline SDK—stays visible and clickable at any window size. Release cards no longer show oversized selection boxes, wrap cleanly into multiple rows, and have larger action buttons.
+- **Readable Settings and Game Details.** Added scrollbar clearance so scrollbars no longer cover buttons or input boxes, widened number inputs in Settings, made DLSS preset pickers stack cleanly in narrower Game Details windows, kept action feedback visible outside the scroll area, and highlighted favorite/hidden toggles.
+- **More responsive buttons and navigation.** Fixed hover, pressed, and active button styling across dark and light themes, centered button labels across dialogs, kept Library and Settings navigation usable while scans are running, ensured Settings changes save cleanly when switching pages, prevented accidental card clicks when dragging off a card, and made Restore Original DLLs disable its Close button while inspection is still running.
+- **Tidier dialogs.** Right-sized confirmation prompts so short messages no longer open in mostly empty windows, balanced dialog action buttons, and added scrollbar clearance across tagging, history, launch setup, proxy, and model import windows.
+
 ## V1.0.5
 
 Protects existing portable folders when using the Windows installer.

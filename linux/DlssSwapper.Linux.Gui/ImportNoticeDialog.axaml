@@ -18,8 +18,11 @@
             Padding="24,14">
       <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
         <Button x:Name="ProceedButton" Grid.Column="0" Classes="primary"
+                HorizontalAlignment="Stretch"
                 Click="Proceed_Click" />
-        <Button Grid.Column="1" Content="{DynamicResource General_Cancel}" Click="Cancel_Click" />
+        <Button Grid.Column="1" Content="{DynamicResource General_Cancel}"
+                HorizontalAlignment="Stretch"
+                Click="Cancel_Click" />
       </Grid>
     </Border>
   </Grid>

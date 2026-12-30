@@ -15,11 +15,12 @@
     <Grid x:Name="GamesPageHost">
     <!-- The page begins 56 DIPs from the window edge, matching the Windows
          shell's content padding and leaving the navigation card overlaid. -->
-    <Grid Margin="56,0,0,0" RowDefinitions="Auto,Auto,*">
+    <Grid Margin="60,0,0,0" RowDefinitions="Auto,Auto,*,Auto">
       <Grid x:Name="GamesHeader" Grid.Row="0"
-            Margin="0,2,8,0"
+            Margin="0,6,12,4"
             ColumnDefinitions="*,Auto"
-            RowDefinitions="32,36,Auto,Auto">
+            RowDefinitions="Auto,Auto,Auto,Auto"
+            RowSpacing="4">
         <Grid x:Name="GameHeaderStatus" Grid.Row="0"
                     Grid.Column="0"
                     MinWidth="0"
@@ -66,18 +67,16 @@
         <StackPanel x:Name="GameToolbar" Grid.Row="0"
                     Grid.RowSpan="2"
                     Grid.Column="1"
-                    Height="64"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
-                    VerticalAlignment="Bottom"
+                    VerticalAlignment="Center"
                     Spacing="3">
           <Button Classes="command" AutomationProperties.Name="{DynamicResource GamesPage_AddGames}">
             <Button.Content>
-              <Grid RowDefinitions="22,24,10">
+              <Grid RowDefinitions="22,*,8">
                 <Path Grid.Row="0" Data="M12,3 V21 M3,12 H21" Classes="commandIcon" />
                 <TextBlock Grid.Row="1" Text="{DynamicResource Linux_Xaml_30}" Classes="commandLabel" />
-                <TextBlock Grid.Row="2" Text="⌄" FontSize="9" Foreground="{DynamicResource LleMutedBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Path Grid.Row="2" Data="M1,1 L4,4 L7,1" Classes="commandChevron" />
               </Grid>
             </Button.Content>
             <Button.Flyout>
@@ -93,7 +92,7 @@
                   AutomationProperties.Name="{DynamicResource GamesPage_DeepScan}"
                   IsEnabled="{Binding CanInteract}"
                   Click="DeepScan_Click">
-            <Grid RowDefinitions="22,24,10">
+            <Grid RowDefinitions="22,*,8">
               <Path Grid.Row="0"
                     Data="M10.5,3 A7.5,7.5 0 1 0 10.5,18 A7.5,7.5 0 1 0 10.5,3 M16,16 L22,22"
                     Classes="commandIcon" />
@@ -104,12 +103,11 @@
           <Button Classes="command"
                   AutomationProperties.Name="{DynamicResource General_Refresh}"
                   IsEnabled="{Binding CanInteract}">
-            <Grid RowDefinitions="22,24,10">
+            <Grid RowDefinitions="22,*,8">
               <Path Grid.Row="0" Data="M20,7 V12 H15 M20,12 A8,8 0 1 0 18.2,17.1"
                     Classes="commandIcon" />
               <TextBlock Grid.Row="1" Text="{DynamicResource General_Refresh}" Classes="commandLabel" />
-              <TextBlock Grid.Row="2" Text="⌄" FontSize="9" Foreground="{DynamicResource LleMutedBrush}"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Path Grid.Row="2" Data="M1,1 L4,4 L7,1" Classes="commandChevron" />
             </Grid>
             <Button.Flyout>
               <MenuFlyout>
@@ -119,57 +117,60 @@
             </Button.Flyout>
           </Button>
 
-          <Button Classes="command" AutomationProperties.Name="{DynamicResource GamesPage_SelectionMode_SelectGames}" Click="Batch_Click">
-            <Grid RowDefinitions="22,24,10">
+          <Button x:Name="BatchModeButton"
+                  Classes="command"
+                  Classes.commandActive="{Binding IsBatchMode}"
+                  AutomationProperties.Name="{DynamicResource GamesPage_SelectionMode_SelectGames}"
+                  Click="Batch_Click">
+            <Grid RowDefinitions="22,*,8">
               <Path Grid.Row="0"
                     Data="M4,6 L6,8 L9,4 M11,6 H21 M4,12 L6,14 L9,10 M11,12 H21 M4,18 L6,20 L9,16 M11,18 H21"
                     Classes="commandIcon" />
               <TextBlock Grid.Row="1" Text="{DynamicResource GamesPage_SelectionMode_SelectGames}" Classes="commandLabel" />
-              <TextBlock Grid.Row="2" Text="⌄" FontSize="9" Foreground="{DynamicResource LleMutedBrush}"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Grid>
           </Button>
 
           <Button Classes="command" AutomationProperties.Name="{DynamicResource General_Filter}">
             <Button.Content>
-              <Grid RowDefinitions="22,24,10">
+              <Grid RowDefinitions="22,*,8">
                 <Path Grid.Row="0" Data="M3,4 H21 L14,12 V19 L10,21 V12 Z" Classes="commandIcon" />
                 <TextBlock Grid.Row="1" Text="{DynamicResource General_Filter}" Classes="commandLabel" />
-                <TextBlock Grid.Row="2" Text="⌄" FontSize="9" Foreground="{DynamicResource LleMutedBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Path Grid.Row="2" Data="M1,1 L4,4 L7,1" Classes="commandChevron" />
               </Grid>
             </Button.Content>
             <Button.Flyout>
               <Flyout Opening="FilterFlyout_Opening">
-                <ScrollViewer Width="340"
-                              MaxHeight="480"
+                <ScrollViewer Width="390"
+                              MaxHeight="560"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                  <StackPanel Margin="0,0,12,0" Spacing="4">
+                  <StackPanel Margin="0,0,18,0" Spacing="5">
                     <TextBlock Text="{DynamicResource General_Options}" FontWeight="SemiBold" />
                     <CheckBox x:Name="HideNonSwappableCheckBox" Content="{DynamicResource GamesPage_HideGamesWithNoSwappableItems}" IsCheckedChanged="FilterOptions_Changed" />
                     <CheckBox x:Name="ShowHiddenCheckBox" Content="{DynamicResource GamesPage_ShowHiddenGamesText}" IsCheckedChanged="FilterOptions_Changed" />
-                    <TextBlock Text="{DynamicResource GamesPage_Grouping}" FontWeight="SemiBold" Margin="0,10,0,0" />
+                    <TextBlock Text="{DynamicResource GamesPage_Grouping}" FontWeight="SemiBold" Margin="0,8,0,0" />
                     <CheckBox x:Name="GroupLibrariesCheckBox" Content="{DynamicResource GamesPage_GroupGamesFromTheSameLibraryTogether}" IsCheckedChanged="FilterOptions_Changed" />
 
-                    <TextBlock Text="Status" FontWeight="SemiBold" Margin="0,10,0,0" />
+                    <TextBlock Text="Status" FontWeight="SemiBold" Margin="0,8,0,0" />
                     <CheckBox x:Name="OnlyOutdatedCheckBox" Content="Only games with updates available" IsCheckedChanged="TriageFilter_Changed" />
                     <CheckBox x:Name="OnlyModifiedCheckBox" Content="Only modified games (backups present)" IsCheckedChanged="TriageFilter_Changed" />
 
-                    <TextBlock Text="Technology" FontWeight="SemiBold" Margin="0,10,0,0" />
-                    <CheckBox x:Name="FilterDlssCheckBox" Content="DLSS" Tag="dlss" IsCheckedChanged="TriageFilter_Changed" />
-                    <CheckBox x:Name="FilterDlssFgCheckBox" Content="DLSS Frame Generation" Tag="dlss_g" IsCheckedChanged="TriageFilter_Changed" />
-                    <CheckBox x:Name="FilterDlssRrCheckBox" Content="DLSS Ray Reconstruction" Tag="dlss_d" IsCheckedChanged="TriageFilter_Changed" />
-                    <CheckBox x:Name="FilterFsr31CheckBox" Content="FSR 3.1" Tag="fsr31" IsCheckedChanged="TriageFilter_Changed" />
-                    <CheckBox x:Name="FilterXeSsCheckBox" Content="XeSS" Tag="xess" IsCheckedChanged="TriageFilter_Changed" />
-                    <CheckBox x:Name="FilterStreamlineCheckBox" Content="Streamline" Tag="streamline" IsCheckedChanged="TriageFilter_Changed" />
+                    <TextBlock Text="Technology" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <UniformGrid Columns="2">
+                      <CheckBox x:Name="FilterDlssCheckBox" Content="DLSS" Tag="dlss" IsCheckedChanged="TriageFilter_Changed" Margin="0,0,8,2" />
+                      <CheckBox x:Name="FilterDlssFgCheckBox" Content="DLSS Frame Gen" Tag="dlss_g" IsCheckedChanged="TriageFilter_Changed" Margin="0,0,0,2" />
+                      <CheckBox x:Name="FilterDlssRrCheckBox" Content="DLSS Ray Recon." Tag="dlss_d" IsCheckedChanged="TriageFilter_Changed" Margin="0,0,8,2" />
+                      <CheckBox x:Name="FilterFsr31CheckBox" Content="FSR 3.1" Tag="fsr31" IsCheckedChanged="TriageFilter_Changed" Margin="0,0,0,2" />
+                      <CheckBox x:Name="FilterXeSsCheckBox" Content="XeSS" Tag="xess" IsCheckedChanged="TriageFilter_Changed" Margin="0,0,8,2" />
+                      <CheckBox x:Name="FilterStreamlineCheckBox" Content="Streamline" Tag="streamline" IsCheckedChanged="TriageFilter_Changed" Margin="0,0,0,2" />
+                    </UniformGrid>
 
-                    <TextBlock Text="Tags" FontWeight="SemiBold" Margin="0,10,0,0" />
+                    <TextBlock Text="Tags" FontWeight="SemiBold" Margin="0,8,0,0" />
                     <StackPanel x:Name="TagFilterPanel" Spacing="2" />
 
                     <Button x:Name="ClearFiltersButton"
                             Content="Clear filters"
-                            Margin="0,10,0,0"
+                            Margin="0,8,0,0"
                             HorizontalAlignment="Left"
                             Click="ClearFilters_Click" />
                   </StackPanel>
@@ -180,13 +181,12 @@
 
           <Button Classes="command" AutomationProperties.Name="{DynamicResource GamesPage_ViewType}">
             <Button.Content>
-              <Grid RowDefinitions="22,24,10">
+              <Grid RowDefinitions="22,*,8">
                 <Path Grid.Row="0"
                       Data="M3,3 H10 V10 H3 Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14 Z"
                       Classes="commandIcon" />
                 <TextBlock Grid.Row="1" Text="{DynamicResource GamesPage_ViewType}" Classes="commandLabel" />
-                <TextBlock Grid.Row="2" Text="⌄" FontSize="9" Foreground="{DynamicResource LleMutedBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Path Grid.Row="2" Data="M1,1 L4,4 L7,1" Classes="commandChevron" />
               </Grid>
             </Button.Content>
             <Button.Flyout>
@@ -199,12 +199,11 @@
 
           <Button Classes="command" AutomationProperties.Name="{DynamicResource GamesPage_Sort}">
             <Button.Content>
-              <Grid RowDefinitions="22,24,10">
+              <Grid RowDefinitions="22,*,8">
                 <Path Grid.Row="0" Data="M8,4 V20 M4,8 L8,4 L12,8 M16,20 V4 M12,16 L16,20 L20,16"
                       Classes="commandIcon" />
                 <TextBlock Grid.Row="1" Text="{DynamicResource GamesPage_Sort}" Classes="commandLabel" />
-                <TextBlock Grid.Row="2" Text="⌄" FontSize="9" Foreground="{DynamicResource LleMutedBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Path Grid.Row="2" Data="M1,1 L4,4 L7,1" Classes="commandChevron" />
               </Grid>
             </Button.Content>
             <Button.Flyout>
@@ -226,9 +225,8 @@
                 BorderBrush="{DynamicResource LleWarningBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="4"
-                Padding="8,5"
-                Margin="0,4,8,4"
-                MaxWidth="360"
+                Padding="10,6"
+                Margin="0,4,0,2"
                 HorizontalAlignment="Stretch">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Text="{Binding AlertText}"
@@ -284,54 +282,57 @@
         </StackPanel>
       </StackPanel>
       <Grid Grid.Row="2" RowDefinitions="Auto,*">
-        <Grid x:Name="SelectionStrip" Grid.Row="0" ColumnDefinitions="*,Auto" MinHeight="32">
-        <Grid Grid.Column="0"
-              MinWidth="0"
-              HorizontalAlignment="Stretch"
-              ColumnDefinitions="Auto,Auto,*,Auto,Auto">
-          <TextBlock Grid.Column="3" IsVisible="{Binding IsGridView}" Text="{DynamicResource SettingsPage_CardSize}" FontSize="10" Foreground="{DynamicResource LleMutedBrush}"
-                     VerticalAlignment="Center" Margin="0,0,3,0" />
-          <ComboBox x:Name="GridCardSizeInput" IsVisible="{Binding IsGridView}"
-                    Grid.Column="4"
-                    AutomationProperties.Name="{DynamicResource Linux_Xaml_49}"
-                    Width="62" Height="28" MinHeight="28"
-                    Padding="7,0,2,0"
-                    SelectionChanged="GridCardSize_Changed" />
-
-        </Grid>
-    <Border Grid.Column="1" x:Name="SelectionCommandsHost" IsVisible="{Binding IsBatchMode}"
-            Background="{DynamicResource LleCardBrush}"
-            BorderBrush="{DynamicResource LlePanelBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="4"
-            Padding="2"
-            Margin="8,0,8,0"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
-            ZIndex="30">
-      <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBlock Text="{Binding SelectionHeading}"
-                   Margin="4,2"
-                   VerticalAlignment="Center" />
-        <Button x:Name="SelectAllButton" Content="{DynamicResource GamesPage_SelectionMode_SelectAll}" Height="26" MinHeight="26"
-                Padding="8,0" Margin="2" Click="SelectAll_Click" />
-        <Button Content="{DynamicResource Linux_Xaml_59}" Height="26" MinHeight="26"
-                Padding="8,0" Margin="2" Classes="primary" IsEnabled="{Binding CanActOnSelection}"
-                Click="BatchUpdate_Click" />
-        <Button x:Name="BatchRestoreButton" Content="Restore backups" Height="26" MinHeight="26"
-                Padding="8,0" Margin="2" IsEnabled="{Binding CanActOnSelection}"
-                Click="BatchRestore_Click" />
-        <Button x:Name="BatchTagButton" Content="Tags…" Height="26" MinHeight="26"
-                Padding="8,0" Margin="2" IsEnabled="{Binding CanActOnSelection}"
-                Click="BatchTag_Click" />
-        <Button Content="{DynamicResource General_Remove}" Height="26" MinHeight="26"
-                Padding="8,0" Margin="2" IsEnabled="{Binding CanActOnSelection}"
-                Click="RemoveSelected_Click" />
-      </WrapPanel>
-    </Border>
-        </Grid>
-
-        <Border Grid.Row="0" BorderBrush="{DynamicResource LleCommandBorderBrush}" BorderThickness="0,0,0,1" />
+        <Border Grid.Row="0"
+                BorderBrush="{DynamicResource LleCommandBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="0,2,12,6"
+                Margin="0,0,0,4">
+          <Grid x:Name="SelectionStrip" ColumnDefinitions="*,Auto" MinHeight="32">
+            <Grid Grid.Column="0"
+                  MinWidth="0"
+                  HorizontalAlignment="Stretch"
+                  ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+              <TextBlock Grid.Column="3" IsVisible="{Binding IsGridView}" Text="{DynamicResource SettingsPage_CardSize}" FontSize="12" Foreground="{DynamicResource LleMutedBrush}"
+                         VerticalAlignment="Center" Margin="0,0,6,0" />
+              <ComboBox x:Name="GridCardSizeInput" IsVisible="{Binding IsGridView}"
+                        Grid.Column="4"
+                        AutomationProperties.Name="{DynamicResource Linux_Xaml_49}"
+                        Width="76" Height="30" MinHeight="30"
+                        Padding="10,0,4,0"
+                        SelectionChanged="GridCardSize_Changed" />
+            </Grid>
+            <Border Grid.Column="1" x:Name="SelectionCommandsHost" IsVisible="{Binding IsBatchMode}"
+                    Background="{DynamicResource LleCardBrush}"
+                    BorderBrush="{DynamicResource LlePanelBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="6,3"
+                    Margin="8,0,0,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    ZIndex="30">
+              <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{Binding SelectionHeading}"
+                           Margin="4,2,6,2"
+                           VerticalAlignment="Center" />
+                <Button x:Name="SelectAllButton" Content="{DynamicResource GamesPage_SelectionMode_SelectAll}" Height="28" MinHeight="28"
+                        Padding="10,0" Margin="3,2" Click="SelectAll_Click" />
+                <Button Content="{DynamicResource Linux_Xaml_59}" Height="28" MinHeight="28"
+                        Padding="10,0" Margin="3,2" Classes="primary" IsEnabled="{Binding CanActOnSelection}"
+                        Click="BatchUpdate_Click" />
+                <Button x:Name="BatchRestoreButton" Content="Restore backups" Height="28" MinHeight="28"
+                        Padding="10,0" Margin="3,2" IsEnabled="{Binding CanActOnSelection}"
+                        Click="BatchRestore_Click" />
+                <Button x:Name="BatchTagButton" Content="Tags…" Height="28" MinHeight="28"
+                        Padding="10,0" Margin="3,2" IsEnabled="{Binding CanActOnSelection}"
+                        Click="BatchTag_Click" />
+                <Button Content="{DynamicResource General_Remove}" Height="28" MinHeight="28"
+                        Padding="10,0" Margin="3,2" IsEnabled="{Binding CanActOnSelection}"
+                        Click="RemoveSelected_Click" />
+              </WrapPanel>
+            </Border>
+          </Grid>
+        </Border>
 
         <ListBox Grid.Row="1"
                  x:Name="GameListViewport"
@@ -352,7 +353,7 @@
               <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" Margin="0,12,0,8" />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:GameRowViewModel}" x:DataType="vm:GameRowViewModel">
-              <Border Classes="row" Height="42" Margin="0,0,8,3" Focusable="True" PointerReleased="GameItem_PointerReleased" KeyDown="GameItem_KeyDown">
+              <Border Classes="row" Height="44" Margin="0,0,16,3" Focusable="True" PointerPressed="GameItem_PointerPressed" PointerReleased="GameItem_PointerReleased" KeyDown="GameItem_KeyDown">
                 <Border.ContextMenu>
                   <ContextMenu>
                     <MenuItem Header="{DynamicResource GamePage_Launch}" Tag="{Binding}" Click="GameLaunch_Click" />
@@ -369,7 +370,7 @@
                     <MenuItem Header="{DynamicResource General_Remove}" Tag="{Binding}" Click="GameRemove_Click" />
                   </ContextMenu>
                 </Border.ContextMenu>
-                <Grid ColumnDefinitions="Auto,30,*,Auto,Auto" ColumnSpacing="6">
+                <Grid ColumnDefinitions="Auto,30,*,Auto,Auto" ColumnSpacing="6" Margin="6,0,8,0">
                   <Border Grid.Column="1" Width="30" Height="40"
                           Background="{DynamicResource LleArtworkPlaceholderBrush}" BorderBrush="{DynamicResource LleCommandBorderBrush}"
                           BorderThickness="1" CornerRadius="3" ClipToBounds="True">
@@ -436,7 +437,7 @@
               <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" Margin="0,12,0,8" />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:GameGridRowViewModel}" x:DataType="vm:GameGridRowViewModel">
-              <ItemsControl ItemsSource="{Binding Items}" Margin="-1,0,7,0">
+              <ItemsControl ItemsSource="{Binding Items}" Margin="-1,0,16,0">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
                     <StackPanel Orientation="Horizontal" />
@@ -444,7 +445,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:GameRowViewModel">
-                    <Border Classes="gameCard" Focusable="True" PointerReleased="GameItem_PointerReleased" KeyDown="GameItem_KeyDown"
+                    <Border Classes="gameCard" Focusable="True" PointerPressed="GameItem_PointerPressed" PointerReleased="GameItem_PointerReleased" KeyDown="GameItem_KeyDown"
                             Width="{Binding CardWidth}"
                             Height="{Binding CardHeight}">
                       <Border.ContextMenu>
@@ -471,21 +472,21 @@
                         </Grid>
                         <Border Padding="5,3"
                                 VerticalAlignment="Bottom"
-                                Background="#C0000000">
+                                Background="#C8000000">
                           <Grid ColumnDefinitions="Auto,*"
                                 RowDefinitions="Auto,Auto,Auto"
                                 ColumnSpacing="5"
                                 RowSpacing="1">
                             <TextBlock Grid.Row="0" Grid.ColumnSpan="2"
                                        Text="{Binding Name}"
-                                       MaxLines="2"
-                                       FontSize="12"
+                                       MaxLines="{Binding CardTitleMaxLines}"
+                                       FontSize="{Binding CardTitleFontSize}"
                                        FontWeight="SemiBold"
                                        Foreground="White"
                                        TextTrimming="CharacterEllipsis"
                                        TextWrapping="Wrap" />
                             <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
-                                       IsVisible="{Binding HasTags}"
+                                       IsVisible="{Binding ShowCardTags}"
                                        Text="{Binding TagsDisplay}"
                                        ToolTip.Tip="{Binding TagsDisplay}"
                                        FontSize="9"
@@ -494,22 +495,36 @@
                                        TextWrapping="NoWrap" />
                             <TextBlock Grid.Row="2" Grid.Column="0"
                                        Text="{Binding CardDllLabel}"
-                                       FontSize="10" FontWeight="SemiBold"
+                                       FontSize="{Binding CardMetaFontSize}" FontWeight="SemiBold"
                                        Foreground="White" />
                             <TextBlock Grid.Row="2" Grid.Column="1"
                                        Text="{Binding CardDllVersion}"
                                        HorizontalAlignment="Right"
-                                       FontSize="10" Foreground="White"
+                                       FontSize="{Binding CardMetaFontSize}" Foreground="White"
                                        TextTrimming="CharacterEllipsis" />
                           </Grid>
                         </Border>
-                        <TextBlock Text="{Binding FavoriteMarker}" Foreground="{DynamicResource LleFavoriteBrush}"
-                                   FontSize="16" HorizontalAlignment="Left"
-                                   VerticalAlignment="Top" Margin="5" />
-                        <CheckBox IsChecked="{Binding IsSelected}"
-                                  IsVisible="{Binding IsBatchMode}"
-                                  HorizontalAlignment="Right"
-                                  VerticalAlignment="Top" Margin="5" />
+                        <Border IsVisible="{Binding ShowCardFavoriteBadge}"
+                                Background="#A8000000"
+                                CornerRadius="4"
+                                Padding="4,1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Margin="4">
+                          <TextBlock Text="{Binding FavoriteMarker}"
+                                     Foreground="{DynamicResource LleFavoriteBrush}"
+                                     FontSize="13" />
+                        </Border>
+                        <Border IsVisible="{Binding IsBatchMode}"
+                                Background="#A8000000"
+                                CornerRadius="4"
+                                Padding="2"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Margin="4">
+                          <CheckBox IsChecked="{Binding IsSelected}"
+                                    MinWidth="0" MinHeight="0" Padding="0" />
+                        </Border>
                       </Grid>
                     </Border>
                   </DataTemplate>
@@ -519,25 +534,37 @@
           </ListBox.DataTemplates>
         </ListBox>
       </Grid>
+      <Border Grid.Row="3"
+              BorderBrush="{DynamicResource LleDividerBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="4,5,12,5">
+        <TextBlock x:Name="GamesFooterStatusText"
+                   Text="{Binding StatusText}"
+                   ToolTip.Tip="{Binding StatusText}"
+                   FontSize="12"
+                   Foreground="{DynamicResource LleMutedBrush}"
+                   TextTrimming="CharacterEllipsis"
+                   TextWrapping="NoWrap" />
+      </Border>
     </Grid>
 
 
 
     </Grid>
-    <ContentControl x:Name="SettingsPageHost" Margin="56,0,0,0" IsVisible="False" />
-    <ContentControl x:Name="LibraryPageHost" Margin="56,0,0,0" IsVisible="False" />
-    <Border Width="44"
-            Height="86"
-            Margin="4,4,0,0"
-            Padding="0"
+    <ContentControl x:Name="SettingsPageHost" Margin="60,0,0,0" IsVisible="False" />
+    <ContentControl x:Name="LibraryPageHost" Margin="60,0,0,0" IsVisible="False" />
+    <Border x:Name="NavigationRail"
+            Width="48"
+            Margin="6,6,0,0"
+            Padding="3"
             HorizontalAlignment="Left"
             VerticalAlignment="Top"
             Background="{DynamicResource LleCardBrush}"
             BorderBrush="{DynamicResource LleFooterBorderBrush}"
             BorderThickness="1"
-            CornerRadius="5"
+            CornerRadius="6"
             ZIndex="20">
-      <StackPanel Width="42" Height="84" VerticalAlignment="Center">
+      <StackPanel Spacing="4" HorizontalAlignment="Center">
         <Button x:Name="GamesNavigationButton" Classes="nav navSelected" Click="GamesNavigation_Click"
                 ToolTip.Tip="{DynamicResource GamesPage_Title}"
                 AutomationProperties.Name="{DynamicResource GamesPage_Title}">
@@ -547,7 +574,7 @@
         <Button x:Name="LibraryNavigationButton" Classes="nav"
                 ToolTip.Tip="{DynamicResource Linux_Xaml_3}"
                 AutomationProperties.Name="{DynamicResource Linux_Xaml_3}"
-                IsEnabled="{Binding CanInteract}"
+                IsEnabled="{Binding CanNavigate}"
                 Click="DllLibrary_Click">
           <Path Data="M5,4 V20 M10,3 V19 M15,5 V21 M20,4 V20"
                 Classes="commandIcon" Width="18" Height="18" />
@@ -555,7 +582,7 @@
         <Button x:Name="SettingsNavigationButton" Classes="nav"
                 ToolTip.Tip="{DynamicResource SettingsPage_Title}"
                 AutomationProperties.Name="{DynamicResource SettingsPage_Title}"
-                IsEnabled="{Binding CanInteract}"
+                IsEnabled="{Binding CanNavigate}"
                 Click="Settings_Click">
           <Path Data="M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 M12,2 V5 M12,19 V22 M2,12 H5 M19,12 H22 M4.9,4.9 L7,7 M17,17 L19.1,19.1 M19.1,4.9 L17,7 M7,17 L4.9,19.1"
                 Classes="commandIcon" Width="18" Height="18" />

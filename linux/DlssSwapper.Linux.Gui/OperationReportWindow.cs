@@ -26,8 +26,8 @@ public class OperationReportWindow : Window
         var layout = new Grid { RowDefinitions = new("*,Auto,Auto"), Margin = new Thickness(18), RowSpacing = 10 };
         layout.Children.Add(new TextBox { Text = report, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap });
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap }; Grid.SetRow(status, 1); layout.Children.Add(status);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        var copy = new Button { Content = allowSave ? LanguageAppearance.Get("GamesPage_Batch_Summary_CopyAll", "Copy all") : LanguageAppearance.Get("Linux_OperationReportWindow_154", "Copy report") }; var save = new Button { Content = LanguageAppearance.Get("Linux_OperationReportWindow_153", "Save report…") }; var close = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Close") };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        var copy = new Button { Content = allowSave ? LanguageAppearance.Get("GamesPage_Batch_Summary_CopyAll", "Copy all") : LanguageAppearance.Get("Linux_OperationReportWindow_154", "Copy report") }; var save = new Button { Content = LanguageAppearance.Get("Linux_OperationReportWindow_153", "Save report…") }; var close = new Button { [!ContentControl.ContentProperty] = new DynamicResourceExtension("General_Close"), MinWidth = 88 };
         actions.Children.Add(copy); if (allowSave) actions.Children.Add(save); actions.Children.Add(close); Grid.SetRow(actions, 2); layout.Children.Add(actions); Content = layout;
         close.Click += (_, _) => Close();
         copy.Click += async (_, _) =>

@@ -184,13 +184,13 @@ RequestExecutionLevel highest
 ; App version information
 Name "DLSS Swapper LLE"
 !define MUI_ICON "..\..\src\Assets\icon.ico"
-!define MUI_VERSION "1.0.5"
+!define MUI_VERSION "1.0.6"
 !define MUI_PRODUCT "DLSS Swapper LLE"
-VIProductVersion "1.0.5.0"
+VIProductVersion "1.0.6.0"
 VIAddVersionKey "ProductName" "DLSS Swapper LLE"
-VIAddVersionKey "ProductVersion" "1.0.5"
+VIAddVersionKey "ProductVersion" "1.0.6"
 VIAddVersionKey "FileDescription" "DLSS Swapper LLE installer"
-VIAddVersionKey "FileVersion" "1.0.5.0"
+VIAddVersionKey "FileVersion" "1.0.6.0"
 VIAddVersionKey "LegalCopyright" "Copyright (c) DLSS Swapper contributors"
 
 ; Pages
@@ -296,7 +296,7 @@ Section
   CreateShortcut "$SMPROGRAMS\DLSS Swapper LLE.lnk" "$INSTDIR\DLSS Swapper LLE.exe"
 
   WriteRegStr SHCTX "${UNINST_KEY}" "DisplayName" "DLSS Swapper LLE"
-  WriteRegStr SHCTX "${UNINST_KEY}" "DisplayVersion" "1.0.5"
+  WriteRegStr SHCTX "${UNINST_KEY}" "DisplayVersion" "1.0.6"
   WriteRegStr SHCTX "${UNINST_KEY}" "Publisher" "ordinarybob"
   WriteRegStr SHCTX "${UNINST_KEY}" "DisplayIcon" "$\"$INSTDIR\DLSS Swapper LLE.exe$\""
   WriteRegStr SHCTX "${UNINST_KEY}" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
