@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using DlssSwapper.Linux.Cli.Core;
 
@@ -7,6 +8,7 @@ namespace DlssSwapper.Linux.Gui;
 internal static class LanguageAppearance
 {
     private static Translations? _current;
+    private static ResourceDictionary? _appliedDictionary;
     public static Translations? Current => _current;
     public static event Action? Changed;
     public static string Get(string key, string fallback) => _current?.Get(key, fallback) ?? fallback;
@@ -23,11 +25,43 @@ internal static class LanguageAppearance
         var previous = _current;
         _current = translations;
         if (Application.Current is not { } app) return;
-        if (previous is not null)
-            foreach (var key in previous.Values.Keys)
-                if (!translations.Values.ContainsKey(key)) app.Resources.Remove(key);
-        foreach (var pair in translations.Values) app.Resources[pair.Key] = pair.Value;
-        app.Resources["LleFlowDirection"] = translations.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        if (_appliedDictionary is not null
+            && previous is not null
+            && previous.RightToLeft == translations.RightToLeft
+            && previous.Values.Count == translations.Values.Count
+            && HasIdenticalValues(previous.Values, translations.Values))
+        {
+            Changed?.Invoke();
+            return;
+        }
+
+        var next = new ResourceDictionary();
+        foreach (var pair in translations.Values) next[pair.Key] = pair.Value;
+        next["LleFlowDirection"] = translations.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+
+        if (_appliedDictionary is not null)
+        {
+            var index = app.Resources.MergedDictionaries.IndexOf(_appliedDictionary);
+            if (index >= 0) app.Resources.MergedDictionaries[index] = next;
+            else app.Resources.MergedDictionaries.Add(next);
+        }
+        else
+        {
+            app.Resources.MergedDictionaries.Add(next);
+        }
+
+        _appliedDictionary = next;
         Changed?.Invoke();
+    }
+
+    private static bool HasIdenticalValues(IReadOnlyDictionary<string, string> left, IReadOnlyDictionary<string, string> right)
+    {
+        foreach (var pair in left)
+        {
+            if (!right.TryGetValue(pair.Key, out var value) || !string.Equals(pair.Value, value, StringComparison.Ordinal))
+                return false;
+        }
+
+        return true;
     }
 }
