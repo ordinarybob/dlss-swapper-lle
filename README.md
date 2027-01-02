@@ -1,7 +1,7 @@
 # DLSS Swapper — Large Library Edition
 
 LLE adds ultra fast library scanning and parsing, native Linux support, manual
-multi-game import, and batch launch setup to DLSS Swapper. Built for large game
+multi-game import, and batch launch setup snd masny other QoL improvements to DLSS Swapper. Built for large game
 collections, it also brings a redesigned interface, parallel DLL updates, custom
 tags, and Streamline version management.
 
